@@ -28,6 +28,8 @@ const theme = createTheme({
     button: { textTransform: 'none', fontWeight: 600 },
   },
   components: {
+    // ButtonBase resets outline, which would hide the global focus ring.
+    MuiButtonBase: { styleOverrides: { root: { '&:focus-visible': { outline: '2px solid #3046C5', outlineOffset: 2 } } } },
     MuiPaper: { defaultProps: { elevation: 0 }, styleOverrides: { outlined: { borderColor: '#DFE3E9' } } },
     MuiChip: {
       styleOverrides: {

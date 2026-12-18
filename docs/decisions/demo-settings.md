@@ -43,3 +43,7 @@ This does not retrain the model, and we have not tested whether a recruiter's ow
 ## What would test it
 
 Offer the settings to recruiters for a few weeks. For each who changes a signal, compare the roles they submit to or save from the adjusted list with where those roles sat in their unadjusted list, and how often they reset to the model's own weights.
+
+## Where it sits on the page
+
+One button, "Matching Model Settings", in the controls row beside the three pin lists. It turns purple and reads "Matching Model Settings: 2 changed" when a signal differs from Normal. The window holds only the signal rows and the reset; pins stay in the row. A change saves in order (one request at a time) and re-ranks at once; a newer rank request replaces an older one. The heading line that named what the list is ordered by was removed, so no line can name a signal that is off.

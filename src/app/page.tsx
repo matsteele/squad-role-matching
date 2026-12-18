@@ -15,6 +15,8 @@ import type { LevelProps } from '@/components/recommended/LevelLine';
 import PinBar from '@/components/recommended/PinBar';
 import { CartContext, useCart } from '@/components/cart/useCart';
 import CartList from '@/components/cart/CartList';
+import ModelSettings from '@/components/settings/ModelSettings';
+import { useSignalWeights } from '@/components/settings/useSignalWeights';
 import TopBar from '@/components/squad-shell/TopBar';
 import type { PerformanceState } from '@/components/performance/PerformanceTab';
 
@@ -203,6 +205,9 @@ function Matcher() {
     [pinOptions, selected?.id, pins, onPin, onUnpin],
   );
 
+  // Signal weights: a change shows at once, is saved in order, and re-ranks the way a pin does.
+  const sw = useSignalWeights({ recruiterId: selected?.id ?? null, events: fb.events, send: fb.send, onSaved: () => { updating.current = 'update'; bump('rec'); } });
+
   // The level line on the rail, from the same alerts the bell uses.
   const level: LevelProps | null = useMemo(() => {
     if (!ranked) return null;
@@ -266,7 +271,8 @@ function Matcher() {
           ranking={rec}
           fb={fb}
           pinBar={pinBar}
-          settings={<PinBar {...pinBar} ready={fb.loaded} />}
+          settings={<><PinBar {...pinBar} ready={fb.loaded} /><ModelSettings weights={sw.weights} onStep={sw.setStep} onReset={sw.reset} notice={rec.recruiterId === selected?.id ? rec.notice : null} /></>}
+          popularityOff={sw.weights.popularity === 'off'}
           level={level}
           goTo={goTo}
           onRetry={() => bump('rec')}

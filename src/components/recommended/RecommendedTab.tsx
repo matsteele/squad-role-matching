@@ -56,7 +56,7 @@ function Skeletons() {
 
 /** Recruiter-facing recommendations: hybrid ranker, how good each match is, and a way to say so. */
 export default function RecommendedTab({
-  recruiter, detail, ranking, fb, goTo, onRetry, onUpdate, actions, pinBar, settings, level,
+  recruiter, detail, ranking, fb, goTo, onRetry, onUpdate, actions, pinBar, settings, popularityOff, level,
 }: {
   recruiter: RecruiterSummary | null;
   detail: RecruiterDetail | null;
@@ -73,6 +73,8 @@ export default function RecommendedTab({
   pinBar?: PinBarProps;
   /** The controls at the left of the row above the cards: pin lists, then the settings button. */
   settings?: ReactNode;
+  /** The recruiter set Popularity to Off. */
+  popularityOff?: boolean;
   /** The alert level line on the match line. */
   level?: LevelProps | null;
 }) {
@@ -246,7 +248,7 @@ export default function RecommendedTab({
   return (
     <Box component="section" aria-labelledby="rec-h">
       <Box component="h2" id="rec-h" tabIndex={-1} sx={{ position: 'absolute', width: '1px', height: '1px', overflow: 'hidden', clip: 'rect(0 0 0 0)', whiteSpace: 'nowrap', m: 0, outline: 0 }}>Recommended for you</Box>
-      {!personal && <Typography variant="body2" sx={{ color: INK2, mb: 1 }}>Nothing here is personal yet. Roles are ordered by what other recruiters picked.</Typography>}
+      {!personal && <Typography variant="body2" sx={{ color: INK2, mb: 1 }}>Nothing here is personal yet.{popularityOff ? ' Popularity is off, so there is little to order the roles by.' : ' Roles are ordered by what other recruiters picked.'}</Typography>}
       <Box sx={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 1 }}>
         {settings}
         {actions && <Box sx={{ ml: 'auto', flex: 'none' }}>{actions}</Box>}

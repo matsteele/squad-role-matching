@@ -13,6 +13,7 @@ import PushPinOutlinedIcon from '@mui/icons-material/PushPinOutlined';
 import type { RankedRole } from '@/app/_data/types';
 import { formatArrangement, formatComp } from '../format';
 import type { FeedbackEvent, FeedbackInput } from './useFeedback';
+import AddToCart from '../cart/AddToCart';
 import { FIT_GROUPS, Mark, fitOf, wordOf, type Fit } from './marks';
 
 const INK2 = '#4E5665';
@@ -160,9 +161,10 @@ export default function RoleRow({
       <Box sx={{ display: 'grid', gridTemplateColumns: '28px 1fr', gap: '0 8px', px: 2, pt: 2 }}>
         <Box component="span" sx={{ fontSize: 12, fontWeight: 600, color: INK2, pt: '3px' }}>{order}</Box>
         <Box sx={{ minWidth: 0 }}>
-          <Box sx={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: 1 }}>
-            <Box component="h3" sx={{ fontSize: 16, lineHeight: 1.375, fontWeight: 600, m: 0, overflowWrap: 'anywhere', minWidth: 0, flex: 1 }}>{role.title}</Box>
-            <Box sx={{ display: 'flex', alignItems: 'center', gap: '4px', flex: 'none', mt: '-4px' }}>
+          <Box sx={{ display: 'flex', flexWrap: 'wrap', alignItems: 'flex-start', justifyContent: 'space-between', gap: 1 }}>
+            <Box component="h3" sx={{ fontSize: 16, lineHeight: 1.375, fontWeight: 600, m: 0, overflowWrap: 'anywhere', minWidth: 0, flex: '1 1 180px' }}>{role.title}</Box>
+            <Box sx={{ display: 'flex', alignItems: 'center', gap: '4px', flex: 'none', mt: { xs: 0, sm: '-4px' }, ml: 'auto' }}>
+              <AddToCart role={role} />
               <Box
                 component="button" disabled={busy} aria-pressed={!!good} aria-label="Good match" title="Good match"
                 sx={{ ...flag, ...(good ? { bgcolor: PRI, borderColor: PRI, color: '#fff', '&:hover': { bgcolor: PRI_D } } : {}) }}

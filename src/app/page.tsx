@@ -5,7 +5,6 @@ import Box from '@mui/material/Box';
 import Button from '@mui/material/Button';
 import type { ApiError, Pin, PinOptionsResponse, PerformanceResponse, RankResponse, RecruiterDetail, RecruiterSummary } from '@/app/_data/types';
 import type { BrowseResponse } from '@/app/api/browse/route';
-import AboutDrawer from '@/components/AboutDrawer';
 import RecommendedTab, { type RecommendedState } from '@/components/recommended/RecommendedTab';
 import AllRoles, { type BrowseState } from '@/components/squad-shell/AllRoles';
 import { useFeedback } from '@/components/recommended/useFeedback';
@@ -13,6 +12,10 @@ import { useAlerts } from '@/components/alerts/useAlerts';
 import { WINDOW_DAYS, levelForCount } from '@/matching/alerts';
 import type { LevelProps } from '@/components/recommended/LevelLine';
 import PinBar from '@/components/recommended/PinBar';
+import { CartContext, useCart } from '@/components/cart/useCart';
+import CartList from '@/components/cart/CartList';
+import ModelSettings from '@/components/settings/ModelSettings';
+import { useSignalWeights } from '@/components/settings/useSignalWeights';
 import TopBar from '@/components/squad-shell/TopBar';
 import type { PerformanceState } from '@/components/performance/PerformanceTab';
 
@@ -42,20 +45,20 @@ function Matcher() {
   const [detail, setDetail] = useState<{ data: RecruiterDetail | null; loading: boolean; error: string | null }>({ data: null, loading: false, error: null });
   const [rec, setRec] = useState<RecommendedState>({ recruiterId: '', data: null, loading: false, error: null, token: 0, notice: null });
   const [browse, setBrowse] = useState<{ data: BrowseResponse | null; error: string | null }>({ data: null, error: null });
-  const [drawer, setDrawer] = useState(false);
+  const [panel, setPanel] = useState<{ open: boolean; part: 'settings' | 'performance' }>({ open: false, part: 'settings' });
+  const drawer = panel.open;
   const [perf, setPerf] = useState<PerformanceState>({ data: null, loading: false, error: null });
   const [nonce, setNonce] = useState({ list: 0, rec: 0, perf: 0 });
   const bump = (k: keyof typeof nonce) => setNonce((n) => ({ ...n, [k]: n[k] + 1 }));
   const defaulted = useRef(false);
   /** Why the next ranking request is a re-rank: the "Update my list" button, or a pin change. */
   const updating = useRef<'update' | 'pin' | null>(null);
-  const opener = useRef<HTMLButtonElement | null>(null);
 
-  // Read the query string once on mount. Old links (compare, ranker) are ignored; tab=performance opens the drawer.
+  // Read the query string once on mount. Old links (compare, ranker) are ignored; tab=performance opens the settings panel at its second part.
   useEffect(() => {
     const q = new URLSearchParams(window.location.search);
     setRecruiterId(q.get('recruiter') ?? '');
-    if (q.get('tab') === 'performance') setDrawer(true);
+    if (q.get('tab') === 'performance') setPanel({ open: true, part: 'performance' });
     setUrlRead(true);
   }, []);
 
@@ -80,12 +83,12 @@ function Matcher() {
     if (!urlRead) return;
     const q = new URLSearchParams();
     if (recruiterId) q.set('recruiter', recruiterId);
-    if (drawer) q.set('tab', 'performance');
+    if (panel.open && panel.part === 'performance') q.set('tab', 'performance');
     const s = q.toString();
     window.history.replaceState(null, '', s ? `?${s}` : window.location.pathname);
-  }, [recruiterId, drawer, urlRead]);
+  }, [recruiterId, panel, urlRead]);
 
-  // Test results are fetched when the drawer is first opened, then kept.
+  // Test results are fetched when the panel is first opened, then kept.
   useEffect(() => {
     if (!drawer || perf.data) return;
     const ac = new AbortController();
@@ -108,7 +111,7 @@ function Matcher() {
     return () => ac.abort();
   }, [recruiterId]);
 
-  // The whole candidate list from the hybrid ranker, counting the recruiter's stored good matches (feedback=1).
+  // The whole candidate list from the hybrid ranker, counting the recruiter's stored bookmarks (feedback=1).
   useEffect(() => {
     if (!recruiterId) { setRec({ recruiterId: '', data: null, loading: false, error: null, token: 0, notice: null }); return; }
     const ac = new AbortController();
@@ -201,6 +204,9 @@ function Matcher() {
     [pinOptions, selected?.id, pins, onPin, onUnpin, fb.loaded],
   );
 
+  // Signal weights: a change shows at once, is saved in order, and re-ranks the way a pin does.
+  const sw = useSignalWeights({ recruiterId: selected?.id ?? null, events: fb.events, send: fb.send, onSaved: () => { updating.current = 'update'; bump('rec'); } });
+
   // The level line on the rail, from the same alerts the bell uses.
   const level: LevelProps | null = useMemo(() => {
     if (!ranked) return null;
@@ -227,11 +233,12 @@ function Matcher() {
     el.scrollIntoView({ behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'center' });
     el.focus({ preventScroll: true });
   };
+  const cart = useCart({ recruiterId: selected?.id ?? null, roles: all, fb, goTo: (roleId) => setGoTo((g) => ({ roleId, n: (g?.n ?? 0) + 1 })) });
   const b = browse.data;
   const tableState: BrowseState = { rows: b?.rows ?? null, error: browse.error && !b ? browse.error : null };
 
   return (
-    <>
+    <CartContext.Provider value={cart}>
       <TopBar
         recruiters={recruiters}
         selected={selected}
@@ -256,6 +263,7 @@ function Matcher() {
           <Alert severity="error" sx={{ mb: 2 }} action={<Button size="small" onClick={() => bump('list')}>Retry</Button>}>{recruitersState.error}</Alert>
         )}
         {detail.error && <Alert severity="error" sx={{ mb: 2 }}>{detail.error}</Alert>}
+        <CartList />
         <RecommendedTab
           recruiter={selected}
           detail={detail.data}
@@ -263,27 +271,22 @@ function Matcher() {
           fb={fb}
           pinBar={pinBar}
           settings={<PinBar {...pinBar} />}
+          popularityOff={sw.weights.popularity === 'off'}
           level={level}
           goTo={goTo}
           onRetry={() => bump('rec')}
           onUpdate={() => { updating.current = 'update'; bump('rec'); }}
           actions={
-            <Button
-              ref={opener}
-              variant="text"
-              size="small"
-              onClick={() => setDrawer(true)}
-              aria-haspopup="dialog"
-              sx={{ color: '#4E5665', border: '1px solid #E3E6EC', px: 2, flex: 'none' }}
-            >
-              How it performs
-            </Button>
+            <ModelSettings
+              weights={sw.weights} onStep={sw.setStep} onReset={sw.reset} notice={ranked ? rec.notice : null}
+              ranking={ranked} pinBar={pinBar} perf={perf} onRetryPerf={() => bump('perf')}
+              open={panel.open} part={panel.part} onOpenChange={(open, part) => setPanel({ open, part })}
+            />
           }
         />
         <AllRoles state={tableState} />
       </Box>
-      <AboutDrawer open={drawer} onClose={() => setDrawer(false)} ranking={rec.data} perf={perf} onRetry={() => bump('perf')} />
-    </>
+    </CartContext.Provider>
   );
 }
 

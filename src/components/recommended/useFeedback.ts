@@ -1,11 +1,12 @@
 'use client';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { FeedbackEvent } from '@/app/api/feedback/route';
+import type { SignalWeights } from '@/matching/signalWeights';
 
 export type { FeedbackEvent };
 
 export interface FeedbackInput {
-  kind: 'save' | 'good_match' | 'pass' | 'fact' | 'alert_level' | 'pin';
+  kind: 'save' | 'good_match' | 'pass' | 'fact' | 'alert_level' | 'pin' | 'weights' | 'cart' | 'cart_order';
   roleId?: string;
   position?: number;
   reason?: 'wrong_kind' | 'pay' | 'client' | 'crowded' | 'no_candidates';
@@ -13,9 +14,13 @@ export interface FeedbackInput {
   verdict?: 'right' | 'not_right';
   /** alert_level only: a score, or null for the suggested level. */
   level?: number | null;
+  /** cart_order only: the cart's roles in order. */
+  roleIds?: string[];
   /** pin only. */
   pinGroup?: 'location' | 'setup' | 'function';
   pinValue?: string;
+  /** weights only: step per signal group; null = the model's own weights. */
+  weights?: SignalWeights | null;
 }
 
 async function post(body: unknown): Promise<{ id: number }> {
@@ -100,7 +105,8 @@ export function useFeedback(
       const { id } = await post({ ...input, recruiterId, listId: listId.current.id, ranker: list?.ranker, asOf: list?.asOf });
       const ev: FeedbackEvent = {
         id, at: new Date().toISOString(), listId: listId.current.id, roleId: input.roleId ?? null, kind: input.kind,
-        position: input.position ?? null, reason: input.reason ?? null, factGroup: input.factGroup ?? null, verdict: input.verdict ?? null, level: input.level ?? null,
+        position: input.position ?? null, reason: input.reason ?? null, factGroup: input.factGroup ?? null, verdict: input.verdict ?? null, level: input.level ?? null, roleIds: input.roleIds ?? null,
+        ...(input.kind === 'weights' ? { weights: input.weights ?? null } : {}),
         ...(input.kind === 'pin' ? { pinGroup: input.pinGroup ?? null, pinValue: input.pinValue ?? null } : {}),
       };
       setEvents((es) => [...es, ev]);

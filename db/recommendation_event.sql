@@ -2,6 +2,7 @@
 -- Append-only: rows are never updated or deleted by the app; an undo is a new row pointing at the one it reverses.
 -- Only the demo's /api/rank (feedback=1) reads good_match, pin and weights rows and passes them to the hybrid ranker as an explicit input.
 -- The eval, training and the other rankers never read this table. Other kinds are stored and not used yet.
+-- cart: a role the recruiter chose to work on now (role_id; undo = remove). cart_order: the full order of the cart (role_ids, no role; latest wins). Stored, never read by the ranker.
 -- alert_level: the recruiter's chosen alert line (`level`, a score; null = back to the suggested level). No role. Latest row wins.
 -- weights: the recruiter's own multipliers per signal group (`weights`, jsonb like {"skills":"more"}; null = the model's own weights). No role. Latest row wins.
 create schema if not exists matching;
@@ -12,7 +13,7 @@ create table if not exists matching.recommendation_event (
   recruiter_id text not null,
   role_id text,                     -- null for an undo
   kind text not null check (kind in ('shown', 'save', 'pass', 'fact', 'undo', 'good_match', 'pin', 'alert_level',
-    'weights')),
+    'weights', 'cart', 'cart_order')),
   position int,                     -- 1-based rank in the list shown
   ranker text,
   as_of date,
@@ -23,9 +24,10 @@ create table if not exists matching.recommendation_event (
   level double precision,           -- alert_level only: score the alert line sits at
   pin_group text check (pin_group in ('location', 'setup', 'function')),  -- pin rows only: a value pinned for one request
   pin_value text,
+  role_ids text[],                  -- cart_order only: the cart's roles in the recruiter's order
   weights jsonb,                    -- weights rows only: step per signal group; null = the model's own weights
   constraint recommendation_event_role_ck check (role_id is not null or kind in ('undo', 'pin', 'preferences', 'alert_level',
-    'weights')),
+    'weights', 'cart_order')),
   constraint recommendation_event_pin_ck check (kind <> 'pin' or (pin_group is not null and pin_value is not null)),
   check (kind <> 'undo' or undoes is not null)
 );
@@ -36,11 +38,12 @@ create index if not exists recommendation_event_recruiter_idx on matching.recomm
 alter table matching.recommendation_event add column if not exists level double precision;
 alter table matching.recommendation_event add column if not exists pin_group text;
 alter table matching.recommendation_event add column if not exists pin_value text;
+alter table matching.recommendation_event add column if not exists role_ids text[];
 alter table matching.recommendation_event add column if not exists weights jsonb;
 alter table matching.recommendation_event drop constraint if exists recommendation_event_kind_check;
 alter table matching.recommendation_event add constraint recommendation_event_kind_check
   check (kind in ('shown', 'save', 'pass', 'fact', 'undo', 'good_match', 'pin', 'alert_level',
-    'weights')) not valid;
+    'weights', 'cart', 'cart_order')) not valid;
 
 -- The role check may sit under a generated name on older databases, so drop it by what it says and add it back.
 do $$
@@ -54,7 +57,7 @@ begin
 end $$;
 alter table matching.recommendation_event add constraint recommendation_event_role_ck
   check (role_id is not null or kind in ('undo', 'pin', 'preferences', 'alert_level',
-    'weights')) not valid;
+    'weights', 'cart_order')) not valid;
 alter table matching.recommendation_event drop constraint if exists recommendation_event_pin_group_check;
 alter table matching.recommendation_event add constraint recommendation_event_pin_group_check
   check (pin_group in ('location', 'setup', 'function')) not valid;

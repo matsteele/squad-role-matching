@@ -76,6 +76,8 @@ export interface RankResponse {
   asOf: string;
   /** Number of candidate roles ranked. */
   candidates: number;
+  /** Roles the recruiter marked a good match that this ranking counted as history (hybrid ranker only, when asked). */
+  goodMatchRoleIds?: string[];
   results: RankedRole[];
   ms: number;
 }

@@ -14,12 +14,15 @@ export default function RecruiterPicker({
   loading,
   onChange,
   autoFocus,
+  listBelow,
 }: {
   recruiters: RecruiterSummary[];
   value: RecruiterSummary | null;
   loading: boolean;
   onChange: (r: RecruiterSummary | null) => void;
   autoFocus?: boolean;
+  /** Always open the list below the input, above a popover that holds it. */
+  listBelow?: boolean;
 }) {
   return (
     <Autocomplete
@@ -33,7 +36,10 @@ export default function RecruiterPicker({
       getOptionLabel={(o) => o.name}
       isOptionEqualToValue={(a, b) => a.id === b.id}
       filterOptions={filter}
-      slotProps={{ listbox: { sx: { maxHeight: 360 } } }}
+      slotProps={{
+        listbox: { sx: { maxHeight: 360 } },
+        ...(listBelow ? { popper: { placement: 'bottom-start', modifiers: [{ name: 'flip', enabled: false }, { name: 'offset', options: { offset: [0, 6] } }], sx: { zIndex: 1500 } } } : {}),
+      }}
       sx={{ width: { xs: '100%', md: 280 }, flexShrink: 0 }}
       renderOption={(props, option) => {
         const { key, ...rest } = props as typeof props & { key: string };

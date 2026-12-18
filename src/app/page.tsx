@@ -35,13 +35,14 @@ function Matcher() {
   const [recruiterId, setRecruiterId] = useState('');
   const [urlRead, setUrlRead] = useState(false);
   const [detail, setDetail] = useState<{ data: RecruiterDetail | null; loading: boolean; error: string | null }>({ data: null, loading: false, error: null });
-  const [rec, setRec] = useState<RecommendedState>({ recruiterId: '', data: null, loading: false, error: null });
+  const [rec, setRec] = useState<RecommendedState>({ recruiterId: '', data: null, loading: false, error: null, token: 0, notice: null });
   const [browse, setBrowse] = useState<{ data: BrowseResponse | null; error: string | null }>({ data: null, error: null });
   const [drawer, setDrawer] = useState(false);
   const [perf, setPerf] = useState<PerformanceState>({ data: null, loading: false, error: null });
   const [nonce, setNonce] = useState({ list: 0, rec: 0, perf: 0 });
   const bump = (k: keyof typeof nonce) => setNonce((n) => ({ ...n, [k]: n[k] + 1 }));
   const defaulted = useRef(false);
+  const updating = useRef(false);
   const opener = useRef<HTMLButtonElement | null>(null);
 
   // Read the query string once on mount. Old links (compare, ranker) are ignored; tab=performance opens the drawer.
@@ -101,14 +102,28 @@ function Matcher() {
     return () => ac.abort();
   }, [recruiterId]);
 
-  // The whole candidate list, once, from the hybrid ranker.
+  // The whole candidate list from the hybrid ranker, counting the recruiter's stored good matches (feedback=1).
   useEffect(() => {
-    if (!recruiterId) { setRec({ recruiterId: '', data: null, loading: false, error: null }); return; }
+    if (!recruiterId) { setRec({ recruiterId: '', data: null, loading: false, error: null, token: 0, notice: null }); return; }
     const ac = new AbortController();
-    setRec((r) => ({ recruiterId, data: r.recruiterId === recruiterId ? r.data : null, loading: true, error: null }));
-    getJson<RankResponse>(`/api/rank?recruiter=${encodeURIComponent(recruiterId)}&ranker=hybrid&limit=100`, ac.signal)
-      .then((data) => setRec({ recruiterId, data, loading: false, error: null }))
-      .catch((e) => { if (!isAbort(e)) setRec({ recruiterId, data: null, loading: false, error: errMsg(e) }); });
+    const isUpdate = updating.current;
+    updating.current = false;
+    setRec((r) => ({ ...r, recruiterId, data: r.recruiterId === recruiterId ? r.data : null, loading: true, error: null, notice: isUpdate ? r.notice : null }));
+    getJson<RankResponse>(`/api/rank?recruiter=${encodeURIComponent(recruiterId)}&ranker=hybrid&limit=100&feedback=1`, ac.signal)
+      .then((data) =>
+        setRec((r) => {
+          let notice: string | null = null;
+          let token = r.token;
+          if (isUpdate && r.data) {
+            const before = new Set(r.data.results.slice(0, 10).map((x) => x.roleId));
+            const entered = data.results.slice(0, 10).filter((x) => !before.has(x.roleId)).length;
+            notice = entered > 0 ? `Updated. ${entered} ${entered === 1 ? 'role' : 'roles'} entered your top 10.` : 'Updated. Your top 10 did not change.';
+            token += 1;
+          }
+          return { recruiterId, data, loading: false, error: null, token, notice };
+        }),
+      )
+      .catch((e) => { if (!isAbort(e)) setRec((r) => ({ ...r, recruiterId, data: null, loading: false, error: errMsg(e) })); });
     return () => ac.abort();
   }, [recruiterId, nonce.rec]);
 
@@ -151,6 +166,7 @@ function Matcher() {
           detail={detail.data}
           ranking={rec}
           onRetry={() => bump('rec')}
+          onUpdate={() => { updating.current = true; bump('rec'); }}
           actions={
             <Button
               ref={opener}

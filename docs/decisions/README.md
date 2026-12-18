@@ -16,6 +16,7 @@
 | [embeddings-recruiter-profile](embeddings-recruiter-profile.md) | A recruiter is the grade-weighted mean of their past roles | Chosen |
 | [demo-compare](demo-compare.md) | Demo centers on a side-by-side compare of two rankers | Replaced: one list with match facts |
 | [demo-candidates](demo-candidates.md) | Rank open roles minus those already submitted to; saved roles stay, marked | Chosen |
+| [demo-good-match](demo-good-match.md) | A recruiter's "Good match" counts as their own history | Chosen, untested |
 | [demo-reasons](demo-reasons.md) | Each reason names a concrete fact from the data | Chosen |
 
 Other defaults are listed in [`../design.md`](../design.md#decisions) until each needs its own record.

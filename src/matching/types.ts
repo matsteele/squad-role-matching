@@ -60,6 +60,11 @@ export interface RankContext {
   asOf: Date;
   /** Roles eligible to recommend at asOf. */
   candidateRoleIds: RoleId[];
+  /**
+   * Roles this recruiter marked a good match. Passed in by the caller (the demo's API route); rankers never read
+   * feedback themselves, and the eval and training never set it.
+   */
+  goodMatchRoleIds?: RoleId[];
 }
 
 export interface Ranker {

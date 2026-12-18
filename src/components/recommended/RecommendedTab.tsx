@@ -17,6 +17,10 @@ export interface RecommendedState {
   data: RankResponse | null;
   loading: boolean;
   error: string | null;
+  /** Changes each time the list is re-ranked from "Update my list" (drives the dots' glide). */
+  token: number;
+  /** One line saying what the last update did. */
+  notice: string | null;
 }
 
 const INK2 = '#4E5665';
@@ -40,12 +44,14 @@ function Skeletons() {
 
 /** Recruiter-facing recommendations: hybrid ranker, how good each match is, and a way to say so. */
 export default function RecommendedTab({
-  recruiter, detail, ranking, onRetry, actions,
+  recruiter, detail, ranking, onRetry, onUpdate, actions,
 }: {
   recruiter: RecruiterSummary | null;
   detail: RecruiterDetail | null;
   ranking: RecommendedState;
   onRetry: () => void;
+  /** Re-rank with the recruiter's current good matches. */
+  onUpdate: () => void;
   /** Shown at the right of the section heading. */
   actions?: ReactNode;
 }) {
@@ -74,6 +80,9 @@ export default function RecommendedTab({
   const savedIds = useMemo(() => new Set(fb.events.filter((e) => e.kind === 'save' && e.roleId).map((e) => e.roleId as string)), [fb.events]);
 
   const goodIds = useMemo(() => new Set(fb.events.filter((e) => e.kind === 'good_match' && e.roleId).map((e) => e.roleId as string)), [fb.events]);
+
+  const appliedGood = useMemo(() => new Set(data?.goodMatchRoleIds ?? []), [data]);
+  const pendingGood = goodIds.size !== appliedGood.size || [...goodIds].some((id) => !appliedGood.has(id));
 
   const pool = useMemo(() => all.filter((r) => !passedIds.has(r.roleId)).slice(0, POOL), [all, passedIds]);
   const order = useMemo(() => new Map(pool.map((r, i) => [r.roleId, i + 1])), [pool]);
@@ -127,9 +136,13 @@ export default function RecommendedTab({
       <Box sx={{ display: 'flex', flexWrap: 'wrap', alignItems: 'flex-start', justifyContent: 'space-between', gap: 1 }}>
         <Box sx={{ minWidth: 0, flex: '1 1 320px' }}>
           <Box component="h2" id="rec-h" sx={{ fontSize: 20, lineHeight: 1.2, fontWeight: 600, m: 0, mb: 0.5 }}>Recommended for you</Box>
-          {history > 0 ? (
+          {history > 0 || appliedGood.size > 0 ? (
             <Typography variant="body2" sx={{ color: INK2 }}>
-              {first}, ordered by your {history} past {history === 1 ? 'role' : 'roles'}{prefsStated ? ', your preferences' : ''} and how many recruiters picked each role up.
+              {first}, ordered by {[
+                ...(history > 0 ? [`your ${history} past ${history === 1 ? 'role' : 'roles'}`] : []),
+                ...(appliedGood.size > 0 ? [`${appliedGood.size} good ${appliedGood.size === 1 ? 'match' : 'matches'}`] : []),
+                ...(prefsStated ? ['your preferences'] : []),
+              ].join(', ')} and how many recruiters picked each role up.
             </Typography>
           ) : (
             <Typography variant="body2" sx={{ color: INK2 }}>
@@ -156,17 +169,31 @@ export default function RecommendedTab({
         )}
       </Box>
 
+      {(pendingGood || ranking.notice) && (
+        <Box sx={{ mt: 2, display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 1.5 }}>
+          {pendingGood && (
+            <>
+              <Button variant="contained" size="small" disabled={ranking.loading} onClick={onUpdate} sx={{ bgcolor: '#6B3BF5', '&:hover': { bgcolor: '#5025D0' } }}>Update my list</Button>
+              <Typography variant="body2" sx={{ color: INK2 }}>
+                {goodIds.size > 0 ? `${goodIds.size} good ${goodIds.size === 1 ? 'match' : 'matches'} to use` : 'A good match was removed'}
+              </Typography>
+            </>
+          )}
+          {!pendingGood && ranking.notice && <Typography variant="body2" role="status" sx={{ color: INK2 }}>{ranking.notice}</Typography>}
+        </Box>
+      )}
       <Box sx={{ mt: 2 }}>
         <MatchLine
+          animateToken={ranking.token}
           dots={dots}
           loading={!data}
-          caption={`Each dot is one of your ${nOpen} open roles, placed by ${history === 0 && !prefsStated ? 'how many recruiters picked each role up' : "the model's score"}. Dots close together are nearly equal.`}
+          caption={`Each dot is one of your ${nOpen} open roles, placed by ${history === 0 && !prefsStated && appliedGood.size === 0 ? 'how many recruiters picked each role up' : "the model's score"}. Dots close together are nearly equal.`}
           highlight={new Set([...expanded, ...(hovered ? [hovered] : [])])}
           onSelect={select}
         />
       </Box>
 
-      {(history > 0 || prefsStated) && (
+      {(history > 0 || appliedGood.size > 0 || prefsStated) && (
         <Box component="ul" aria-label="Key" sx={{ display: 'flex', flexWrap: 'wrap', gap: '6px 16px', m: 0, mb: 1.5, p: 0, listStyle: 'none', color: INK2, fontSize: 12 }}>
           {([[3, 'Strong for your list'], [2, 'Typical'], [1, 'Weak'], [0, 'None'], [null, 'No data yet']] as const).map(([l, t]) => (
             <Box component="li" key={t} sx={{ display: 'flex', alignItems: 'center', gap: 0.75 }}><Mark level={l} label={t} />{t}</Box>
@@ -184,7 +211,7 @@ export default function RecommendedTab({
         <>
           {cards.map((r) => (
             <RoleRow
-              key={r.roleId} role={r} order={order.get(r.roleId) ?? 0} expanded={expanded.has(r.roleId)} historyRoles={history} prefsStated={prefsStated} fb={fb}
+              key={r.roleId} role={r} order={order.get(r.roleId) ?? 0} expanded={expanded.has(r.roleId)} historyRoles={history + appliedGood.size} prefsStated={prefsStated} fb={fb}
               onToggle={() => setExpanded((s) => { const n = new Set(s); if (!n.delete(r.roleId)) n.add(r.roleId); return n; })}
               onHover={setHovered}
             />
@@ -196,7 +223,7 @@ export default function RecommendedTab({
               </Button>
             </Box>
           )}
-          {(history > 0 || prefsStated) && (
+          {(history > 0 || appliedGood.size > 0 || prefsStated) && (
             <Typography variant="caption" sx={{ display: 'block', color: INK2, mt: 2 }}>
               Each mark compares a role with the other open roles on your list. It is not a chance of placing a candidate.
             </Typography>

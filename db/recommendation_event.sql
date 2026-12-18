@@ -1,6 +1,7 @@
 -- Validation signals from recruiters on recommended roles.
 -- Append-only: rows are never updated or deleted by the app; an undo is a new row pointing at the one it reverses.
--- No ranker reads this table yet; rankings do not depend on it.
+-- Only the demo's /api/rank (feedback=1) reads good_match rows and passes them to the hybrid ranker as an explicit input.
+-- The eval, training and the other rankers never read this table. Other kinds are stored and not used yet.
 create schema if not exists matching;
 create table if not exists matching.recommendation_event (
   id bigint generated always as identity primary key,

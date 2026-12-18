@@ -55,7 +55,8 @@ export function fitOf(role: RankedRole, group: FitGroup, label: string, historyR
     const title = str(ev.title);
     if (lvl(!!title) === null) return none('We have no past role to compare this one with yet.');
     const co = str(ev.company);
-    return mk(lvl(true), co ? `${title}, ${co}` : title, `${title}${co ? ` at ${co}` : ''}. The closest role you have worked.`);
+    const marked = ev.viaGoodMatch === true;
+    return mk(lvl(true), co ? `${title}, ${co}` : title, `${title}${co ? ` at ${co}` : ''}. ${marked ? 'You marked this a good match.' : 'The closest role you have worked.'}`);
   }
   if (group === 'skills') {
     const matched = (dt.matched as string[] | undefined) ?? [];
@@ -63,11 +64,13 @@ export function fitOf(role: RankedRole, group: FitGroup, label: string, historyR
     const of = num(dt.of);
     const level = lvl(of > 0);
     if (level === null) return none(of === 0 && sig?.available === false && historyRoles > 0 ? 'This role lists no skills.' : 'You have no history to compare skills with yet.');
+    const viaMarked = num(dt.viaMarked);
+    const verb = viaMarked > 0 ? 'worked or marked a good match' : 'worked';
     const text =
       matched.length === 0
         ? `None of the ${of} listed skills are ones you have worked.`
-        : `${matched.length} of ${of} listed ${of === 1 ? 'skill is one' : 'skills are ones'} you have worked.`;
-    return mk(level, `${matched.length} of ${of} worked`, text, [
+        : `${matched.length} of ${of} listed ${of === 1 ? 'skill is one' : 'skills are ones'} you have ${verb}.`;
+    return mk(level, viaMarked > 0 ? `${matched.length} of ${of} known` : `${matched.length} of ${of} worked`, text, [
       ...matched.map((name) => ({ name, on: true })),
       ...(unmatched.length ? [{ name: `${unmatched.length} new to you`, on: false }] : []),
     ]);
@@ -76,7 +79,9 @@ export function fitOf(role: RankedRole, group: FitGroup, label: string, historyR
     const reached = num(ev.reached);
     const submitted = num(ev.submitted);
     if (lvl(submitted > 0) === null) return none('You have no submissions to roles like this yet.');
-    return mk(lvl(true), `${reached} of ${submitted} reached client`, `${reached} of your ${submitted} ${submitted === 1 ? 'submission' : 'submissions'} to similar roles reached the client.`);
+    // With submissions but none reaching the client the mark is Weak, whatever the smoothed rate says.
+    const level = reached === 0 ? (1 as Level) : lvl(true);
+    return mk(level, `${reached} of ${submitted} reached client`, `${reached} of your ${submitted} ${submitted === 1 ? 'submission' : 'submissions'} to similar roles reached the client.`);
   }
   if (group === 'preferences') {
     const stated = (dt.stated as string[] | undefined) ?? [];
@@ -91,11 +96,17 @@ export function fitOf(role: RankedRole, group: FitGroup, label: string, historyR
   }
   // company
   const n = num(dt.pastRoles);
+  const k = num(dt.markedRoles);
   const co = str(dt.company) || role.company;
-  if (historyRoles === 0 || sig?.available === false) return none(`You have no history to compare ${co} with yet.`);
-  if (n === 0) return { ...base, level: 0, short: 'None', stated: false, text: `You have not worked with ${co}.` };
+  if (historyRoles === 0 && k === 0) return none(`You have no history to compare ${co} with yet.`);
+  if (sig?.available === false && k === 0) return none(`You have no history to compare ${co} with yet.`);
+  if (n === 0 && k === 0) return { ...base, level: 0, short: 'None', stated: false, text: `You have not worked with ${co}.` };
   const titles = (dt.titles as string[] | undefined) ?? [];
-  return mk(lvl(true), `${n} past ${n === 1 ? 'role' : 'roles'} here`, `${n} past ${n === 1 ? 'role' : 'roles'} at ${co}${titles.length ? `: ${titles.join(', ')}` : ''}.`);
+  const mtitles = (dt.markedTitles as string[] | undefined) ?? [];
+  const parts: string[] = [];
+  if (n > 0) parts.push(`${n} past ${n === 1 ? 'role' : 'roles'} at ${co}${titles.length ? `: ${titles.join(', ')}` : ''}.`);
+  if (k > 0) parts.push(`You marked ${k} ${k === 1 ? 'role' : 'roles'} at ${co} a good match${mtitles.length ? `: ${mtitles.join(', ')}` : ''}.`);
+  return mk(lvl(true), n > 0 ? `${n} past ${n === 1 ? 'role' : 'roles'} here` : `${k} marked here`, parts.join(' '));
 }
 
 const EDGE = '#8A93A3';

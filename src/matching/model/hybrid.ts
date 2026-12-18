@@ -67,7 +67,9 @@ export function createHybridRanker(opts: HybridOptions = {}): Ranker {
     name: opts.name ?? (beta ? `hybrid (beta ${beta})` : 'hybrid'),
     async rank(recruiterId, ctx) {
       const [model, fctx] = await Promise.all([modelFor(ctx.asOf), buildFeatureContext(ctx.asOf)]);
-      const rows = fctx.featuresFor(recruiterId, ctx.candidateRoleIds);
+      const good = ctx.goodMatchRoleIds ?? [];
+      const use = good.length && fctx.withGoodMatches ? fctx.withGoodMatches(recruiterId, good) : fctx;
+      const rows = use.featuresFor(recruiterId, ctx.candidateRoleIds);
       const centred = centreOnList(rows.map((r) => r.x));
       const FACT_GROUPS: FeatureGroup[] = ['semantic', 'skills', 'company', 'track_record', 'preferences'];
       const groupsInModel = [...new Set([...model.features.map((f) => FEATURE_GROUP[f as FeatureName]), ...FACT_GROUPS])];

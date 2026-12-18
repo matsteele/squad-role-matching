@@ -6,7 +6,7 @@ import type { ApiError } from '@/app/_data/types';
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
 
-// Append-only validation signals. Nothing reads these for ranking.
+// Append-only validation signals. Only good_match is read for ranking (by /api/rank, passed to the hybrid ranker); the rest is stored.
 const KINDS = ['shown', 'save', 'pass', 'fact', 'preferences', 'undo', 'good_match'] as const;
 const REASONS = ['wrong_kind', 'pay', 'client', 'crowded', 'no_candidates'] as const;
 const GROUPS = ['semantic', 'skills', 'company', 'track_record', 'preferences', 'popularity', 'comp', 'saved'] as const;

@@ -32,6 +32,9 @@ export default function AboutDrawer({
           <Typography variant="body2" sx={{ color: '#4E5665', mt: 0.5 }}>
             It scores every open role from the recruiter&apos;s past roles, stated preferences, skills, company history and how many recruiters picked the role up recently. It was fitted to which roles recruiters actually picked up.
           </Typography>
+          <Typography variant="body2" sx={{ color: '#4E5665', mt: 0.5 }}>
+            Roles you mark as a good match count as part of your history. Other feedback is stored and not used yet.
+          </Typography>
           <Box component="dl" sx={{ display: 'grid', gridTemplateColumns: 'auto 1fr', gap: '2px 16px', m: 0, mt: 1.5, fontSize: 14 }}>
             <Box component="dt" sx={{ color: '#4E5665' }}>Roles ranked</Box><Box component="dd" sx={{ m: 0 }}>{ranking ? ranking.candidates : '…'}</Box>
             <Box component="dt" sx={{ color: '#4E5665' }}>Data as of</Box><Box component="dd" sx={{ m: 0 }}>{ranking ? formatDate(ranking.asOf) : '…'}</Box>

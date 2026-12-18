@@ -1,5 +1,5 @@
 'use client';
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import Box from '@mui/material/Box';
 import Skeleton from '@mui/material/Skeleton';
 import { useWidth } from '../performance/useWidth';
@@ -30,7 +30,7 @@ const cut = (s: string, n = 28) => (s.length > n ? `${s.slice(0, n - 1).trimEnd(
 interface Placed extends LineDot { x: number; bottom: number; d: number; kind: 'num' | 'dot' | 'hollow' }
 
 export default function MatchLine({
-  dots, loading, caption, highlight, onSelect,
+  dots, loading, caption, highlight, onSelect, animateToken = 0,
 }: {
   dots: LineDot[];
   loading: boolean;
@@ -38,6 +38,8 @@ export default function MatchLine({
   /** Role ids to outline (card hovered or expanded). */
   highlight: Set<string>;
   onSelect: (roleId: string) => void;
+  /** Changes when the list was re-ranked: dots then glide to their new places (about 400 ms; none with reduced motion). */
+  animateToken?: number;
 }) {
   const [ref, width] = useWidth<HTMLDivElement>();
   const [tip, setTip] = useState<{ x: number; y: number; lines: string[] } | null>(null);
@@ -72,6 +74,45 @@ export default function MatchLine({
     }
     return { placed, stack: height(placed) };
   }, [dots, width, narrow]);
+
+  // Re-rank animation: positions are interpolated in state so the DOM order (tab order) never changes.
+  const shown = useRef<Map<string, { x: number; y: number }>>(new Map());
+  const active = useRef(false);
+  const lastToken = useRef(animateToken);
+  const prevTargets = useRef<Map<string, { x: number; y: number }>>(new Map());
+  const [, force] = useState(0);
+  useEffect(() => {
+    if (!layout) return;
+    const lineYv = layout.stack + 8;
+    const target = new Map(layout.placed.map((p) => [p.roleId, { x: p.x, y: lineYv - p.bottom - p.d / 2 }]));
+    const from = new Map(prevTargets.current);
+    prevTargets.current = target;
+    const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    if (animateToken === lastToken.current || reduce || from.size === 0) {
+      lastToken.current = animateToken;
+      active.current = false;
+      return;
+    }
+    lastToken.current = animateToken;
+    active.current = true;
+    let raf = 0;
+    const t0 = performance.now();
+    const step = (now: number) => {
+      const k = Math.min(1, (now - t0) / 400);
+      const e = 1 - (1 - k) ** 3;
+      const next = new Map<string, { x: number; y: number }>();
+      for (const [id, tg] of target) {
+        const f = from.get(id) ?? tg;
+        next.set(id, { x: f.x + (tg.x - f.x) * e, y: f.y + (tg.y - f.y) * e });
+      }
+      shown.current = next;
+      if (k >= 1) active.current = false;
+      force((n) => n + 1);
+      if (k < 1) raf = requestAnimationFrame(step);
+    };
+    raf = requestAnimationFrame(step);
+    return () => cancelAnimationFrame(raf);
+  }, [layout, animateToken]);
 
   if (loading || !layout) {
     return (
@@ -118,25 +159,31 @@ export default function MatchLine({
         style={{ display: 'block', overflow: 'visible' }}
       >
         <line x1={8} x2={width - 8} y1={lineY} y2={lineY} stroke={LINE} strokeWidth={1.5} strokeLinecap="round" />
-        {placed.filter((p) => p.kind === 'dot').map((p) => (
-          <circle key={p.roleId} cx={p.x} cy={cyOf(p)} r={p.d / 2} fill={GREY}
-            onMouseEnter={() => setTip({ x: p.x, y: lineY - p.bottom - p.d - 6, lines: [p.title] })} onMouseLeave={() => setTip(null)} />
-        ))}
-        {placed.filter((p) => p.kind === 'hollow').map((p) => (
-          <circle key={p.roleId} cx={p.x} cy={cyOf(p)} r={p.d / 2 - 1} fill="#fff" stroke={GREY} strokeWidth={1.5}
-            onMouseEnter={() => setTip({ x: p.x, y: lineY - p.bottom - p.d - 6, lines: [`${p.title} (not for you)`] })} onMouseLeave={() => setTip(null)} />
-        ))}
         {labels.map(({ p, text, x0, row }) => (
           <g key={p.roleId} aria-hidden="true">
             <line x1={p.x} x2={p.x} y1={lineY} y2={rowY(row) - font + 2} stroke={LINE} strokeWidth={1} />
             <text x={x0} y={rowY(row)} fontSize={font} fill="#161A22">{text}</text>
           </g>
         ))}
-        {nums.map((p) => {
-          const c = cyOf(p);
+        {[...placed.filter((p) => p.kind !== 'num'), ...nums].map((p) => {
+          const at = active.current ? shown.current.get(p.roleId) : undefined;
+          const px = at?.x ?? p.x;
+          const c = at?.y ?? cyOf(p);
+          if (p.kind === 'dot') {
+            return (
+              <circle key={p.roleId} cx={px} cy={c} r={p.d / 2} fill={GREY}
+                onMouseEnter={() => setTip({ x: px, y: c - p.d / 2 - 6, lines: [p.title] })} onMouseLeave={() => setTip(null)} />
+            );
+          }
+          if (p.kind === 'hollow') {
+            return (
+              <circle key={p.roleId} cx={px} cy={c} r={p.d / 2 - 1} fill="#fff" stroke={GREY} strokeWidth={1.5}
+                onMouseEnter={() => setTip({ x: px, y: c - p.d / 2 - 6, lines: [`${p.title} (not for you)`] })} onMouseLeave={() => setTip(null)} />
+            );
+          }
           const on = highlight.has(p.roleId);
           const showNum = !(narrow && (p.order ?? 99) > 3) && p.d >= 16;
-          const show = () => setTip({ x: p.x, y: c - p.d / 2 - 6, lines: [p.title, p.company, ...(p.location ? [p.location] : [])] });
+          const show = () => setTip({ x: px, y: c - p.d / 2 - 6, lines: [p.title, p.company, ...(p.location ? [p.location] : [])] });
           return (
             <g
               key={p.roleId} role="button" tabIndex={0} aria-label={`Number ${p.order}: ${p.title} at ${p.company}${p.saved ? ', saved' : ''}${p.good ? ', marked a good match' : ''}. Go to this role.`}
@@ -145,17 +192,17 @@ export default function MatchLine({
               onClick={() => onSelect(p.roleId)}
               onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onSelect(p.roleId); } }}
             >
-              {on && <circle cx={p.x} cy={c} r={p.d / 2 + 3} fill="none" stroke={PRI_D} strokeWidth={2} />}
-              <circle cx={p.x} cy={c} r={p.d / 2} fill={PRI} />
-              {showNum && <text x={p.x} y={c + 4} textAnchor="middle" fontSize={p.d >= 20 ? 12 : 10} fontWeight={600} fill="#fff">{p.order}</text>}
-              {p.saved && <path d="M0,-4.2 1.2,-1.4 4.2,-1.2 1.9,0.7 2.6,3.7 0,2 -2.6,3.7 -1.9,0.7 -4.2,-1.2 -1.2,-1.4Z" transform={`translate(${p.x + p.d / 2 - 1},${c - p.d / 2 + 1})`} fill="#F5B301" stroke="#fff" strokeWidth={1} />}
+              {on && <circle cx={px} cy={c} r={p.d / 2 + 3} fill="none" stroke={PRI_D} strokeWidth={2} />}
+              <circle cx={px} cy={c} r={p.d / 2} fill={PRI} />
+              {showNum && <text x={px} y={c + 4} textAnchor="middle" fontSize={p.d >= 20 ? 12 : 10} fontWeight={600} fill="#fff">{p.order}</text>}
+              {p.saved && <path d="M0,-4.2 1.2,-1.4 4.2,-1.2 1.9,0.7 2.6,3.7 0,2 -2.6,3.7 -1.9,0.7 -4.2,-1.2 -1.2,-1.4Z" transform={`translate(${px + p.d / 2 - 1},${c - p.d / 2 + 1})`} fill="#F5B301" stroke="#fff" strokeWidth={1} />}
               {p.good && (
-                <g transform={`translate(${p.x + p.d / 2 - 1},${c + p.d / 2 - 1})`}>
+                <g transform={`translate(${px + p.d / 2 - 1},${c + p.d / 2 - 1})`}>
                   <circle r={5.5} fill="#fff" stroke="#15663F" strokeWidth={1} />
                   <path d="M-2.6,0.4 -0.9,2.2 2.8,-2.1" fill="none" stroke="#15663F" strokeWidth={1.5} strokeLinecap="round" strokeLinejoin="round" />
                 </g>
               )}
-              <FocusRing cx={p.x} cy={c} r={p.d / 2 + 4} />
+              <FocusRing cx={px} cy={c} r={p.d / 2 + 4} />
             </g>
           );
         })}

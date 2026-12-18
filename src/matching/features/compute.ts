@@ -2,7 +2,7 @@ import { FEATURES, type FeatureContext, type FeatureName, type GroupEvidence, ty
 import type { HistoryData, Outcome } from './history';
 import { POP_WINDOW_DAYS } from './history';
 import { functionMatches, locationMatch, type RoleData, type RoleInfo } from './roles';
-import type { SemanticIndex } from '../semantic';
+import { buildSemanticIndex, type SemanticIndex } from '../semantic';
 
 const A_ROLE = 5; // smoothing of the nearest-role rate toward the recruiter's rate
 const A_REC = 20; // smoothing of the recruiter's rate toward the global rate
@@ -23,7 +23,8 @@ function dot(a: Float32Array, b: Float32Array): number {
   return s;
 }
 
-export function createContext(asOf: Date, rd: RoleData, hist: HistoryData, sx: SemanticIndex): FeatureContext {
+/** `markedOnly`: roles counted as history only because the recruiter marked them a good match (never worked or saved); used to keep the evidence truthful. */
+export function createContext(asOf: Date, rd: RoleData, hist: HistoryData, sx: SemanticIndex, markedOnly: ReadonlySet<string> = new Set()): FeatureContext {
   const profiles = new Map<string, Profile>();
 
   function profileOf(recruiterId: string): Profile {
@@ -57,7 +58,7 @@ export function createContext(asOf: Date, rd: RoleData, hist: HistoryData, sx: S
     const p = profileOf(recruiterId);
     const prefs = rd.prefs.get(recruiterId);
     const hasPrefs = !!prefs && (prefs.locationRules.length > 0 || prefs.functionRules.length > 0 || prefs.tech || prefs.nonTech);
-    const hasSaves = (hist.saves.get(recruiterId)?.size ?? 0) > 0 || !!hist.interest.get(recruiterId)?.some((h) => h.saved);
+    const hasSaves = markedOnly.size > 0 || (hist.saves.get(recruiterId)?.size ?? 0) > 0 || !!hist.interest.get(recruiterId)?.some((h) => h.saved);
     const out: PairFeatures[] = [];
 
     for (const roleId of roleIds) {
@@ -94,6 +95,7 @@ export function createContext(asOf: Date, rd: RoleData, hist: HistoryData, sx: S
           const o = hist.outcomes.get(recruiterId)?.get(sf.nearestRoleId);
           const sem: Record<string, unknown> = { nearestRoleId: sf.nearestRoleId, title: br.title, company: br.company, similarity: sf.nearestSim, profileSimilarity: sf.centroidSim };
           if (o) Object.assign(sem, { submitted: o.submitted, reached: o.reached, interviewed: o.interviewed });
+          if (markedOnly.has(sf.nearestRoleId)) sem.viaGoodMatch = true;
           ev.semantic = sem;
         }
       }
@@ -106,6 +108,10 @@ export function createContext(asOf: Date, rd: RoleData, hist: HistoryData, sx: S
       } else if (hist.interest.get(recruiterId)?.some((h) => h.roleId === roleId && h.saved)) {
         f.saved_before = 1;
         ev.saved = {};
+      } else if (markedOnly.has(roleId)) {
+        // Counted like a save in Squad's data, so the model's own saved signal applies to the role the recruiter marked.
+        f.saved_before = 1;
+        ev.saved = { viaGoodMatch: true };
       }
 
       // Skills.
@@ -114,6 +120,8 @@ export function createContext(asOf: Date, rd: RoleData, hist: HistoryData, sx: S
         const hit = role.skillIds.filter((s) => (p.skillCount.get(s) ?? 0) - (wSelf ? 1 : 0) > 0);
         f.skill_overlap = hit.length / role.skillIds.length;
         dt.skills = { matched: hit.map((s) => role.skillNames.get(s)!), unmatched: role.skillIds.filter((s) => !hit.includes(s)).map((s) => role.skillNames.get(s)!), of: role.skillIds.length };
+        const support = (s: string) => [...p.pastIds].filter((id) => id !== roleId && rd.roles.get(id)!.skillIds.includes(s));
+        (dt.skills as Record<string, unknown>).viaMarked = hit.filter((s) => support(s).every((id) => markedOnly.has(id))).length;
         if (hit.length) ev.skills = { skills: hit.slice(0, 3).map((s) => role.skillNames.get(s)!), overlap: hit.length, of: role.skillIds.length };
       }
 
@@ -121,7 +129,9 @@ export function createContext(asOf: Date, rd: RoleData, hist: HistoryData, sx: S
       if (role.companyId && p.pastIds.size > 0) av.company = true;
       if (role.companyId) {
         const titles = [...p.pastIds].filter((id) => id !== roleId && rd.roles.get(id)?.companyId === role.companyId).map((id) => rd.roles.get(id)!.title);
-        dt.company = { company: role.company, pastRoles: titles.length, titles: titles.slice(0, 3) };
+        const markedTitles = [...p.pastIds].filter((id) => id !== roleId && markedOnly.has(id) && rd.roles.get(id)?.companyId === role.companyId).map((id) => rd.roles.get(id)!.title);
+        const workedTitles = [...p.pastIds].filter((id) => id !== roleId && !markedOnly.has(id) && rd.roles.get(id)?.companyId === role.companyId).map((id) => rd.roles.get(id)!.title);
+        dt.company = { company: role.company, pastRoles: workedTitles.length, titles: workedTitles.slice(0, 3), markedRoles: markedTitles.length, markedTitles: markedTitles.slice(0, 3) };
       }
       if (role.companyId) {
         const c = (p.companyCount.get(role.companyId) ?? 0) - (wSelf ? 1 : 0);
@@ -183,7 +193,20 @@ export function createContext(asOf: Date, rd: RoleData, hist: HistoryData, sx: S
     return out;
   }
 
-  return { asOf, featuresFor };
+  function withGoodMatches(recruiterId: string, roleIds: string[]): FeatureContext {
+    const have = new Set((hist.interest.get(recruiterId) ?? []).map((h) => h.roleId));
+    const extra = [...new Set(roleIds)].filter((id) => !have.has(id) && rd.roles.has(id));
+    if (extra.length === 0) return { asOf, featuresFor, withGoodMatches };
+    // A strong interaction just before asOf, not a save (so saved_before and the saved group are untouched).
+    const rows = extra.map((roleId) => ({ recruiterId, roleId, firstAt: new Date(asOf.getTime() - 1), saved: false, submitted: 0, strong: true, imported: false }));
+    const interest = new Map(hist.interest);
+    interest.set(recruiterId, [...(hist.interest.get(recruiterId) ?? []), ...rows]);
+    const hist2: HistoryData = { ...hist, interest, rows: [...hist.rows.filter((r) => r.recruiterId === recruiterId), ...rows] };
+    const sx2 = sx.vectors ? buildSemanticIndex(asOf, hist2.rows, sx.vectors as Map<string, Float32Array>, { center: false }) : sx;
+    return createContext(asOf, rd, hist2, sx2, new Set(extra));
+  }
+
+  return { asOf, featuresFor, withGoodMatches };
 }
 
 export type { RoleInfo };

@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import { AS_OF, AS_OF_ISO } from '@/app/_data/config';
 import { DEFAULT_RANKER, getRanker } from '@/app/_data/rankers';
+import { goodMatchRoleIds } from '@/app/_data/feedback';
 import { getRecruiter } from '@/app/_data/recruiters';
 import { candidateRoleIds, roleCards } from '@/app/_data/roles';
 import type { ApiError, RankedRole, RankResponse } from '@/app/_data/types';
@@ -25,7 +26,9 @@ export async function GET(req: Request) {
   if (!recruiter) return err(`Unknown recruiter: ${recruiterId}`, 404);
 
   const candidateIds = await candidateRoleIds(recruiterId, AS_OF);
-  const scored = await ranker.rank(recruiterId, { asOf: AS_OF, candidateRoleIds: candidateIds });
+  // Opt-in: the demo page passes feedback=1 so the recruiter's own good matches count as history. Default is off.
+  const good = q.get('feedback') === '1' ? await goodMatchRoleIds(recruiterId) : [];
+  const scored = await ranker.rank(recruiterId, { asOf: AS_OF, candidateRoleIds: candidateIds, ...(good.length ? { goodMatchRoleIds: good } : {}) });
   // The Ranker contract does not promise an order, so sort here, as the eval harness does.
   const top = [...scored].sort((a, b) => b.score - a.score).slice(0, limit);
   const cards = await roleCards(top.map((s) => s.roleId), recruiterId);
@@ -42,6 +45,7 @@ export async function GET(req: Request) {
     ranker: ranker.name,
     asOf: AS_OF_ISO,
     candidates: candidateIds.length,
+    ...(good.length ? { goodMatchRoleIds: good } : {}),
     results,
     ms: Math.round(performance.now() - t0),
   };

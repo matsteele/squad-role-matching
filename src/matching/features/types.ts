@@ -63,6 +63,12 @@ export interface FeatureContext {
   asOf: Date;
   /** Features for one recruiter over candidate roles, in the order given. */
   featuresFor(recruiterId: string, roleIds: string[]): PairFeatures[];
+  /**
+   * A context for one recruiter where the given roles count as part of their own history (a strong interaction, like a save).
+   * Built per call from this context; it changes nothing shared and never affects another recruiter.
+   * Popularity, track record and saved_before are unchanged.
+   */
+  withGoodMatches?(recruiterId: string, roleIds: string[]): FeatureContext;
 }
 
 /** Turns per-group contributions (log-odds above the average role) and evidence into reasons, top 3, positive only. */

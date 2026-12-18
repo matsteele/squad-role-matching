@@ -59,7 +59,7 @@ export default function TopBar({
           <Box aria-hidden sx={{ width: 36, height: 36, borderRadius: '50%', bgcolor: PRI, display: 'grid', placeItems: 'center' }}>
             <Box sx={{ width: 14, height: 14, borderRadius: '50%', border: '3px solid #fff' }} />
           </Box>
-          <Box component="span" sx={{ display: 'none', '@media (min-width: 600px) and (max-width: 899px), (min-width: 1400px)': { display: 'inline' }, fontSize: 16, fontWeight: 500, whiteSpace: 'nowrap' }}>Squad Dashboard</Box>
+          <Box component="span" sx={{ display: 'none', '@media (min-width: 600px) and (max-width: 899px), (min-width: 1200px)': { display: 'inline' }, fontSize: 16, fontWeight: 500, whiteSpace: 'nowrap' }}>Squad Dashboard</Box>
         </Box>
         <Box sx={{ order: { xs: 4, md: 2 }, flex: { xs: '1 0 100%', md: '0 1 auto' }, minWidth: 0 }}>{nav}</Box>
         <Box sx={{ order: 3, ml: 'auto', display: 'flex', alignItems: 'center', gap: 1.5, flex: 'none' }}>
@@ -78,8 +78,8 @@ export default function TopBar({
           </Box>
         </Box>
       </Box>
-      <Popover open={!!anchor} anchorEl={anchor} onClose={() => setAnchor(null)} anchorOrigin={{ vertical: 'bottom', horizontal: 'right' }} transformOrigin={{ vertical: 'top', horizontal: 'right' }} slotProps={{ paper: { sx: { p: 1.5, mt: 1, borderRadius: '16px', width: 'min(340px, calc(100vw - 32px))' } } }}>
-        <RecruiterPicker recruiters={recruiters} value={selected} loading={loading} autoFocus onChange={(r) => { onChange(r); if (r) setAnchor(null); }} />
+      <Popover open={!!anchor} transitionDuration={0} anchorEl={anchor} onClose={() => setAnchor(null)} anchorOrigin={{ vertical: 'bottom', horizontal: 'right' }} transformOrigin={{ vertical: 'top', horizontal: 'right' }} slotProps={{ paper: { sx: { p: 1.5, mt: 1, borderRadius: '16px', width: 'min(340px, calc(100vw - 32px))' } } }}>
+        <RecruiterPicker recruiters={recruiters} value={selected} loading={loading} autoFocus listBelow onChange={(r) => { onChange(r); if (r) setAnchor(null); }} />
       </Popover>
     </Box>
   );

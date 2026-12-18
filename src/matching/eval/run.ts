@@ -14,6 +14,16 @@ export interface EvalRow {
   msPerRecruiter: number;
   dropped: number;
   note?: string;
+  perRecruiter: RecruiterResult[];
+}
+
+export interface RecruiterResult {
+  recruiterId: string;
+  /** null when the recruiter has no strong picks in the window. */
+  recallStrong: number | null;
+  recallAny: number | null;
+  /** The recruiter's full candidate list, best first. */
+  ranked: string[];
 }
 
 /** Deterministic seeded hash (FNV-1a) in [0, 1). Used for tie-breaks and the random baseline. */
@@ -38,6 +48,7 @@ export async function evaluate(rankers: Ranker[], h: Holdout, k = 10, leaky: str
   for (const ranker of rankers) {
     const rs: number[] = [], ns: number[] = [], ra: number[] = [], na: number[] = [];
     let covered = 0, scored = 0, dropped = 0;
+    const perRecruiter: RecruiterResult[] = [];
     const t0 = Date.now();
     for (const [rid, rec] of h.recruiters) {
       if (rec.strong.size === 0 && rec.any.size === 0) continue;
@@ -64,6 +75,12 @@ export async function evaluate(rankers: Ranker[], h: Holdout, k = 10, leaky: str
         ra.push(recallAtK(ranked, rec.any, k));
         na.push(ndcgAtK(ranked, rec.any, k));
       }
+      perRecruiter.push({
+        recruiterId: rid,
+        recallStrong: rec.strong.size ? rs[rs.length - 1] : null,
+        recallAny: rec.any.size ? ra[ra.length - 1] : null,
+        ranked,
+      });
     }
     rows.push({
       name: ranker.name,
@@ -77,6 +94,7 @@ export async function evaluate(rankers: Ranker[], h: Holdout, k = 10, leaky: str
       msPerRecruiter: scored ? (Date.now() - t0) / scored : 0,
       dropped,
       note: leaky.includes(ranker.name) ? '†' : undefined,
+      perRecruiter,
     });
   }
   return rows;

@@ -1,0 +1,2761 @@
+{
+ "setup": {
+  "asOf": "2026-01-01",
+  "end": "2026-03-10",
+  "modelCutoff": "2026-01-01",
+  "roles": 242,
+  "recruitersStrong": 39,
+  "recruitersAny": 61,
+  "k": 10
+ },
+ "rankers": [
+  {
+   "name": "hybrid",
+   "strong": {
+    "mean": 0.20192307692307696,
+    "low": 0.1076923076923077,
+    "high": 0.3106837606837606
+   },
+   "any": {
+    "mean": 0.27017304189435337,
+    "low": 0.19189435336976324,
+    "high": 0.3526867030965392
+   }
+  },
+  {
+   "name": "popularity",
+   "strong": {
+    "mean": 0.17542735042735044,
+    "low": 0.0858974358974359,
+    "high": 0.2816239316239316
+   },
+   "any": {
+    "mean": 0.3781420765027322,
+    "low": 0.2918032786885246,
+    "high": 0.46857923497267756
+   }
+  },
+  {
+   "name": "semantic",
+   "strong": {
+    "mean": 0.1655982905982906,
+    "low": 0.07051282051282053,
+    "high": 0.2801282051282051
+   },
+   "any": {
+    "mean": 0.1808743169398907,
+    "low": 0.10628415300546447,
+    "high": 0.2644808743169399
+   }
+  },
+  {
+   "name": "control-jd-length",
+   "strong": {
+    "mean": 0.1579059829059829,
+    "low": 0.06923076923076922,
+    "high": 0.26303418803418804
+   },
+   "any": {
+    "mean": 0.17600182149362475,
+    "low": 0.10642076502732242,
+    "high": 0.2542805100182149
+   }
+  },
+  {
+   "name": "random",
+   "strong": {
+    "mean": 0.08141025641025641,
+    "low": 0.01858974358974359,
+    "high": 0.16346153846153846
+   },
+   "any": {
+    "mean": 0.10792349726775957,
+    "low": 0.05136612021857923,
+    "high": 0.1734972677595628
+   }
+  }
+ ],
+ "differences": [
+  {
+   "versus": "popularity",
+   "label": "strong",
+   "recruiters": 39,
+   "mean": 0.0264957264957265,
+   "low": -0.0846153846153846,
+   "high": 0.13760683760683762
+  },
+  {
+   "versus": "popularity",
+   "label": "any",
+   "recruiters": 61,
+   "mean": -0.10796903460837887,
+   "low": -0.20751366120218578,
+   "high": -0.010792349726775969
+  },
+  {
+   "versus": "semantic",
+   "label": "strong",
+   "recruiters": 39,
+   "mean": 0.03632478632478633,
+   "low": -0.09658119658119659,
+   "high": 0.16282051282051282
+  },
+  {
+   "versus": "semantic",
+   "label": "any",
+   "recruiters": 61,
+   "mean": 0.08929872495446264,
+   "low": -0.00983606557377049,
+   "high": 0.18779599271402553
+  },
+  {
+   "versus": "control-jd-length",
+   "label": "strong",
+   "recruiters": 39,
+   "mean": 0.04401709401709402,
+   "low": -0.09444444444444446,
+   "high": 0.18119658119658122
+  },
+  {
+   "versus": "control-jd-length",
+   "label": "any",
+   "recruiters": 61,
+   "mean": 0.09417122040072862,
+   "low": -0.0020036429872495394,
+   "high": 0.1912568306010929
+  },
+  {
+   "versus": "random",
+   "label": "strong",
+   "recruiters": 39,
+   "mean": 0.12051282051282051,
+   "low": 0.014102564102564105,
+   "high": 0.23205128205128203
+  },
+  {
+   "versus": "random",
+   "label": "any",
+   "recruiters": 61,
+   "mean": 0.16224954462659383,
+   "low": 0.06785063752276868,
+   "high": 0.2568761384335155
+  }
+ ],
+ "weights": [
+  {
+   "group": "preferences",
+   "share": 0.3678922531559938,
+   "features": [
+    {
+     "name": "pref_type",
+     "coef": 0.20233119225492063
+    },
+    {
+     "name": "pref_location",
+     "coef": 0.30410889843191413
+    },
+    {
+     "name": "pref_function",
+     "coef": 0.06085793920141379
+    },
+    {
+     "name": "has_prefs",
+     "coef": 0
+    }
+   ]
+  },
+  {
+   "group": "semantic",
+   "share": 0.1916005169431159,
+   "features": [
+    {
+     "name": "sem_profile",
+     "coef": 0.4366727116889779
+    },
+    {
+     "name": "sem_nearest",
+     "coef": -0.05598935634823221
+    },
+    {
+     "name": "sem_missing",
+     "coef": 0
+    }
+   ]
+  },
+  {
+   "group": "popularity",
+   "share": 0.17319563781792788,
+   "features": [
+    {
+     "name": "popularity",
+     "coef": 0.14050130740490457
+    }
+   ]
+  },
+  {
+   "group": "company",
+   "share": 0.11862245206952772,
+   "features": [
+    {
+     "name": "company_worked",
+     "coef": -0.17614227968412863
+    }
+   ]
+  },
+  {
+   "group": "skills",
+   "share": 0.09859417842312207,
+   "features": [
+    {
+     "name": "skill_overlap",
+     "coef": 0.15778306173854692
+    }
+   ]
+  },
+  {
+   "group": "track_record",
+   "share": 0.049189086378344044,
+   "features": [
+    {
+     "name": "track_similar",
+     "coef": 0.008647351801509431
+    },
+    {
+     "name": "track_n",
+     "coef": 0.03428028678175901
+    }
+   ]
+  },
+  {
+   "group": "saved",
+   "share": 0.0009058752119686658,
+   "features": [
+    {
+     "name": "saved_before",
+     "coef": -0.0012396335434583879
+    }
+   ]
+  }
+ ],
+ "recruiters": [
+  {
+   "recruiterId": "fdd1a6ab-ce9c-44cf-8299-c990a6be03e0",
+   "candidates": 242,
+   "hits": 2,
+   "recallAny": 0.3333333333333333,
+   "top": [
+    "a1057ad4-64ef-4d9d-98b8-9cd8aaf8a79f",
+    "f2574a62-ecbc-4cc0-bfed-e5c8800f1530",
+    "136c31f2-ce19-470b-8b26-8ac1696942b2",
+    "c03c48b5-af11-409f-b22f-789737b0fa9f",
+    "929f7c6b-45a8-440e-98b9-f6cd8df3e988",
+    "0cb962cd-800f-42b0-8c44-a2b26cc61b3d",
+    "176f8b49-1f50-4ebc-84f6-d0ae1a564297",
+    "8acc2e72-18c2-4121-b556-8daee717c0f8",
+    "1ff4ba7a-599f-4385-806d-9834a4d074f8",
+    "6ce9861a-dc46-4035-ad5a-fc7be69e2a9e"
+   ],
+   "picks": [
+    {
+     "roleId": "176f8b49-1f50-4ebc-84f6-d0ae1a564297",
+     "strong": false,
+     "rank": 7
+    },
+    {
+     "roleId": "6ce9861a-dc46-4035-ad5a-fc7be69e2a9e",
+     "strong": false,
+     "rank": 10
+    },
+    {
+     "roleId": "b89df01b-4d28-49b3-9821-06da643f51f5",
+     "strong": false,
+     "rank": 11
+    },
+    {
+     "roleId": "21e540d5-1cd2-4422-a626-ac3319d4f78b",
+     "strong": false,
+     "rank": 18
+    },
+    {
+     "roleId": "9c89f87a-2fa8-4efb-a528-fb1122c9999e",
+     "strong": false,
+     "rank": 178
+    },
+    {
+     "roleId": "de5a4816-fd8f-4767-9063-513b36d4f25d",
+     "strong": true,
+     "rank": 189
+    }
+   ]
+  },
+  {
+   "recruiterId": "ea819f76-5d48-46e4-854f-390505d51368",
+   "candidates": 242,
+   "hits": 2,
+   "recallAny": 0.6666666666666666,
+   "top": [
+    "176f8b49-1f50-4ebc-84f6-d0ae1a564297",
+    "ef318595-5886-4e47-92d3-8d4d1ab1ea78",
+    "8acc2e72-18c2-4121-b556-8daee717c0f8",
+    "a1057ad4-64ef-4d9d-98b8-9cd8aaf8a79f",
+    "f2574a62-ecbc-4cc0-bfed-e5c8800f1530",
+    "1ff4ba7a-599f-4385-806d-9834a4d074f8",
+    "136c31f2-ce19-470b-8b26-8ac1696942b2",
+    "6ce9861a-dc46-4035-ad5a-fc7be69e2a9e",
+    "b89df01b-4d28-49b3-9821-06da643f51f5",
+    "7b6e38c7-9183-4f4b-904b-467e4a46b162"
+   ],
+   "picks": [
+    {
+     "roleId": "176f8b49-1f50-4ebc-84f6-d0ae1a564297",
+     "strong": false,
+     "rank": 1
+    },
+    {
+     "roleId": "6ce9861a-dc46-4035-ad5a-fc7be69e2a9e",
+     "strong": false,
+     "rank": 8
+    },
+    {
+     "roleId": "10436712-c7d0-4c2d-b87f-8f2f410d8f7c",
+     "strong": false,
+     "rank": 30
+    }
+   ]
+  },
+  {
+   "recruiterId": "dba55ecb-4aff-47d1-b913-1fd2e3a76b40",
+   "candidates": 179,
+   "hits": 1,
+   "recallAny": 0.5,
+   "top": [
+    "0cb962cd-800f-42b0-8c44-a2b26cc61b3d",
+    "3811ad14-e27d-40be-bacb-6de6ad745ca0",
+    "3905e282-6f61-41fe-96a1-2c21c68296ba",
+    "61398673-0163-492d-8b87-66bf6eacd02c",
+    "444002f7-e567-4e14-bbda-7a5f642d33f0",
+    "bfdc9424-e044-488a-9778-06727307bd53",
+    "86caec57-4c9a-42ae-bde6-382fa3807a06",
+    "5025a6cf-006c-40dc-b922-d149201b2147",
+    "acf2de4a-aa25-41e8-80e2-3eeb437ea399",
+    "a8a63c9b-096d-46bb-9df0-5783be001b0b"
+   ],
+   "picks": [
+    {
+     "roleId": "61398673-0163-492d-8b87-66bf6eacd02c",
+     "strong": false,
+     "rank": 4
+    },
+    {
+     "roleId": "9405759b-a347-47ab-91a5-b3e5c97039b2",
+     "strong": false,
+     "rank": 150
+    }
+   ]
+  },
+  {
+   "recruiterId": "2167dfe1-e8bf-40ba-9d44-fb7425bd4ae6",
+   "candidates": 242,
+   "hits": 3,
+   "recallAny": 0.3,
+   "top": [
+    "0cb962cd-800f-42b0-8c44-a2b26cc61b3d",
+    "a1057ad4-64ef-4d9d-98b8-9cd8aaf8a79f",
+    "f2574a62-ecbc-4cc0-bfed-e5c8800f1530",
+    "6ce9861a-dc46-4035-ad5a-fc7be69e2a9e",
+    "9c4c2cdf-955c-4379-8a9f-cecd1d03ca61",
+    "c03c48b5-af11-409f-b22f-789737b0fa9f",
+    "fc096377-f2bc-4cf7-8ffc-1a86a23e81a5",
+    "511c01c5-ed8c-4014-8acb-1ae4745105e2",
+    "04976f8a-6604-483a-b7a3-1f11296d5e9e",
+    "fa58d577-d469-4ad0-88f7-ba083466fd5a"
+   ],
+   "picks": [
+    {
+     "roleId": "6ce9861a-dc46-4035-ad5a-fc7be69e2a9e",
+     "strong": false,
+     "rank": 4
+    },
+    {
+     "roleId": "9c4c2cdf-955c-4379-8a9f-cecd1d03ca61",
+     "strong": false,
+     "rank": 5
+    },
+    {
+     "roleId": "c03c48b5-af11-409f-b22f-789737b0fa9f",
+     "strong": false,
+     "rank": 6
+    },
+    {
+     "roleId": "176f8b49-1f50-4ebc-84f6-d0ae1a564297",
+     "strong": false,
+     "rank": 14
+    },
+    {
+     "roleId": "95bae281-f44e-429c-af2b-a442a988a840",
+     "strong": false,
+     "rank": 17
+    },
+    {
+     "roleId": "b89df01b-4d28-49b3-9821-06da643f51f5",
+     "strong": false,
+     "rank": 22
+    },
+    {
+     "roleId": "503fbe79-17fc-4768-874b-f852297d75ec",
+     "strong": true,
+     "rank": 24
+    },
+    {
+     "roleId": "d0488a1c-b5e3-476d-af5a-69797ef54da8",
+     "strong": false,
+     "rank": 26
+    },
+    {
+     "roleId": "a3c15624-0cd4-4874-b6d6-739d6a963414",
+     "strong": true,
+     "rank": 29
+    },
+    {
+     "roleId": "21e540d5-1cd2-4422-a626-ac3319d4f78b",
+     "strong": false,
+     "rank": 34
+    },
+    {
+     "roleId": "efadd4c9-ec49-480f-a9ac-5407a4f90e54",
+     "strong": false,
+     "rank": 35
+    },
+    {
+     "roleId": "ddf54edc-0216-4910-959d-38d853affdf7",
+     "strong": false,
+     "rank": 36
+    },
+    {
+     "roleId": "10436712-c7d0-4c2d-b87f-8f2f410d8f7c",
+     "strong": false,
+     "rank": 40
+    },
+    {
+     "roleId": "45425bd4-f778-4471-b5df-75eecda15e5a",
+     "strong": false,
+     "rank": 44
+    },
+    {
+     "roleId": "7a101001-5ba1-4a84-b7ac-9809a84f7bf9",
+     "strong": false,
+     "rank": 54
+    },
+    {
+     "roleId": "4a217a56-af0c-4356-98f5-50aca4612f7a",
+     "strong": true,
+     "rank": 69
+    },
+    {
+     "roleId": "7504375b-d7ae-47e0-9304-150100e6419f",
+     "strong": true,
+     "rank": 197
+    }
+   ]
+  },
+  {
+   "recruiterId": "704496ff-48a5-4b52-80d6-641f95b1ce5f",
+   "candidates": 242,
+   "hits": 4,
+   "recallAny": 0.4,
+   "top": [
+    "176f8b49-1f50-4ebc-84f6-d0ae1a564297",
+    "ef318595-5886-4e47-92d3-8d4d1ab1ea78",
+    "8acc2e72-18c2-4121-b556-8daee717c0f8",
+    "a1057ad4-64ef-4d9d-98b8-9cd8aaf8a79f",
+    "f2574a62-ecbc-4cc0-bfed-e5c8800f1530",
+    "1ff4ba7a-599f-4385-806d-9834a4d074f8",
+    "136c31f2-ce19-470b-8b26-8ac1696942b2",
+    "6ce9861a-dc46-4035-ad5a-fc7be69e2a9e",
+    "b89df01b-4d28-49b3-9821-06da643f51f5",
+    "7b6e38c7-9183-4f4b-904b-467e4a46b162"
+   ],
+   "picks": [
+    {
+     "roleId": "8acc2e72-18c2-4121-b556-8daee717c0f8",
+     "strong": false,
+     "rank": 3
+    },
+    {
+     "roleId": "136c31f2-ce19-470b-8b26-8ac1696942b2",
+     "strong": false,
+     "rank": 7
+    },
+    {
+     "roleId": "6ce9861a-dc46-4035-ad5a-fc7be69e2a9e",
+     "strong": false,
+     "rank": 8
+    },
+    {
+     "roleId": "7b6e38c7-9183-4f4b-904b-467e4a46b162",
+     "strong": true,
+     "rank": 10
+    },
+    {
+     "roleId": "d0488a1c-b5e3-476d-af5a-69797ef54da8",
+     "strong": false,
+     "rank": 15
+    },
+    {
+     "roleId": "a8a63c9b-096d-46bb-9df0-5783be001b0b",
+     "strong": false,
+     "rank": 16
+    },
+    {
+     "roleId": "21e540d5-1cd2-4422-a626-ac3319d4f78b",
+     "strong": false,
+     "rank": 23
+    },
+    {
+     "roleId": "10436712-c7d0-4c2d-b87f-8f2f410d8f7c",
+     "strong": false,
+     "rank": 30
+    },
+    {
+     "roleId": "45425bd4-f778-4471-b5df-75eecda15e5a",
+     "strong": false,
+     "rank": 34
+    },
+    {
+     "roleId": "20abd8e4-f072-431c-8a61-8890a054a58e",
+     "strong": false,
+     "rank": 36
+    },
+    {
+     "roleId": "7a101001-5ba1-4a84-b7ac-9809a84f7bf9",
+     "strong": true,
+     "rank": 45
+    },
+    {
+     "roleId": "c06d9eb1-498b-4a16-b280-cb52b3dd740d",
+     "strong": false,
+     "rank": 47
+    },
+    {
+     "roleId": "9c89f87a-2fa8-4efb-a528-fb1122c9999e",
+     "strong": true,
+     "rank": 57
+    },
+    {
+     "roleId": "4a217a56-af0c-4356-98f5-50aca4612f7a",
+     "strong": true,
+     "rank": 65
+    },
+    {
+     "roleId": "7504375b-d7ae-47e0-9304-150100e6419f",
+     "strong": true,
+     "rank": 71
+    },
+    {
+     "roleId": "2b61c2ff-c680-4869-8ae9-cfb7dba2661c",
+     "strong": true,
+     "rank": 76
+    },
+    {
+     "roleId": "32cfd12e-66f7-4acf-98d5-545ace57b0c6",
+     "strong": true,
+     "rank": 78
+    },
+    {
+     "roleId": "a3c15624-0cd4-4874-b6d6-739d6a963414",
+     "strong": true,
+     "rank": 80
+    }
+   ]
+  },
+  {
+   "recruiterId": "a596ec9e-33c6-42e3-be68-1b5888571db9",
+   "candidates": 196,
+   "hits": 2,
+   "recallAny": 0.2222222222222222,
+   "top": [
+    "f195f6cd-a0cb-4ba4-87b7-2e394c694d2c",
+    "1ff4ba7a-599f-4385-806d-9834a4d074f8",
+    "033d6f53-692c-4bca-a740-cef20fc7082b",
+    "61398673-0163-492d-8b87-66bf6eacd02c",
+    "511c01c5-ed8c-4014-8acb-1ae4745105e2",
+    "0e6af538-261c-4fda-b4c0-ab7c9133937c",
+    "4d69c55e-9000-453f-b581-7f8b6505ee03",
+    "0cb962cd-800f-42b0-8c44-a2b26cc61b3d",
+    "d0185dc1-c04b-4029-a0ec-7da3af700d3e",
+    "bed4dbdb-11a0-4e84-ae11-0c4f7939c0f0"
+   ],
+   "picks": [
+    {
+     "roleId": "f195f6cd-a0cb-4ba4-87b7-2e394c694d2c",
+     "strong": false,
+     "rank": 1
+    },
+    {
+     "roleId": "1ff4ba7a-599f-4385-806d-9834a4d074f8",
+     "strong": true,
+     "rank": 2
+    },
+    {
+     "roleId": "7a101001-5ba1-4a84-b7ac-9809a84f7bf9",
+     "strong": true,
+     "rank": 22
+    },
+    {
+     "roleId": "e4c0ad30-5941-44f9-9cfd-42020f327bfe",
+     "strong": false,
+     "rank": 25
+    },
+    {
+     "roleId": "7231b51b-1e55-4e57-bf50-8e03f567ff14",
+     "strong": false,
+     "rank": 63
+    },
+    {
+     "roleId": "95bae281-f44e-429c-af2b-a442a988a840",
+     "strong": false,
+     "rank": 110
+    },
+    {
+     "roleId": "29aeeddf-40ea-4138-bd11-1e622e7fbe97",
+     "strong": false,
+     "rank": 111
+    },
+    {
+     "roleId": "1ebb9fe0-2b45-4f94-91bc-9c6c5c557b0b",
+     "strong": false,
+     "rank": 119
+    },
+    {
+     "roleId": "7504375b-d7ae-47e0-9304-150100e6419f",
+     "strong": false,
+     "rank": 182
+    }
+   ]
+  },
+  {
+   "recruiterId": "436152f4-a48e-4f0a-a444-adeb541ea809",
+   "candidates": 225,
+   "hits": 2,
+   "recallAny": 0.5,
+   "top": [
+    "929f7c6b-45a8-440e-98b9-f6cd8df3e988",
+    "01cbdfa8-0310-427d-928a-7128b89ef92a",
+    "1ff4ba7a-599f-4385-806d-9834a4d074f8",
+    "86caec57-4c9a-42ae-bde6-382fa3807a06",
+    "a337f16d-e605-4bab-864f-0a012be757fb",
+    "d453240e-2822-4f08-acaf-974d1718f505",
+    "a5d3b33e-8af1-4877-ab07-a31d82ff7ecd",
+    "1edc9e3e-39b9-46ae-a2a7-ded249b0c0fc",
+    "503fbe79-17fc-4768-874b-f852297d75ec",
+    "f0132447-06c6-4f58-8b28-312dc2adca4c"
+   ],
+   "picks": [
+    {
+     "roleId": "1ff4ba7a-599f-4385-806d-9834a4d074f8",
+     "strong": true,
+     "rank": 3
+    },
+    {
+     "roleId": "503fbe79-17fc-4768-874b-f852297d75ec",
+     "strong": true,
+     "rank": 9
+    },
+    {
+     "roleId": "32cfd12e-66f7-4acf-98d5-545ace57b0c6",
+     "strong": true,
+     "rank": 26
+    },
+    {
+     "roleId": "7231b51b-1e55-4e57-bf50-8e03f567ff14",
+     "strong": true,
+     "rank": 209
+    }
+   ]
+  },
+  {
+   "recruiterId": "d544569d-a605-4bd6-8af4-3ed4f7faf4b1",
+   "candidates": 177,
+   "hits": 0,
+   "recallAny": 0,
+   "top": [
+    "ddf54edc-0216-4910-959d-38d853affdf7",
+    "fc096377-f2bc-4cf7-8ffc-1a86a23e81a5",
+    "e7572b97-1235-40a7-abbc-0097c1e6d2f7",
+    "d0488a1c-b5e3-476d-af5a-69797ef54da8",
+    "dce04970-f410-46bd-9a53-ab7d30a0e481",
+    "86caec57-4c9a-42ae-bde6-382fa3807a06",
+    "0cb962cd-800f-42b0-8c44-a2b26cc61b3d",
+    "3811ad14-e27d-40be-bacb-6de6ad745ca0",
+    "9405759b-a347-47ab-91a5-b3e5c97039b2",
+    "a337f16d-e605-4bab-864f-0a012be757fb"
+   ],
+   "picks": [
+    {
+     "roleId": "369ff8b5-9193-4580-97e4-3f93366a896b",
+     "strong": false,
+     "rank": 34
+    }
+   ]
+  },
+  {
+   "recruiterId": "e4ddf085-07fd-42e6-9814-34abd0d3d31e",
+   "candidates": 242,
+   "hits": 4,
+   "recallAny": 0.4,
+   "top": [
+    "176f8b49-1f50-4ebc-84f6-d0ae1a564297",
+    "ef318595-5886-4e47-92d3-8d4d1ab1ea78",
+    "8acc2e72-18c2-4121-b556-8daee717c0f8",
+    "a1057ad4-64ef-4d9d-98b8-9cd8aaf8a79f",
+    "f2574a62-ecbc-4cc0-bfed-e5c8800f1530",
+    "1ff4ba7a-599f-4385-806d-9834a4d074f8",
+    "136c31f2-ce19-470b-8b26-8ac1696942b2",
+    "6ce9861a-dc46-4035-ad5a-fc7be69e2a9e",
+    "b89df01b-4d28-49b3-9821-06da643f51f5",
+    "7b6e38c7-9183-4f4b-904b-467e4a46b162"
+   ],
+   "picks": [
+    {
+     "roleId": "136c31f2-ce19-470b-8b26-8ac1696942b2",
+     "strong": false,
+     "rank": 7
+    },
+    {
+     "roleId": "6ce9861a-dc46-4035-ad5a-fc7be69e2a9e",
+     "strong": false,
+     "rank": 8
+    },
+    {
+     "roleId": "b89df01b-4d28-49b3-9821-06da643f51f5",
+     "strong": true,
+     "rank": 9
+    },
+    {
+     "roleId": "7b6e38c7-9183-4f4b-904b-467e4a46b162",
+     "strong": true,
+     "rank": 10
+    },
+    {
+     "roleId": "d0488a1c-b5e3-476d-af5a-69797ef54da8",
+     "strong": true,
+     "rank": 15
+    },
+    {
+     "roleId": "3499895e-dda6-41ae-a631-14b4c72defd3",
+     "strong": true,
+     "rank": 18
+    },
+    {
+     "roleId": "21e540d5-1cd2-4422-a626-ac3319d4f78b",
+     "strong": true,
+     "rank": 23
+    },
+    {
+     "roleId": "efadd4c9-ec49-480f-a9ac-5407a4f90e54",
+     "strong": true,
+     "rank": 24
+    },
+    {
+     "roleId": "ddf54edc-0216-4910-959d-38d853affdf7",
+     "strong": false,
+     "rank": 25
+    },
+    {
+     "roleId": "10436712-c7d0-4c2d-b87f-8f2f410d8f7c",
+     "strong": false,
+     "rank": 30
+    },
+    {
+     "roleId": "c9b1dc30-baea-40f8-9279-0e2d73706f5b",
+     "strong": true,
+     "rank": 31
+    },
+    {
+     "roleId": "db55b16a-5302-4f37-b675-b4b314281085",
+     "strong": true,
+     "rank": 38
+    },
+    {
+     "roleId": "7a101001-5ba1-4a84-b7ac-9809a84f7bf9",
+     "strong": true,
+     "rank": 45
+    },
+    {
+     "roleId": "95bae281-f44e-429c-af2b-a442a988a840",
+     "strong": true,
+     "rank": 73
+    },
+    {
+     "roleId": "29aeeddf-40ea-4138-bd11-1e622e7fbe97",
+     "strong": false,
+     "rank": 79
+    },
+    {
+     "roleId": "61398673-0163-492d-8b87-66bf6eacd02c",
+     "strong": true,
+     "rank": 95
+    }
+   ]
+  },
+  {
+   "recruiterId": "806587f6-9c3f-49d9-aa63-7e7addeaf771",
+   "candidates": 242,
+   "hits": 4,
+   "recallAny": 0.5,
+   "top": [
+    "176f8b49-1f50-4ebc-84f6-d0ae1a564297",
+    "ef318595-5886-4e47-92d3-8d4d1ab1ea78",
+    "8acc2e72-18c2-4121-b556-8daee717c0f8",
+    "a1057ad4-64ef-4d9d-98b8-9cd8aaf8a79f",
+    "f2574a62-ecbc-4cc0-bfed-e5c8800f1530",
+    "1ff4ba7a-599f-4385-806d-9834a4d074f8",
+    "136c31f2-ce19-470b-8b26-8ac1696942b2",
+    "6ce9861a-dc46-4035-ad5a-fc7be69e2a9e",
+    "b89df01b-4d28-49b3-9821-06da643f51f5",
+    "7b6e38c7-9183-4f4b-904b-467e4a46b162"
+   ],
+   "picks": [
+    {
+     "roleId": "176f8b49-1f50-4ebc-84f6-d0ae1a564297",
+     "strong": false,
+     "rank": 1
+    },
+    {
+     "roleId": "136c31f2-ce19-470b-8b26-8ac1696942b2",
+     "strong": false,
+     "rank": 7
+    },
+    {
+     "roleId": "b89df01b-4d28-49b3-9821-06da643f51f5",
+     "strong": false,
+     "rank": 9
+    },
+    {
+     "roleId": "7b6e38c7-9183-4f4b-904b-467e4a46b162",
+     "strong": false,
+     "rank": 10
+    },
+    {
+     "roleId": "21e540d5-1cd2-4422-a626-ac3319d4f78b",
+     "strong": false,
+     "rank": 23
+    },
+    {
+     "roleId": "efadd4c9-ec49-480f-a9ac-5407a4f90e54",
+     "strong": false,
+     "rank": 24
+    },
+    {
+     "roleId": "ddf54edc-0216-4910-959d-38d853affdf7",
+     "strong": false,
+     "rank": 25
+    },
+    {
+     "roleId": "c9b1dc30-baea-40f8-9279-0e2d73706f5b",
+     "strong": true,
+     "rank": 31
+    }
+   ]
+  },
+  {
+   "recruiterId": "3f73fd88-b22c-4aea-bdb4-e111dcabfcfb",
+   "candidates": 230,
+   "hits": 2,
+   "recallAny": 0.25,
+   "top": [
+    "1ff4ba7a-599f-4385-806d-9834a4d074f8",
+    "f2574a62-ecbc-4cc0-bfed-e5c8800f1530",
+    "f195f6cd-a0cb-4ba4-87b7-2e394c694d2c",
+    "45425bd4-f778-4471-b5df-75eecda15e5a",
+    "a1057ad4-64ef-4d9d-98b8-9cd8aaf8a79f",
+    "e7572b97-1235-40a7-abbc-0097c1e6d2f7",
+    "8acc2e72-18c2-4121-b556-8daee717c0f8",
+    "e9d397cd-405c-4be6-91d3-9e2397b2f3b8",
+    "176f8b49-1f50-4ebc-84f6-d0ae1a564297",
+    "20abd8e4-f072-431c-8a61-8890a054a58e"
+   ],
+   "picks": [
+    {
+     "roleId": "f2574a62-ecbc-4cc0-bfed-e5c8800f1530",
+     "strong": false,
+     "rank": 2
+    },
+    {
+     "roleId": "176f8b49-1f50-4ebc-84f6-d0ae1a564297",
+     "strong": false,
+     "rank": 9
+    },
+    {
+     "roleId": "136c31f2-ce19-470b-8b26-8ac1696942b2",
+     "strong": false,
+     "rank": 13
+    },
+    {
+     "roleId": "ddf54edc-0216-4910-959d-38d853affdf7",
+     "strong": false,
+     "rank": 24
+    },
+    {
+     "roleId": "21e540d5-1cd2-4422-a626-ac3319d4f78b",
+     "strong": false,
+     "rank": 26
+    },
+    {
+     "roleId": "efadd4c9-ec49-480f-a9ac-5407a4f90e54",
+     "strong": false,
+     "rank": 34
+    },
+    {
+     "roleId": "6ce9861a-dc46-4035-ad5a-fc7be69e2a9e",
+     "strong": false,
+     "rank": 35
+    },
+    {
+     "roleId": "db55b16a-5302-4f37-b675-b4b314281085",
+     "strong": false,
+     "rank": 55
+    }
+   ]
+  },
+  {
+   "recruiterId": "7828fac1-c330-41ae-8bda-a5b56a313c40",
+   "candidates": 113,
+   "hits": 2,
+   "recallAny": 1,
+   "top": [
+    "de5a4816-fd8f-4767-9063-513b36d4f25d",
+    "3811ad14-e27d-40be-bacb-6de6ad745ca0",
+    "50a5d60c-a576-4da3-adbc-a858023bade7",
+    "d4c54ad2-9e51-4260-94f6-35e0a58955cb",
+    "5025a6cf-006c-40dc-b922-d149201b2147",
+    "86caec57-4c9a-42ae-bde6-382fa3807a06",
+    "ed2db9b4-c58a-42cb-8ba6-7628856e21ec",
+    "f3be5af8-fc84-40f7-97fa-0d1cfd112b13",
+    "1edc9e3e-39b9-46ae-a2a7-ded249b0c0fc",
+    "6dfc330f-d71c-499e-8d78-2b8f79f9f0ff"
+   ],
+   "picks": [
+    {
+     "roleId": "de5a4816-fd8f-4767-9063-513b36d4f25d",
+     "strong": false,
+     "rank": 1
+    },
+    {
+     "roleId": "3811ad14-e27d-40be-bacb-6de6ad745ca0",
+     "strong": false,
+     "rank": 2
+    }
+   ]
+  },
+  {
+   "recruiterId": "686e6cef-089e-4ec0-810a-7b12e37718bf",
+   "candidates": 144,
+   "hits": 0,
+   "recallAny": 0,
+   "top": [
+    "86caec57-4c9a-42ae-bde6-382fa3807a06",
+    "dce04970-f410-46bd-9a53-ab7d30a0e481",
+    "4d69c55e-9000-453f-b581-7f8b6505ee03",
+    "79d71a52-9c36-48cd-8601-88e4764fad7a",
+    "b4fe164c-329a-44ed-9b6f-2e6880aec0b5",
+    "0cb962cd-800f-42b0-8c44-a2b26cc61b3d",
+    "bed4dbdb-11a0-4e84-ae11-0c4f7939c0f0",
+    "448937d1-f157-40f9-a0ff-6d8c2b3dafe5",
+    "f24fc61f-79f2-41fc-91fd-59161f7da67d",
+    "fede5c72-b4da-45dd-b70d-01c913b22a2f"
+   ],
+   "picks": [
+    {
+     "roleId": "1ebb9fe0-2b45-4f94-91bc-9c6c5c557b0b",
+     "strong": false,
+     "rank": 45
+    },
+    {
+     "roleId": "db55b16a-5302-4f37-b675-b4b314281085",
+     "strong": false,
+     "rank": 98
+    }
+   ]
+  },
+  {
+   "recruiterId": "48d8e489-6c93-4f59-86bb-b9909c1a72ef",
+   "candidates": 242,
+   "hits": 3,
+   "recallAny": 0.3,
+   "top": [
+    "a8a63c9b-096d-46bb-9df0-5783be001b0b",
+    "3a51984c-3991-4a22-a1e6-e6b6248e9dfe",
+    "3499895e-dda6-41ae-a631-14b4c72defd3",
+    "931e64c4-46e8-4876-8ce9-641e57942455",
+    "ef7aa80d-72d8-42a4-b0d4-18e63583a99e",
+    "929f7c6b-45a8-440e-98b9-f6cd8df3e988",
+    "e9d397cd-405c-4be6-91d3-9e2397b2f3b8",
+    "208599d7-28cd-4bde-a206-b1c9177398e1",
+    "db55b16a-5302-4f37-b675-b4b314281085",
+    "231aaed2-0a50-4450-a958-9e5a0504e1df"
+   ],
+   "picks": [
+    {
+     "roleId": "a8a63c9b-096d-46bb-9df0-5783be001b0b",
+     "strong": true,
+     "rank": 1
+    },
+    {
+     "roleId": "3a51984c-3991-4a22-a1e6-e6b6248e9dfe",
+     "strong": true,
+     "rank": 2
+    },
+    {
+     "roleId": "231aaed2-0a50-4450-a958-9e5a0504e1df",
+     "strong": false,
+     "rank": 10
+    },
+    {
+     "roleId": "c06d9eb1-498b-4a16-b280-cb52b3dd740d",
+     "strong": true,
+     "rank": 11
+    },
+    {
+     "roleId": "dce04970-f410-46bd-9a53-ab7d30a0e481",
+     "strong": true,
+     "rank": 12
+    },
+    {
+     "roleId": "60555ebb-b059-456b-9558-5b315832d3ed",
+     "strong": true,
+     "rank": 13
+    },
+    {
+     "roleId": "369ff8b5-9193-4580-97e4-3f93366a896b",
+     "strong": true,
+     "rank": 14
+    },
+    {
+     "roleId": "176f8b49-1f50-4ebc-84f6-d0ae1a564297",
+     "strong": false,
+     "rank": 15
+    },
+    {
+     "roleId": "f2574a62-ecbc-4cc0-bfed-e5c8800f1530",
+     "strong": true,
+     "rank": 20
+    },
+    {
+     "roleId": "6ce9861a-dc46-4035-ad5a-fc7be69e2a9e",
+     "strong": false,
+     "rank": 23
+    },
+    {
+     "roleId": "b89df01b-4d28-49b3-9821-06da643f51f5",
+     "strong": true,
+     "rank": 24
+    },
+    {
+     "roleId": "c03c48b5-af11-409f-b22f-789737b0fa9f",
+     "strong": true,
+     "rank": 28
+    },
+    {
+     "roleId": "d0488a1c-b5e3-476d-af5a-69797ef54da8",
+     "strong": false,
+     "rank": 30
+    },
+    {
+     "roleId": "21e540d5-1cd2-4422-a626-ac3319d4f78b",
+     "strong": true,
+     "rank": 35
+    },
+    {
+     "roleId": "efadd4c9-ec49-480f-a9ac-5407a4f90e54",
+     "strong": false,
+     "rank": 36
+    },
+    {
+     "roleId": "ddf54edc-0216-4910-959d-38d853affdf7",
+     "strong": false,
+     "rank": 37
+    },
+    {
+     "roleId": "45425bd4-f778-4471-b5df-75eecda15e5a",
+     "strong": true,
+     "rank": 43
+    },
+    {
+     "roleId": "20abd8e4-f072-431c-8a61-8890a054a58e",
+     "strong": true,
+     "rank": 44
+    },
+    {
+     "roleId": "0cb962cd-800f-42b0-8c44-a2b26cc61b3d",
+     "strong": false,
+     "rank": 48
+    },
+    {
+     "roleId": "7a101001-5ba1-4a84-b7ac-9809a84f7bf9",
+     "strong": true,
+     "rank": 51
+    },
+    {
+     "roleId": "4a217a56-af0c-4356-98f5-50aca4612f7a",
+     "strong": true,
+     "rank": 65
+    },
+    {
+     "roleId": "95bae281-f44e-429c-af2b-a442a988a840",
+     "strong": true,
+     "rank": 70
+    }
+   ]
+  },
+  {
+   "recruiterId": "d82976ff-1ca3-4fe1-8c27-0682a431b5f7",
+   "candidates": 150,
+   "hits": 1,
+   "recallAny": 0.5,
+   "top": [
+    "61398673-0163-492d-8b87-66bf6eacd02c",
+    "8c0dc535-f91f-4fa2-ad0c-8bb9f2a4917a",
+    "bed4dbdb-11a0-4e84-ae11-0c4f7939c0f0",
+    "a337f16d-e605-4bab-864f-0a012be757fb",
+    "86caec57-4c9a-42ae-bde6-382fa3807a06",
+    "0e6af538-261c-4fda-b4c0-ab7c9133937c",
+    "91407140-cfde-4f61-a5f9-5731a85d3d63",
+    "4cfeec85-6421-42e7-bfda-e396588a8f9c",
+    "97a9769d-e23b-4d93-85fd-52250bcf367c",
+    "58024ced-b894-4f7e-9c13-0b20764d5ce9"
+   ],
+   "picks": [
+    {
+     "roleId": "61398673-0163-492d-8b87-66bf6eacd02c",
+     "strong": true,
+     "rank": 1
+    },
+    {
+     "roleId": "7504375b-d7ae-47e0-9304-150100e6419f",
+     "strong": false,
+     "rank": 23
+    }
+   ]
+  },
+  {
+   "recruiterId": "6afee833-7e3d-4339-b3d9-7ebc99e41ce3",
+   "candidates": 162,
+   "hits": 2,
+   "recallAny": 1,
+   "top": [
+    "0e6af538-261c-4fda-b4c0-ab7c9133937c",
+    "e7572b97-1235-40a7-abbc-0097c1e6d2f7",
+    "86caec57-4c9a-42ae-bde6-382fa3807a06",
+    "931e64c4-46e8-4876-8ce9-641e57942455",
+    "a5d3b33e-8af1-4877-ab07-a31d82ff7ecd",
+    "3811ad14-e27d-40be-bacb-6de6ad745ca0",
+    "8c0dc535-f91f-4fa2-ad0c-8bb9f2a4917a",
+    "95bae281-f44e-429c-af2b-a442a988a840",
+    "61398673-0163-492d-8b87-66bf6eacd02c",
+    "893cb83c-7db0-4e92-8d41-3776ccd10366"
+   ],
+   "picks": [
+    {
+     "roleId": "931e64c4-46e8-4876-8ce9-641e57942455",
+     "strong": false,
+     "rank": 4
+    },
+    {
+     "roleId": "95bae281-f44e-429c-af2b-a442a988a840",
+     "strong": false,
+     "rank": 8
+    }
+   ]
+  },
+  {
+   "recruiterId": "8a06b80b-3cae-45f9-92e2-c04c923c4780",
+   "candidates": 173,
+   "hits": 0,
+   "recallAny": 0,
+   "top": [
+    "350b6eb2-51c2-47c9-80f3-24b76af2329f",
+    "e7572b97-1235-40a7-abbc-0097c1e6d2f7",
+    "a851a5c7-21f9-49d9-9b76-cda40c6a441e",
+    "f24fc61f-79f2-41fc-91fd-59161f7da67d",
+    "9be8e4bb-e700-4665-a095-31fafac1e2cd",
+    "3905e282-6f61-41fe-96a1-2c21c68296ba",
+    "2f9a360c-5d01-4195-86de-e7258eaaf172",
+    "61398673-0163-492d-8b87-66bf6eacd02c",
+    "86caec57-4c9a-42ae-bde6-382fa3807a06",
+    "97f9d371-7653-4d6d-a3a8-6b89689086dd"
+   ],
+   "picks": [
+    {
+     "roleId": "7a101001-5ba1-4a84-b7ac-9809a84f7bf9",
+     "strong": true,
+     "rank": 28
+    },
+    {
+     "roleId": "60555ebb-b059-456b-9558-5b315832d3ed",
+     "strong": true,
+     "rank": 81
+    },
+    {
+     "roleId": "1ebb9fe0-2b45-4f94-91bc-9c6c5c557b0b",
+     "strong": true,
+     "rank": 87
+    },
+    {
+     "roleId": "9c89f87a-2fa8-4efb-a528-fb1122c9999e",
+     "strong": false,
+     "rank": 107
+    }
+   ]
+  },
+  {
+   "recruiterId": "cd37633c-cf19-4e2d-bf57-4d52af8fea8e",
+   "candidates": 131,
+   "hits": 0,
+   "recallAny": 0,
+   "top": [
+    "86caec57-4c9a-42ae-bde6-382fa3807a06",
+    "dce04970-f410-46bd-9a53-ab7d30a0e481",
+    "5025a6cf-006c-40dc-b922-d149201b2147",
+    "61398673-0163-492d-8b87-66bf6eacd02c",
+    "f24fc61f-79f2-41fc-91fd-59161f7da67d",
+    "08792469-6b7c-412b-969e-5f6ff7080094",
+    "9be8e4bb-e700-4665-a095-31fafac1e2cd",
+    "e7572b97-1235-40a7-abbc-0097c1e6d2f7",
+    "3905e282-6f61-41fe-96a1-2c21c68296ba",
+    "759d211e-c019-4a99-a64e-f9b9112c27f1"
+   ],
+   "picks": [
+    {
+     "roleId": "9405759b-a347-47ab-91a5-b3e5c97039b2",
+     "strong": false,
+     "rank": 25
+    },
+    {
+     "roleId": "c9d57fbe-317f-456f-8d28-e6a2d972dd41",
+     "strong": false,
+     "rank": 38
+    },
+    {
+     "roleId": "60555ebb-b059-456b-9558-5b315832d3ed",
+     "strong": false,
+     "rank": 58
+    },
+    {
+     "roleId": "2b61c2ff-c680-4869-8ae9-cfb7dba2661c",
+     "strong": false,
+     "rank": 98
+    }
+   ]
+  },
+  {
+   "recruiterId": "e61ad38a-5456-456a-999d-e2efcd592074",
+   "candidates": 242,
+   "hits": 4,
+   "recallAny": 0.4,
+   "top": [
+    "176f8b49-1f50-4ebc-84f6-d0ae1a564297",
+    "ef318595-5886-4e47-92d3-8d4d1ab1ea78",
+    "8acc2e72-18c2-4121-b556-8daee717c0f8",
+    "a1057ad4-64ef-4d9d-98b8-9cd8aaf8a79f",
+    "f2574a62-ecbc-4cc0-bfed-e5c8800f1530",
+    "1ff4ba7a-599f-4385-806d-9834a4d074f8",
+    "136c31f2-ce19-470b-8b26-8ac1696942b2",
+    "6ce9861a-dc46-4035-ad5a-fc7be69e2a9e",
+    "b89df01b-4d28-49b3-9821-06da643f51f5",
+    "7b6e38c7-9183-4f4b-904b-467e4a46b162"
+   ],
+   "picks": [
+    {
+     "roleId": "176f8b49-1f50-4ebc-84f6-d0ae1a564297",
+     "strong": false,
+     "rank": 1
+    },
+    {
+     "roleId": "136c31f2-ce19-470b-8b26-8ac1696942b2",
+     "strong": false,
+     "rank": 7
+    },
+    {
+     "roleId": "6ce9861a-dc46-4035-ad5a-fc7be69e2a9e",
+     "strong": false,
+     "rank": 8
+    },
+    {
+     "roleId": "7b6e38c7-9183-4f4b-904b-467e4a46b162",
+     "strong": false,
+     "rank": 10
+    },
+    {
+     "roleId": "d0488a1c-b5e3-476d-af5a-69797ef54da8",
+     "strong": false,
+     "rank": 15
+    },
+    {
+     "roleId": "10436712-c7d0-4c2d-b87f-8f2f410d8f7c",
+     "strong": false,
+     "rank": 28
+    },
+    {
+     "roleId": "c9b1dc30-baea-40f8-9279-0e2d73706f5b",
+     "strong": false,
+     "rank": 29
+    },
+    {
+     "roleId": "45425bd4-f778-4471-b5df-75eecda15e5a",
+     "strong": true,
+     "rank": 32
+    },
+    {
+     "roleId": "956aabad-064c-45b0-9c5b-0998d2d0de0b",
+     "strong": true,
+     "rank": 35
+    },
+    {
+     "roleId": "db55b16a-5302-4f37-b675-b4b314281085",
+     "strong": false,
+     "rank": 36
+    },
+    {
+     "roleId": "229c2977-badd-4a9f-97d7-c41e9c43a669",
+     "strong": false,
+     "rank": 66
+    }
+   ]
+  },
+  {
+   "recruiterId": "9736e81c-1a6a-4df4-9496-e14919176eed",
+   "candidates": 242,
+   "hits": 1,
+   "recallAny": 0.5,
+   "top": [
+    "a1057ad4-64ef-4d9d-98b8-9cd8aaf8a79f",
+    "c03c48b5-af11-409f-b22f-789737b0fa9f",
+    "136c31f2-ce19-470b-8b26-8ac1696942b2",
+    "6ce9861a-dc46-4035-ad5a-fc7be69e2a9e",
+    "9c4c2cdf-955c-4379-8a9f-cecd1d03ca61",
+    "511c01c5-ed8c-4014-8acb-1ae4745105e2",
+    "ef7aa80d-72d8-42a4-b0d4-18e63583a99e",
+    "929f7c6b-45a8-440e-98b9-f6cd8df3e988",
+    "fa58d577-d469-4ad0-88f7-ba083466fd5a",
+    "0cb962cd-800f-42b0-8c44-a2b26cc61b3d"
+   ],
+   "picks": [
+    {
+     "roleId": "136c31f2-ce19-470b-8b26-8ac1696942b2",
+     "strong": true,
+     "rank": 3
+    },
+    {
+     "roleId": "ddf54edc-0216-4910-959d-38d853affdf7",
+     "strong": false,
+     "rank": 49
+    }
+   ]
+  },
+  {
+   "recruiterId": "981698ff-90df-4e52-baca-c46bd9465ba9",
+   "candidates": 222,
+   "hits": 1,
+   "recallAny": 0.2,
+   "top": [
+    "c9b1dc30-baea-40f8-9279-0e2d73706f5b",
+    "033d6f53-692c-4bca-a740-cef20fc7082b",
+    "45425bd4-f778-4471-b5df-75eecda15e5a",
+    "4d69c55e-9000-453f-b581-7f8b6505ee03",
+    "a8a63c9b-096d-46bb-9df0-5783be001b0b",
+    "8abfbef6-d4d9-441b-a4d1-30d956d8fbba",
+    "b06cc37c-add1-40c8-beaa-2f1fbb6681c6",
+    "f2574a62-ecbc-4cc0-bfed-e5c8800f1530",
+    "e9d397cd-405c-4be6-91d3-9e2397b2f3b8",
+    "931e64c4-46e8-4876-8ce9-641e57942455"
+   ],
+   "picks": [
+    {
+     "roleId": "a8a63c9b-096d-46bb-9df0-5783be001b0b",
+     "strong": true,
+     "rank": 5
+    },
+    {
+     "roleId": "3811ad14-e27d-40be-bacb-6de6ad745ca0",
+     "strong": true,
+     "rank": 32
+    },
+    {
+     "roleId": "4a217a56-af0c-4356-98f5-50aca4612f7a",
+     "strong": true,
+     "rank": 42
+    },
+    {
+     "roleId": "7231b51b-1e55-4e57-bf50-8e03f567ff14",
+     "strong": true,
+     "rank": 88
+    },
+    {
+     "roleId": "fb438db4-c00c-44ed-ad05-3b45f7de394c",
+     "strong": true,
+     "rank": 102
+    }
+   ]
+  },
+  {
+   "recruiterId": "92ab4143-73d9-469a-8828-becf43aeb4e3",
+   "candidates": 180,
+   "hits": 0,
+   "recallAny": 0,
+   "top": [
+    "e7572b97-1235-40a7-abbc-0097c1e6d2f7",
+    "931e64c4-46e8-4876-8ce9-641e57942455",
+    "0e6af538-261c-4fda-b4c0-ab7c9133937c",
+    "9451d64f-5151-4760-a6a0-159e38bf9398",
+    "c11d4d32-7733-4cce-bc01-848b2ed84659",
+    "ae78a2f7-d579-450b-b5b4-205060c3b327",
+    "a337f16d-e605-4bab-864f-0a012be757fb",
+    "c9d57fbe-317f-456f-8d28-e6a2d972dd41",
+    "629b3baf-5df2-4a5b-aec1-4b23bec8e8d7",
+    "503fbe79-17fc-4768-874b-f852297d75ec"
+   ],
+   "picks": [
+    {
+     "roleId": "db55b16a-5302-4f37-b675-b4b314281085",
+     "strong": false,
+     "rank": 62
+    }
+   ]
+  },
+  {
+   "recruiterId": "9d87c178-6589-4b73-b380-4bb77cdf40aa",
+   "candidates": 242,
+   "hits": 1,
+   "recallAny": 0.3333333333333333,
+   "top": [
+    "176f8b49-1f50-4ebc-84f6-d0ae1a564297",
+    "ef318595-5886-4e47-92d3-8d4d1ab1ea78",
+    "8acc2e72-18c2-4121-b556-8daee717c0f8",
+    "a1057ad4-64ef-4d9d-98b8-9cd8aaf8a79f",
+    "f2574a62-ecbc-4cc0-bfed-e5c8800f1530",
+    "1ff4ba7a-599f-4385-806d-9834a4d074f8",
+    "136c31f2-ce19-470b-8b26-8ac1696942b2",
+    "6ce9861a-dc46-4035-ad5a-fc7be69e2a9e",
+    "b89df01b-4d28-49b3-9821-06da643f51f5",
+    "7b6e38c7-9183-4f4b-904b-467e4a46b162"
+   ],
+   "picks": [
+    {
+     "roleId": "7b6e38c7-9183-4f4b-904b-467e4a46b162",
+     "strong": true,
+     "rank": 10
+    },
+    {
+     "roleId": "a8a63c9b-096d-46bb-9df0-5783be001b0b",
+     "strong": true,
+     "rank": 16
+    },
+    {
+     "roleId": "e9d397cd-405c-4be6-91d3-9e2397b2f3b8",
+     "strong": true,
+     "rank": 32
+    }
+   ]
+  },
+  {
+   "recruiterId": "6fdbb9b4-d8a5-43c8-8546-5973d6da0ab8",
+   "candidates": 109,
+   "hits": 0,
+   "recallAny": 0,
+   "top": [
+    "86caec57-4c9a-42ae-bde6-382fa3807a06",
+    "b4fe164c-329a-44ed-9b6f-2e6880aec0b5",
+    "dce04970-f410-46bd-9a53-ab7d30a0e481",
+    "fede5c72-b4da-45dd-b70d-01c913b22a2f",
+    "5025a6cf-006c-40dc-b922-d149201b2147",
+    "89535136-da06-4090-95ab-f8bb21275c10",
+    "8b21a202-7e7f-4166-8892-c3ac64389f0d",
+    "e6f1a38a-a2c0-43e7-a5aa-cd737b236ff5",
+    "81e34ff3-7fb3-4180-aa1d-837ef2a97339",
+    "95ca84b7-a0fb-4f64-b551-7aeda5851e0d"
+   ],
+   "picks": [
+    {
+     "roleId": "95bae281-f44e-429c-af2b-a442a988a840",
+     "strong": false,
+     "rank": 49
+    },
+    {
+     "roleId": "a3c15624-0cd4-4874-b6d6-739d6a963414",
+     "strong": true,
+     "rank": 55
+    }
+   ]
+  },
+  {
+   "recruiterId": "d5173c35-cf1a-4237-8c9a-828b17ab0ec5",
+   "candidates": 173,
+   "hits": 2,
+   "recallAny": 0.3333333333333333,
+   "top": [
+    "0cb962cd-800f-42b0-8c44-a2b26cc61b3d",
+    "bed4dbdb-11a0-4e84-ae11-0c4f7939c0f0",
+    "97a9769d-e23b-4d93-85fd-52250bcf367c",
+    "3905e282-6f61-41fe-96a1-2c21c68296ba",
+    "0e6af538-261c-4fda-b4c0-ab7c9133937c",
+    "de5a4816-fd8f-4767-9063-513b36d4f25d",
+    "c11d4d32-7733-4cce-bc01-848b2ed84659",
+    "931e64c4-46e8-4876-8ce9-641e57942455",
+    "ae78a2f7-d579-450b-b5b4-205060c3b327",
+    "86caec57-4c9a-42ae-bde6-382fa3807a06"
+   ],
+   "picks": [
+    {
+     "roleId": "de5a4816-fd8f-4767-9063-513b36d4f25d",
+     "strong": false,
+     "rank": 6
+    },
+    {
+     "roleId": "c11d4d32-7733-4cce-bc01-848b2ed84659",
+     "strong": false,
+     "rank": 7
+    },
+    {
+     "roleId": "dce04970-f410-46bd-9a53-ab7d30a0e481",
+     "strong": false,
+     "rank": 12
+    },
+    {
+     "roleId": "95bae281-f44e-429c-af2b-a442a988a840",
+     "strong": false,
+     "rank": 21
+    },
+    {
+     "roleId": "4a217a56-af0c-4356-98f5-50aca4612f7a",
+     "strong": false,
+     "rank": 76
+    },
+    {
+     "roleId": "2b61c2ff-c680-4869-8ae9-cfb7dba2661c",
+     "strong": false,
+     "rank": 126
+    }
+   ]
+  },
+  {
+   "recruiterId": "f91375c3-34dd-4a3c-b54b-4abf93ff3bbb",
+   "candidates": 121,
+   "hits": 0,
+   "recallAny": 0,
+   "top": [
+    "61398673-0163-492d-8b87-66bf6eacd02c",
+    "5025a6cf-006c-40dc-b922-d149201b2147",
+    "1edc9e3e-39b9-46ae-a2a7-ded249b0c0fc",
+    "86caec57-4c9a-42ae-bde6-382fa3807a06",
+    "2f9a360c-5d01-4195-86de-e7258eaaf172",
+    "19f11486-f012-4d3d-be8e-03b6a71ecdb9",
+    "a8fec785-a8fc-459d-aac8-37614cc67881",
+    "602a6220-75ee-4835-baef-aaa4ef83fd23",
+    "b4fe164c-329a-44ed-9b6f-2e6880aec0b5",
+    "ed2db9b4-c58a-42cb-8ba6-7628856e21ec"
+   ],
+   "picks": [
+    {
+     "roleId": "a3c15624-0cd4-4874-b6d6-739d6a963414",
+     "strong": false,
+     "rank": 57
+    },
+    {
+     "roleId": "32cfd12e-66f7-4acf-98d5-545ace57b0c6",
+     "strong": false,
+     "rank": 67
+    }
+   ]
+  },
+  {
+   "recruiterId": "473ac721-e699-4b49-97d2-02bb21481cea",
+   "candidates": 196,
+   "hits": 0,
+   "recallAny": 0,
+   "top": [
+    "0cb962cd-800f-42b0-8c44-a2b26cc61b3d",
+    "4d69c55e-9000-453f-b581-7f8b6505ee03",
+    "61398673-0163-492d-8b87-66bf6eacd02c",
+    "bfdc9424-e044-488a-9778-06727307bd53",
+    "86caec57-4c9a-42ae-bde6-382fa3807a06",
+    "a337f16d-e605-4bab-864f-0a012be757fb",
+    "c9909311-68b4-4dfa-9b48-bd34bfd22d02",
+    "2bf4913e-95cb-4f7a-95e9-f8e3ed3eee4c",
+    "1edc9e3e-39b9-46ae-a2a7-ded249b0c0fc",
+    "79d71a52-9c36-48cd-8601-88e4764fad7a"
+   ],
+   "picks": [
+    {
+     "roleId": "136c31f2-ce19-470b-8b26-8ac1696942b2",
+     "strong": false,
+     "rank": 26
+    },
+    {
+     "roleId": "c03c48b5-af11-409f-b22f-789737b0fa9f",
+     "strong": false,
+     "rank": 36
+    },
+    {
+     "roleId": "b89df01b-4d28-49b3-9821-06da643f51f5",
+     "strong": false,
+     "rank": 42
+    },
+    {
+     "roleId": "d0488a1c-b5e3-476d-af5a-69797ef54da8",
+     "strong": false,
+     "rank": 46
+    },
+    {
+     "roleId": "a8a63c9b-096d-46bb-9df0-5783be001b0b",
+     "strong": false,
+     "rank": 54
+    },
+    {
+     "roleId": "369ff8b5-9193-4580-97e4-3f93366a896b",
+     "strong": false,
+     "rank": 75
+    },
+    {
+     "roleId": "4a217a56-af0c-4356-98f5-50aca4612f7a",
+     "strong": false,
+     "rank": 85
+    },
+    {
+     "roleId": "db55b16a-5302-4f37-b675-b4b314281085",
+     "strong": false,
+     "rank": 96
+    },
+    {
+     "roleId": "60555ebb-b059-456b-9558-5b315832d3ed",
+     "strong": false,
+     "rank": 133
+    },
+    {
+     "roleId": "de5a4816-fd8f-4767-9063-513b36d4f25d",
+     "strong": false,
+     "rank": 163
+    }
+   ]
+  },
+  {
+   "recruiterId": "3da525b0-abef-4040-a75b-020cc6323f42",
+   "candidates": 242,
+   "hits": 0,
+   "recallAny": 0,
+   "top": [
+    "a8a63c9b-096d-46bb-9df0-5783be001b0b",
+    "3a51984c-3991-4a22-a1e6-e6b6248e9dfe",
+    "929f7c6b-45a8-440e-98b9-f6cd8df3e988",
+    "e9d397cd-405c-4be6-91d3-9e2397b2f3b8",
+    "208599d7-28cd-4bde-a206-b1c9177398e1",
+    "956aabad-064c-45b0-9c5b-0998d2d0de0b",
+    "231aaed2-0a50-4450-a958-9e5a0504e1df",
+    "c06d9eb1-498b-4a16-b280-cb52b3dd740d",
+    "dce04970-f410-46bd-9a53-ab7d30a0e481",
+    "60555ebb-b059-456b-9558-5b315832d3ed"
+   ],
+   "picks": [
+    {
+     "roleId": "e4c0ad30-5941-44f9-9cfd-42020f327bfe",
+     "strong": true,
+     "rank": 20
+    },
+    {
+     "roleId": "10436712-c7d0-4c2d-b87f-8f2f410d8f7c",
+     "strong": true,
+     "rank": 26
+    }
+   ]
+  },
+  {
+   "recruiterId": "ade9f4da-5fc7-4f5d-a102-029e2ad898a4",
+   "candidates": 242,
+   "hits": 0,
+   "recallAny": 0,
+   "top": [
+    "f2574a62-ecbc-4cc0-bfed-e5c8800f1530",
+    "a8a63c9b-096d-46bb-9df0-5783be001b0b",
+    "3a51984c-3991-4a22-a1e6-e6b6248e9dfe",
+    "3499895e-dda6-41ae-a631-14b4c72defd3",
+    "ef7aa80d-72d8-42a4-b0d4-18e63583a99e",
+    "929f7c6b-45a8-440e-98b9-f6cd8df3e988",
+    "e9d397cd-405c-4be6-91d3-9e2397b2f3b8",
+    "208599d7-28cd-4bde-a206-b1c9177398e1",
+    "956aabad-064c-45b0-9c5b-0998d2d0de0b",
+    "db55b16a-5302-4f37-b675-b4b314281085"
+   ],
+   "picks": [
+    {
+     "roleId": "6ce9861a-dc46-4035-ad5a-fc7be69e2a9e",
+     "strong": false,
+     "rank": 22
+    },
+    {
+     "roleId": "c03c48b5-af11-409f-b22f-789737b0fa9f",
+     "strong": false,
+     "rank": 26
+    },
+    {
+     "roleId": "d0488a1c-b5e3-476d-af5a-69797ef54da8",
+     "strong": true,
+     "rank": 28
+    },
+    {
+     "roleId": "45425bd4-f778-4471-b5df-75eecda15e5a",
+     "strong": false,
+     "rank": 38
+    }
+   ]
+  },
+  {
+   "recruiterId": "ab737ec6-0841-4eb4-b7fe-5719d1ae2ab4",
+   "candidates": 140,
+   "hits": 1,
+   "recallAny": 1,
+   "top": [
+    "61398673-0163-492d-8b87-66bf6eacd02c",
+    "86caec57-4c9a-42ae-bde6-382fa3807a06",
+    "9405759b-a347-47ab-91a5-b3e5c97039b2",
+    "5025a6cf-006c-40dc-b922-d149201b2147",
+    "a5d3b33e-8af1-4877-ab07-a31d82ff7ecd",
+    "de5a4816-fd8f-4767-9063-513b36d4f25d",
+    "29aeeddf-40ea-4138-bd11-1e622e7fbe97",
+    "e1de0949-2541-4137-94c5-2328fdde3c99",
+    "369ff8b5-9193-4580-97e4-3f93366a896b",
+    "6dfc330f-d71c-499e-8d78-2b8f79f9f0ff"
+   ],
+   "picks": [
+    {
+     "roleId": "9405759b-a347-47ab-91a5-b3e5c97039b2",
+     "strong": false,
+     "rank": 3
+    }
+   ]
+  },
+  {
+   "recruiterId": "e79ff41f-5eec-4bec-91fb-e853fd392ad6",
+   "candidates": 242,
+   "hits": 0,
+   "recallAny": 0,
+   "top": [
+    "176f8b49-1f50-4ebc-84f6-d0ae1a564297",
+    "ef318595-5886-4e47-92d3-8d4d1ab1ea78",
+    "8acc2e72-18c2-4121-b556-8daee717c0f8",
+    "a1057ad4-64ef-4d9d-98b8-9cd8aaf8a79f",
+    "f2574a62-ecbc-4cc0-bfed-e5c8800f1530",
+    "1ff4ba7a-599f-4385-806d-9834a4d074f8",
+    "136c31f2-ce19-470b-8b26-8ac1696942b2",
+    "6ce9861a-dc46-4035-ad5a-fc7be69e2a9e",
+    "b89df01b-4d28-49b3-9821-06da643f51f5",
+    "7b6e38c7-9183-4f4b-904b-467e4a46b162"
+   ],
+   "picks": [
+    {
+     "roleId": "21e540d5-1cd2-4422-a626-ac3319d4f78b",
+     "strong": true,
+     "rank": 22
+    }
+   ]
+  },
+  {
+   "recruiterId": "dc4b0f2c-d262-43c2-8428-8786d5d32a9d",
+   "candidates": 73,
+   "hits": 1,
+   "recallAny": 1,
+   "top": [
+    "86caec57-4c9a-42ae-bde6-382fa3807a06",
+    "d4c54ad2-9e51-4260-94f6-35e0a58955cb",
+    "de5a4816-fd8f-4767-9063-513b36d4f25d",
+    "81e34ff3-7fb3-4180-aa1d-837ef2a97339",
+    "dce04970-f410-46bd-9a53-ab7d30a0e481",
+    "602a6220-75ee-4835-baef-aaa4ef83fd23",
+    "5025a6cf-006c-40dc-b922-d149201b2147",
+    "2b61c2ff-c680-4869-8ae9-cfb7dba2661c",
+    "50a5d60c-a576-4da3-adbc-a858023bade7",
+    "fede5c72-b4da-45dd-b70d-01c913b22a2f"
+   ],
+   "picks": [
+    {
+     "roleId": "dce04970-f410-46bd-9a53-ab7d30a0e481",
+     "strong": false,
+     "rank": 5
+    }
+   ]
+  },
+  {
+   "recruiterId": "67d73605-470c-4035-a3b4-5f85eec9708b",
+   "candidates": 242,
+   "hits": 4,
+   "recallAny": 0.8,
+   "top": [
+    "176f8b49-1f50-4ebc-84f6-d0ae1a564297",
+    "ef318595-5886-4e47-92d3-8d4d1ab1ea78",
+    "8acc2e72-18c2-4121-b556-8daee717c0f8",
+    "a1057ad4-64ef-4d9d-98b8-9cd8aaf8a79f",
+    "f2574a62-ecbc-4cc0-bfed-e5c8800f1530",
+    "1ff4ba7a-599f-4385-806d-9834a4d074f8",
+    "136c31f2-ce19-470b-8b26-8ac1696942b2",
+    "6ce9861a-dc46-4035-ad5a-fc7be69e2a9e",
+    "b89df01b-4d28-49b3-9821-06da643f51f5",
+    "7b6e38c7-9183-4f4b-904b-467e4a46b162"
+   ],
+   "picks": [
+    {
+     "roleId": "f2574a62-ecbc-4cc0-bfed-e5c8800f1530",
+     "strong": false,
+     "rank": 5
+    },
+    {
+     "roleId": "136c31f2-ce19-470b-8b26-8ac1696942b2",
+     "strong": false,
+     "rank": 7
+    },
+    {
+     "roleId": "b89df01b-4d28-49b3-9821-06da643f51f5",
+     "strong": false,
+     "rank": 9
+    },
+    {
+     "roleId": "7b6e38c7-9183-4f4b-904b-467e4a46b162",
+     "strong": false,
+     "rank": 10
+    },
+    {
+     "roleId": "c9b1dc30-baea-40f8-9279-0e2d73706f5b",
+     "strong": false,
+     "rank": 31
+    }
+   ]
+  },
+  {
+   "recruiterId": "ba8daf58-d502-495a-8c96-4b3013ae5fcb",
+   "candidates": 242,
+   "hits": 2,
+   "recallAny": 0.4,
+   "top": [
+    "176f8b49-1f50-4ebc-84f6-d0ae1a564297",
+    "ef318595-5886-4e47-92d3-8d4d1ab1ea78",
+    "8acc2e72-18c2-4121-b556-8daee717c0f8",
+    "a1057ad4-64ef-4d9d-98b8-9cd8aaf8a79f",
+    "f2574a62-ecbc-4cc0-bfed-e5c8800f1530",
+    "1ff4ba7a-599f-4385-806d-9834a4d074f8",
+    "136c31f2-ce19-470b-8b26-8ac1696942b2",
+    "6ce9861a-dc46-4035-ad5a-fc7be69e2a9e",
+    "b89df01b-4d28-49b3-9821-06da643f51f5",
+    "7b6e38c7-9183-4f4b-904b-467e4a46b162"
+   ],
+   "picks": [
+    {
+     "roleId": "6ce9861a-dc46-4035-ad5a-fc7be69e2a9e",
+     "strong": false,
+     "rank": 8
+    },
+    {
+     "roleId": "b89df01b-4d28-49b3-9821-06da643f51f5",
+     "strong": false,
+     "rank": 9
+    },
+    {
+     "roleId": "21e540d5-1cd2-4422-a626-ac3319d4f78b",
+     "strong": false,
+     "rank": 23
+    },
+    {
+     "roleId": "ddf54edc-0216-4910-959d-38d853affdf7",
+     "strong": false,
+     "rank": 25
+    },
+    {
+     "roleId": "10436712-c7d0-4c2d-b87f-8f2f410d8f7c",
+     "strong": false,
+     "rank": 30
+    }
+   ]
+  },
+  {
+   "recruiterId": "43e4d49f-972d-4d74-8977-9b6fd34ecb3c",
+   "candidates": 242,
+   "hits": 0,
+   "recallAny": 0,
+   "top": [
+    "176f8b49-1f50-4ebc-84f6-d0ae1a564297",
+    "ef318595-5886-4e47-92d3-8d4d1ab1ea78",
+    "8acc2e72-18c2-4121-b556-8daee717c0f8",
+    "a1057ad4-64ef-4d9d-98b8-9cd8aaf8a79f",
+    "f2574a62-ecbc-4cc0-bfed-e5c8800f1530",
+    "1ff4ba7a-599f-4385-806d-9834a4d074f8",
+    "136c31f2-ce19-470b-8b26-8ac1696942b2",
+    "6ce9861a-dc46-4035-ad5a-fc7be69e2a9e",
+    "b89df01b-4d28-49b3-9821-06da643f51f5",
+    "7b6e38c7-9183-4f4b-904b-467e4a46b162"
+   ],
+   "picks": [
+    {
+     "roleId": "4a217a56-af0c-4356-98f5-50aca4612f7a",
+     "strong": true,
+     "rank": 65
+    },
+    {
+     "roleId": "229c2977-badd-4a9f-97d7-c41e9c43a669",
+     "strong": true,
+     "rank": 72
+    },
+    {
+     "roleId": "7231b51b-1e55-4e57-bf50-8e03f567ff14",
+     "strong": true,
+     "rank": 219
+    }
+   ]
+  },
+  {
+   "recruiterId": "ec755326-86b7-4160-a3fc-e1ff33f82735",
+   "candidates": 200,
+   "hits": 0,
+   "recallAny": 0,
+   "top": [
+    "20abd8e4-f072-431c-8a61-8890a054a58e",
+    "d0488a1c-b5e3-476d-af5a-69797ef54da8",
+    "e7572b97-1235-40a7-abbc-0097c1e6d2f7",
+    "0cb962cd-800f-42b0-8c44-a2b26cc61b3d",
+    "0e6af538-261c-4fda-b4c0-ab7c9133937c",
+    "d0185dc1-c04b-4029-a0ec-7da3af700d3e",
+    "3905e282-6f61-41fe-96a1-2c21c68296ba",
+    "4d69c55e-9000-453f-b581-7f8b6505ee03",
+    "7a101001-5ba1-4a84-b7ac-9809a84f7bf9",
+    "dce04970-f410-46bd-9a53-ab7d30a0e481"
+   ],
+   "picks": [
+    {
+     "roleId": "36d5ab81-3e5c-4969-9e1e-501e335cd410",
+     "strong": false,
+     "rank": 27
+    }
+   ]
+  },
+  {
+   "recruiterId": "9d7bff20-1234-4e62-8908-b5b0780b179f",
+   "candidates": 242,
+   "hits": 1,
+   "recallAny": 0.125,
+   "top": [
+    "a1057ad4-64ef-4d9d-98b8-9cd8aaf8a79f",
+    "c03c48b5-af11-409f-b22f-789737b0fa9f",
+    "136c31f2-ce19-470b-8b26-8ac1696942b2",
+    "6ce9861a-dc46-4035-ad5a-fc7be69e2a9e",
+    "9c4c2cdf-955c-4379-8a9f-cecd1d03ca61",
+    "511c01c5-ed8c-4014-8acb-1ae4745105e2",
+    "ef7aa80d-72d8-42a4-b0d4-18e63583a99e",
+    "929f7c6b-45a8-440e-98b9-f6cd8df3e988",
+    "fa58d577-d469-4ad0-88f7-ba083466fd5a",
+    "0cb962cd-800f-42b0-8c44-a2b26cc61b3d"
+   ],
+   "picks": [
+    {
+     "roleId": "9c4c2cdf-955c-4379-8a9f-cecd1d03ca61",
+     "strong": false,
+     "rank": 5
+    },
+    {
+     "roleId": "b89df01b-4d28-49b3-9821-06da643f51f5",
+     "strong": false,
+     "rank": 16
+    },
+    {
+     "roleId": "21e540d5-1cd2-4422-a626-ac3319d4f78b",
+     "strong": false,
+     "rank": 22
+    },
+    {
+     "roleId": "7b6e38c7-9183-4f4b-904b-467e4a46b162",
+     "strong": false,
+     "rank": 45
+    },
+    {
+     "roleId": "efadd4c9-ec49-480f-a9ac-5407a4f90e54",
+     "strong": false,
+     "rank": 48
+    },
+    {
+     "roleId": "ddf54edc-0216-4910-959d-38d853affdf7",
+     "strong": false,
+     "rank": 49
+    },
+    {
+     "roleId": "c9b1dc30-baea-40f8-9279-0e2d73706f5b",
+     "strong": false,
+     "rank": 50
+    },
+    {
+     "roleId": "95bae281-f44e-429c-af2b-a442a988a840",
+     "strong": true,
+     "rank": 158
+    }
+   ]
+  },
+  {
+   "recruiterId": "44d2f221-8476-46e8-b567-11c2ab9a6754",
+   "candidates": 182,
+   "hits": 0,
+   "recallAny": 0,
+   "top": [
+    "e7572b97-1235-40a7-abbc-0097c1e6d2f7",
+    "0cb962cd-800f-42b0-8c44-a2b26cc61b3d",
+    "3905e282-6f61-41fe-96a1-2c21c68296ba",
+    "bed4dbdb-11a0-4e84-ae11-0c4f7939c0f0",
+    "4d69c55e-9000-453f-b581-7f8b6505ee03",
+    "fa58d577-d469-4ad0-88f7-ba083466fd5a",
+    "dce04970-f410-46bd-9a53-ab7d30a0e481",
+    "86caec57-4c9a-42ae-bde6-382fa3807a06",
+    "0d21b9e7-e6bc-465f-9c5a-325596844f02",
+    "3811ad14-e27d-40be-bacb-6de6ad745ca0"
+   ],
+   "picks": [
+    {
+     "roleId": "21e540d5-1cd2-4422-a626-ac3319d4f78b",
+     "strong": false,
+     "rank": 14
+    }
+   ]
+  },
+  {
+   "recruiterId": "eea7e2f3-0e48-4bad-80bc-a872d770583c",
+   "candidates": 159,
+   "hits": 0,
+   "recallAny": 0,
+   "top": [
+    "86caec57-4c9a-42ae-bde6-382fa3807a06",
+    "a337f16d-e605-4bab-864f-0a012be757fb",
+    "ed2db9b4-c58a-42cb-8ba6-7628856e21ec",
+    "c9909311-68b4-4dfa-9b48-bd34bfd22d02",
+    "8b21a202-7e7f-4166-8892-c3ac64389f0d",
+    "d453240e-2822-4f08-acaf-974d1718f505",
+    "1edc9e3e-39b9-46ae-a2a7-ded249b0c0fc",
+    "444002f7-e567-4e14-bbda-7a5f642d33f0",
+    "a8fec785-a8fc-459d-aac8-37614cc67881",
+    "81e34ff3-7fb3-4180-aa1d-837ef2a97339"
+   ],
+   "picks": [
+    {
+     "roleId": "2b61c2ff-c680-4869-8ae9-cfb7dba2661c",
+     "strong": false,
+     "rank": 127
+    }
+   ]
+  },
+  {
+   "recruiterId": "4d92f9b9-ef5b-409c-93d2-1a3508951e8d",
+   "candidates": 200,
+   "hits": 0,
+   "recallAny": 0,
+   "top": [
+    "1ff4ba7a-599f-4385-806d-9834a4d074f8",
+    "20abd8e4-f072-431c-8a61-8890a054a58e",
+    "fc096377-f2bc-4cf7-8ffc-1a86a23e81a5",
+    "d0185dc1-c04b-4029-a0ec-7da3af700d3e",
+    "d0488a1c-b5e3-476d-af5a-69797ef54da8",
+    "931e64c4-46e8-4876-8ce9-641e57942455",
+    "dce04970-f410-46bd-9a53-ab7d30a0e481",
+    "86caec57-4c9a-42ae-bde6-382fa3807a06",
+    "3905e282-6f61-41fe-96a1-2c21c68296ba",
+    "3811ad14-e27d-40be-bacb-6de6ad745ca0"
+   ],
+   "picks": [
+    {
+     "roleId": "fc7cb808-ede3-4e56-a77e-d610de19edc6",
+     "strong": false,
+     "rank": 34
+    }
+   ]
+  },
+  {
+   "recruiterId": "a0c3dd03-5fec-4f59-8530-7766d5297762",
+   "candidates": 133,
+   "hits": 1,
+   "recallAny": 0.2,
+   "top": [
+    "3905e282-6f61-41fe-96a1-2c21c68296ba",
+    "91407140-cfde-4f61-a5f9-5731a85d3d63",
+    "86caec57-4c9a-42ae-bde6-382fa3807a06",
+    "602a6220-75ee-4835-baef-aaa4ef83fd23",
+    "3811ad14-e27d-40be-bacb-6de6ad745ca0",
+    "369ff8b5-9193-4580-97e4-3f93366a896b",
+    "fb438db4-c00c-44ed-ad05-3b45f7de394c",
+    "dce04970-f410-46bd-9a53-ab7d30a0e481",
+    "893cb83c-7db0-4e92-8d41-3776ccd10366",
+    "2f9a360c-5d01-4195-86de-e7258eaaf172"
+   ],
+   "picks": [
+    {
+     "roleId": "dce04970-f410-46bd-9a53-ab7d30a0e481",
+     "strong": false,
+     "rank": 8
+    },
+    {
+     "roleId": "a3c15624-0cd4-4874-b6d6-739d6a963414",
+     "strong": true,
+     "rank": 18
+    },
+    {
+     "roleId": "29aeeddf-40ea-4138-bd11-1e622e7fbe97",
+     "strong": false,
+     "rank": 23
+    },
+    {
+     "roleId": "32cfd12e-66f7-4acf-98d5-545ace57b0c6",
+     "strong": false,
+     "rank": 31
+    },
+    {
+     "roleId": "9c89f87a-2fa8-4efb-a528-fb1122c9999e",
+     "strong": false,
+     "rank": 40
+    }
+   ]
+  },
+  {
+   "recruiterId": "5401e356-56f0-40c9-862c-1e30f218f058",
+   "candidates": 242,
+   "hits": 0,
+   "recallAny": 0,
+   "top": [
+    "a1057ad4-64ef-4d9d-98b8-9cd8aaf8a79f",
+    "929f7c6b-45a8-440e-98b9-f6cd8df3e988",
+    "176f8b49-1f50-4ebc-84f6-d0ae1a564297",
+    "8acc2e72-18c2-4121-b556-8daee717c0f8",
+    "f2574a62-ecbc-4cc0-bfed-e5c8800f1530",
+    "1ff4ba7a-599f-4385-806d-9834a4d074f8",
+    "6ce9861a-dc46-4035-ad5a-fc7be69e2a9e",
+    "d0488a1c-b5e3-476d-af5a-69797ef54da8",
+    "f195f6cd-a0cb-4ba4-87b7-2e394c694d2c",
+    "0e6af538-261c-4fda-b4c0-ab7c9133937c"
+   ],
+   "picks": [
+    {
+     "roleId": "3811ad14-e27d-40be-bacb-6de6ad745ca0",
+     "strong": true,
+     "rank": 13
+    }
+   ]
+  },
+  {
+   "recruiterId": "991923cd-4545-4d51-b701-1126bf7e4290",
+   "candidates": 194,
+   "hits": 0,
+   "recallAny": 0,
+   "top": [
+    "e6248d1e-5509-4f14-aa7c-8049c88857e8",
+    "931e64c4-46e8-4876-8ce9-641e57942455",
+    "3905e282-6f61-41fe-96a1-2c21c68296ba",
+    "0e6af538-261c-4fda-b4c0-ab7c9133937c",
+    "7a101001-5ba1-4a84-b7ac-9809a84f7bf9",
+    "acf2de4a-aa25-41e8-80e2-3eeb437ea399",
+    "ab44b9a0-78b9-4df5-b6f1-6d98677254eb",
+    "b99564ae-6543-43ee-be94-8dbca0a53516",
+    "8abfbef6-d4d9-441b-a4d1-30d956d8fbba",
+    "bed4dbdb-11a0-4e84-ae11-0c4f7939c0f0"
+   ],
+   "picks": [
+    {
+     "roleId": "21e540d5-1cd2-4422-a626-ac3319d4f78b",
+     "strong": false,
+     "rank": 17
+    },
+    {
+     "roleId": "95bae281-f44e-429c-af2b-a442a988a840",
+     "strong": true,
+     "rank": 30
+    }
+   ]
+  },
+  {
+   "recruiterId": "25365f57-b2fd-49a1-9782-b67da95b05b0",
+   "candidates": 242,
+   "hits": 0,
+   "recallAny": 0,
+   "top": [
+    "136c31f2-ce19-470b-8b26-8ac1696942b2",
+    "a851a5c7-21f9-49d9-9b76-cda40c6a441e",
+    "176f8b49-1f50-4ebc-84f6-d0ae1a564297",
+    "ef318595-5886-4e47-92d3-8d4d1ab1ea78",
+    "8acc2e72-18c2-4121-b556-8daee717c0f8",
+    "a1057ad4-64ef-4d9d-98b8-9cd8aaf8a79f",
+    "f2574a62-ecbc-4cc0-bfed-e5c8800f1530",
+    "1ff4ba7a-599f-4385-806d-9834a4d074f8",
+    "6ce9861a-dc46-4035-ad5a-fc7be69e2a9e",
+    "b89df01b-4d28-49b3-9821-06da643f51f5"
+   ],
+   "picks": [
+    {
+     "roleId": "c06d9eb1-498b-4a16-b280-cb52b3dd740d",
+     "strong": true,
+     "rank": 50
+    }
+   ]
+  },
+  {
+   "recruiterId": "19533c8c-95f7-4f36-993e-ce522c254c70",
+   "candidates": 175,
+   "hits": 1,
+   "recallAny": 0.5,
+   "top": [
+    "4d69c55e-9000-453f-b581-7f8b6505ee03",
+    "033d6f53-692c-4bca-a740-cef20fc7082b",
+    "8acc2e72-18c2-4121-b556-8daee717c0f8",
+    "45425bd4-f778-4471-b5df-75eecda15e5a",
+    "fc096377-f2bc-4cf7-8ffc-1a86a23e81a5",
+    "e9d397cd-405c-4be6-91d3-9e2397b2f3b8",
+    "ef7aa80d-72d8-42a4-b0d4-18e63583a99e",
+    "0cb962cd-800f-42b0-8c44-a2b26cc61b3d",
+    "c03c48b5-af11-409f-b22f-789737b0fa9f",
+    "350b6eb2-51c2-47c9-80f3-24b76af2329f"
+   ],
+   "picks": [
+    {
+     "roleId": "c03c48b5-af11-409f-b22f-789737b0fa9f",
+     "strong": false,
+     "rank": 9
+    },
+    {
+     "roleId": "21e540d5-1cd2-4422-a626-ac3319d4f78b",
+     "strong": false,
+     "rank": 48
+    }
+   ]
+  },
+  {
+   "recruiterId": "7d440777-e032-4ac5-a71b-d16c753a5eb2",
+   "candidates": 112,
+   "hits": 0,
+   "recallAny": 0,
+   "top": [
+    "86caec57-4c9a-42ae-bde6-382fa3807a06",
+    "61398673-0163-492d-8b87-66bf6eacd02c",
+    "dce04970-f410-46bd-9a53-ab7d30a0e481",
+    "0cb962cd-800f-42b0-8c44-a2b26cc61b3d",
+    "5025a6cf-006c-40dc-b922-d149201b2147",
+    "e7572b97-1235-40a7-abbc-0097c1e6d2f7",
+    "e1de0949-2541-4137-94c5-2328fdde3c99",
+    "79d71a52-9c36-48cd-8601-88e4764fad7a",
+    "b4fe164c-329a-44ed-9b6f-2e6880aec0b5",
+    "3905e282-6f61-41fe-96a1-2c21c68296ba"
+   ],
+   "picks": [
+    {
+     "roleId": "9c89f87a-2fa8-4efb-a528-fb1122c9999e",
+     "strong": false,
+     "rank": 32
+    },
+    {
+     "roleId": "229c2977-badd-4a9f-97d7-c41e9c43a669",
+     "strong": false,
+     "rank": 59
+    }
+   ]
+  },
+  {
+   "recruiterId": "98a8c1f7-257b-4a7e-a4e6-a2c2c1e6657c",
+   "candidates": 242,
+   "hits": 1,
+   "recallAny": 0.5,
+   "top": [
+    "931e64c4-46e8-4876-8ce9-641e57942455",
+    "929f7c6b-45a8-440e-98b9-f6cd8df3e988",
+    "231aaed2-0a50-4450-a958-9e5a0504e1df",
+    "176f8b49-1f50-4ebc-84f6-d0ae1a564297",
+    "1ff4ba7a-599f-4385-806d-9834a4d074f8",
+    "6ce9861a-dc46-4035-ad5a-fc7be69e2a9e",
+    "0e6af538-261c-4fda-b4c0-ab7c9133937c",
+    "e4c0ad30-5941-44f9-9cfd-42020f327bfe",
+    "3811ad14-e27d-40be-bacb-6de6ad745ca0",
+    "10436712-c7d0-4c2d-b87f-8f2f410d8f7c"
+   ],
+   "picks": [
+    {
+     "roleId": "e4c0ad30-5941-44f9-9cfd-42020f327bfe",
+     "strong": true,
+     "rank": 8
+    },
+    {
+     "roleId": "c9b1dc30-baea-40f8-9279-0e2d73706f5b",
+     "strong": true,
+     "rank": 96
+    }
+   ]
+  },
+  {
+   "recruiterId": "6e8f6a81-b2e3-455c-a0f2-7aee8600a8f7",
+   "candidates": 242,
+   "hits": 0,
+   "recallAny": 0,
+   "top": [
+    "929f7c6b-45a8-440e-98b9-f6cd8df3e988",
+    "e9d397cd-405c-4be6-91d3-9e2397b2f3b8",
+    "dce04970-f410-46bd-9a53-ab7d30a0e481",
+    "176f8b49-1f50-4ebc-84f6-d0ae1a564297",
+    "8acc2e72-18c2-4121-b556-8daee717c0f8",
+    "a1057ad4-64ef-4d9d-98b8-9cd8aaf8a79f",
+    "136c31f2-ce19-470b-8b26-8ac1696942b2",
+    "c03c48b5-af11-409f-b22f-789737b0fa9f",
+    "d0488a1c-b5e3-476d-af5a-69797ef54da8",
+    "a8a63c9b-096d-46bb-9df0-5783be001b0b"
+   ],
+   "picks": [
+    {
+     "roleId": "ddf54edc-0216-4910-959d-38d853affdf7",
+     "strong": true,
+     "rank": 40
+    }
+   ]
+  },
+  {
+   "recruiterId": "964072e8-86a4-419e-9a82-4f6b60021ba2",
+   "candidates": 242,
+   "hits": 2,
+   "recallAny": 0.6666666666666666,
+   "top": [
+    "136c31f2-ce19-470b-8b26-8ac1696942b2",
+    "a8a63c9b-096d-46bb-9df0-5783be001b0b",
+    "3a51984c-3991-4a22-a1e6-e6b6248e9dfe",
+    "931e64c4-46e8-4876-8ce9-641e57942455",
+    "929f7c6b-45a8-440e-98b9-f6cd8df3e988",
+    "e9d397cd-405c-4be6-91d3-9e2397b2f3b8",
+    "208599d7-28cd-4bde-a206-b1c9177398e1",
+    "956aabad-064c-45b0-9c5b-0998d2d0de0b",
+    "231aaed2-0a50-4450-a958-9e5a0504e1df",
+    "a851a5c7-21f9-49d9-9b76-cda40c6a441e"
+   ],
+   "picks": [
+    {
+     "roleId": "a8a63c9b-096d-46bb-9df0-5783be001b0b",
+     "strong": true,
+     "rank": 2
+    },
+    {
+     "roleId": "3a51984c-3991-4a22-a1e6-e6b6248e9dfe",
+     "strong": true,
+     "rank": 3
+    },
+    {
+     "roleId": "c03c48b5-af11-409f-b22f-789737b0fa9f",
+     "strong": true,
+     "rank": 20
+    }
+   ]
+  },
+  {
+   "recruiterId": "d005182a-32ed-4fa6-aa4e-ff75d306c6b6",
+   "candidates": 234,
+   "hits": 1,
+   "recallAny": 1,
+   "top": [
+    "9451d64f-5151-4760-a6a0-159e38bf9398",
+    "de5a4816-fd8f-4767-9063-513b36d4f25d",
+    "7b6e38c7-9183-4f4b-904b-467e4a46b162",
+    "9c89f87a-2fa8-4efb-a528-fb1122c9999e",
+    "229c2977-badd-4a9f-97d7-c41e9c43a669",
+    "8e557e01-3983-4b21-ad13-ae3bac75599c",
+    "b06cc37c-add1-40c8-beaa-2f1fbb6681c6",
+    "ebe9c1e2-7033-4f3a-9fc3-7568835f801b",
+    "503fbe79-17fc-4768-874b-f852297d75ec",
+    "3499895e-dda6-41ae-a631-14b4c72defd3"
+   ],
+   "picks": [
+    {
+     "roleId": "de5a4816-fd8f-4767-9063-513b36d4f25d",
+     "strong": true,
+     "rank": 2
+    }
+   ]
+  },
+  {
+   "recruiterId": "4eafef12-543e-44d3-80e2-d37c4d63dda3",
+   "candidates": 242,
+   "hits": 1,
+   "recallAny": 0.25,
+   "top": [
+    "176f8b49-1f50-4ebc-84f6-d0ae1a564297",
+    "ef318595-5886-4e47-92d3-8d4d1ab1ea78",
+    "8acc2e72-18c2-4121-b556-8daee717c0f8",
+    "a1057ad4-64ef-4d9d-98b8-9cd8aaf8a79f",
+    "f2574a62-ecbc-4cc0-bfed-e5c8800f1530",
+    "1ff4ba7a-599f-4385-806d-9834a4d074f8",
+    "136c31f2-ce19-470b-8b26-8ac1696942b2",
+    "6ce9861a-dc46-4035-ad5a-fc7be69e2a9e",
+    "b89df01b-4d28-49b3-9821-06da643f51f5",
+    "7b6e38c7-9183-4f4b-904b-467e4a46b162"
+   ],
+   "picks": [
+    {
+     "roleId": "b89df01b-4d28-49b3-9821-06da643f51f5",
+     "strong": true,
+     "rank": 9
+    },
+    {
+     "roleId": "3a51984c-3991-4a22-a1e6-e6b6248e9dfe",
+     "strong": true,
+     "rank": 17
+    },
+    {
+     "roleId": "e4c0ad30-5941-44f9-9cfd-42020f327bfe",
+     "strong": true,
+     "rank": 21
+    },
+    {
+     "roleId": "929f7c6b-45a8-440e-98b9-f6cd8df3e988",
+     "strong": true,
+     "rank": 29
+    }
+   ]
+  },
+  {
+   "recruiterId": "ae70ea2b-f7b3-42df-abaf-26756bf4d2b2",
+   "candidates": 242,
+   "hits": 0,
+   "recallAny": 0,
+   "top": [
+    "a8a63c9b-096d-46bb-9df0-5783be001b0b",
+    "3a51984c-3991-4a22-a1e6-e6b6248e9dfe",
+    "931e64c4-46e8-4876-8ce9-641e57942455",
+    "929f7c6b-45a8-440e-98b9-f6cd8df3e988",
+    "e9d397cd-405c-4be6-91d3-9e2397b2f3b8",
+    "208599d7-28cd-4bde-a206-b1c9177398e1",
+    "956aabad-064c-45b0-9c5b-0998d2d0de0b",
+    "231aaed2-0a50-4450-a958-9e5a0504e1df",
+    "c06d9eb1-498b-4a16-b280-cb52b3dd740d",
+    "dce04970-f410-46bd-9a53-ab7d30a0e481"
+   ],
+   "picks": [
+    {
+     "roleId": "ddf54edc-0216-4910-959d-38d853affdf7",
+     "strong": true,
+     "rank": 34
+    },
+    {
+     "roleId": "c9b1dc30-baea-40f8-9279-0e2d73706f5b",
+     "strong": true,
+     "rank": 38
+    },
+    {
+     "roleId": "7a101001-5ba1-4a84-b7ac-9809a84f7bf9",
+     "strong": true,
+     "rank": 47
+    },
+    {
+     "roleId": "61398673-0163-492d-8b87-66bf6eacd02c",
+     "strong": true,
+     "rank": 96
+    },
+    {
+     "roleId": "503fbe79-17fc-4768-874b-f852297d75ec",
+     "strong": true,
+     "rank": 182
+    },
+    {
+     "roleId": "21472e1e-a483-477b-97be-2a2931d3ae75",
+     "strong": true,
+     "rank": 186
+    },
+    {
+     "roleId": "9c89f87a-2fa8-4efb-a528-fb1122c9999e",
+     "strong": true,
+     "rank": 187
+    },
+    {
+     "roleId": "95bae281-f44e-429c-af2b-a442a988a840",
+     "strong": true,
+     "rank": 193
+    },
+    {
+     "roleId": "a3c15624-0cd4-4874-b6d6-739d6a963414",
+     "strong": true,
+     "rank": 198
+    },
+    {
+     "roleId": "7231b51b-1e55-4e57-bf50-8e03f567ff14",
+     "strong": true,
+     "rank": 234
+    },
+    {
+     "roleId": "229c2977-badd-4a9f-97d7-c41e9c43a669",
+     "strong": true,
+     "rank": 241
+    }
+   ]
+  },
+  {
+   "recruiterId": "7dc6ded5-14a5-40f6-8dec-5e33dcc95f2a",
+   "candidates": 212,
+   "hits": 0,
+   "recallAny": 0,
+   "top": [
+    "0e6af538-261c-4fda-b4c0-ab7c9133937c",
+    "10436712-c7d0-4c2d-b87f-8f2f410d8f7c",
+    "929f7c6b-45a8-440e-98b9-f6cd8df3e988",
+    "231aaed2-0a50-4450-a958-9e5a0504e1df",
+    "931e64c4-46e8-4876-8ce9-641e57942455",
+    "6ce9861a-dc46-4035-ad5a-fc7be69e2a9e",
+    "3811ad14-e27d-40be-bacb-6de6ad745ca0",
+    "f3be5af8-fc84-40f7-97fa-0d1cfd112b13",
+    "ed2db9b4-c58a-42cb-8ba6-7628856e21ec",
+    "79d71a52-9c36-48cd-8601-88e4764fad7a"
+   ],
+   "picks": [
+    {
+     "roleId": "956aabad-064c-45b0-9c5b-0998d2d0de0b",
+     "strong": true,
+     "rank": 31
+    }
+   ]
+  },
+  {
+   "recruiterId": "e5d693e0-c085-44ea-9c84-02fdc00aa22c",
+   "candidates": 242,
+   "hits": 1,
+   "recallAny": 1,
+   "top": [
+    "176f8b49-1f50-4ebc-84f6-d0ae1a564297",
+    "ef318595-5886-4e47-92d3-8d4d1ab1ea78",
+    "8acc2e72-18c2-4121-b556-8daee717c0f8",
+    "a1057ad4-64ef-4d9d-98b8-9cd8aaf8a79f",
+    "f2574a62-ecbc-4cc0-bfed-e5c8800f1530",
+    "1ff4ba7a-599f-4385-806d-9834a4d074f8",
+    "136c31f2-ce19-470b-8b26-8ac1696942b2",
+    "6ce9861a-dc46-4035-ad5a-fc7be69e2a9e",
+    "b89df01b-4d28-49b3-9821-06da643f51f5",
+    "7b6e38c7-9183-4f4b-904b-467e4a46b162"
+   ],
+   "picks": [
+    {
+     "roleId": "7b6e38c7-9183-4f4b-904b-467e4a46b162",
+     "strong": true,
+     "rank": 10
+    }
+   ]
+  },
+  {
+   "recruiterId": "452cf4c5-545d-46dd-a871-ac07f7e1778f",
+   "candidates": 110,
+   "hits": 0,
+   "recallAny": 0,
+   "top": [
+    "b4fe164c-329a-44ed-9b6f-2e6880aec0b5",
+    "86caec57-4c9a-42ae-bde6-382fa3807a06",
+    "f0132447-06c6-4f58-8b28-312dc2adca4c",
+    "5025a6cf-006c-40dc-b922-d149201b2147",
+    "ed2db9b4-c58a-42cb-8ba6-7628856e21ec",
+    "79d71a52-9c36-48cd-8601-88e4764fad7a",
+    "bed4dbdb-11a0-4e84-ae11-0c4f7939c0f0",
+    "0cb962cd-800f-42b0-8c44-a2b26cc61b3d",
+    "ab3ce881-2584-4ae8-9cb6-043e35b609a8",
+    "3fcebe40-9232-4902-918b-833c81de131e"
+   ],
+   "picks": [
+    {
+     "roleId": "21e540d5-1cd2-4422-a626-ac3319d4f78b",
+     "strong": true,
+     "rank": 43
+    }
+   ]
+  },
+  {
+   "recruiterId": "257c8f4d-d38b-47fc-940e-a086a223b2f5",
+   "candidates": 242,
+   "hits": 2,
+   "recallAny": 0.4,
+   "top": [
+    "7b6e38c7-9183-4f4b-904b-467e4a46b162",
+    "3499895e-dda6-41ae-a631-14b4c72defd3",
+    "ef7aa80d-72d8-42a4-b0d4-18e63583a99e",
+    "c9b1dc30-baea-40f8-9279-0e2d73706f5b",
+    "db55b16a-5302-4f37-b675-b4b314281085",
+    "9c89f87a-2fa8-4efb-a528-fb1122c9999e",
+    "369ff8b5-9193-4580-97e4-3f93366a896b",
+    "176f8b49-1f50-4ebc-84f6-d0ae1a564297",
+    "ef318595-5886-4e47-92d3-8d4d1ab1ea78",
+    "8acc2e72-18c2-4121-b556-8daee717c0f8"
+   ],
+   "picks": [
+    {
+     "roleId": "3499895e-dda6-41ae-a631-14b4c72defd3",
+     "strong": true,
+     "rank": 2
+    },
+    {
+     "roleId": "176f8b49-1f50-4ebc-84f6-d0ae1a564297",
+     "strong": true,
+     "rank": 8
+    },
+    {
+     "roleId": "d0488a1c-b5e3-476d-af5a-69797ef54da8",
+     "strong": true,
+     "rank": 21
+    },
+    {
+     "roleId": "c11d4d32-7733-4cce-bc01-848b2ed84659",
+     "strong": true,
+     "rank": 60
+    },
+    {
+     "roleId": "0e4b217c-b295-4d0c-9243-47e16ab53530",
+     "strong": true,
+     "rank": 82
+    }
+   ]
+  },
+  {
+   "recruiterId": "9c3a7c87-b436-42b2-a840-afeb54f5a6f8",
+   "candidates": 101,
+   "hits": 0,
+   "recallAny": 0,
+   "top": [
+    "3905e282-6f61-41fe-96a1-2c21c68296ba",
+    "0cb962cd-800f-42b0-8c44-a2b26cc61b3d",
+    "369ff8b5-9193-4580-97e4-3f93366a896b",
+    "dce04970-f410-46bd-9a53-ab7d30a0e481",
+    "86caec57-4c9a-42ae-bde6-382fa3807a06",
+    "d4c54ad2-9e51-4260-94f6-35e0a58955cb",
+    "b4fe164c-329a-44ed-9b6f-2e6880aec0b5",
+    "5025a6cf-006c-40dc-b922-d149201b2147",
+    "81e34ff3-7fb3-4180-aa1d-837ef2a97339",
+    "08792469-6b7c-412b-969e-5f6ff7080094"
+   ],
+   "picks": [
+    {
+     "roleId": "de5a4816-fd8f-4767-9063-513b36d4f25d",
+     "strong": true,
+     "rank": 15
+    }
+   ]
+  },
+  {
+   "recruiterId": "dc1c47e9-3803-4f4e-b679-ae35dc7f780c",
+   "candidates": 242,
+   "hits": 0,
+   "recallAny": 0,
+   "top": [
+    "929f7c6b-45a8-440e-98b9-f6cd8df3e988",
+    "e9d397cd-405c-4be6-91d3-9e2397b2f3b8",
+    "dce04970-f410-46bd-9a53-ab7d30a0e481",
+    "8acc2e72-18c2-4121-b556-8daee717c0f8",
+    "a1057ad4-64ef-4d9d-98b8-9cd8aaf8a79f",
+    "d0488a1c-b5e3-476d-af5a-69797ef54da8",
+    "a8a63c9b-096d-46bb-9df0-5783be001b0b",
+    "3a51984c-3991-4a22-a1e6-e6b6248e9dfe",
+    "f195f6cd-a0cb-4ba4-87b7-2e394c694d2c",
+    "0e6af538-261c-4fda-b4c0-ab7c9133937c"
+   ],
+   "picks": [
+    {
+     "roleId": "956aabad-064c-45b0-9c5b-0998d2d0de0b",
+     "strong": true,
+     "rank": 28
+    },
+    {
+     "roleId": "fc7cb808-ede3-4e56-a77e-d610de19edc6",
+     "strong": true,
+     "rank": 39
+    },
+    {
+     "roleId": "fb438db4-c00c-44ed-ad05-3b45f7de394c",
+     "strong": true,
+     "rank": 41
+    },
+    {
+     "roleId": "ddf54edc-0216-4910-959d-38d853affdf7",
+     "strong": true,
+     "rank": 159
+    }
+   ]
+  },
+  {
+   "recruiterId": "cf24aaa2-fb6a-4b40-8f48-b26f6912a26f",
+   "candidates": 204,
+   "hits": 0,
+   "recallAny": 0,
+   "top": [
+    "45425bd4-f778-4471-b5df-75eecda15e5a",
+    "ef318595-5886-4e47-92d3-8d4d1ab1ea78",
+    "e9d397cd-405c-4be6-91d3-9e2397b2f3b8",
+    "3905e282-6f61-41fe-96a1-2c21c68296ba",
+    "a851a5c7-21f9-49d9-9b76-cda40c6a441e",
+    "d0185dc1-c04b-4029-a0ec-7da3af700d3e",
+    "4d69c55e-9000-453f-b581-7f8b6505ee03",
+    "033d6f53-692c-4bca-a740-cef20fc7082b",
+    "b89df01b-4d28-49b3-9821-06da643f51f5",
+    "61398673-0163-492d-8b87-66bf6eacd02c"
+   ],
+   "picks": [
+    {
+     "roleId": "229c2977-badd-4a9f-97d7-c41e9c43a669",
+     "strong": true,
+     "rank": 136
+    }
+   ]
+  },
+  {
+   "recruiterId": "9b81db4b-3aae-4120-9562-4fa654d7b28a",
+   "candidates": 242,
+   "hits": 0,
+   "recallAny": 0,
+   "top": [
+    "176f8b49-1f50-4ebc-84f6-d0ae1a564297",
+    "ef318595-5886-4e47-92d3-8d4d1ab1ea78",
+    "8acc2e72-18c2-4121-b556-8daee717c0f8",
+    "a1057ad4-64ef-4d9d-98b8-9cd8aaf8a79f",
+    "f2574a62-ecbc-4cc0-bfed-e5c8800f1530",
+    "1ff4ba7a-599f-4385-806d-9834a4d074f8",
+    "136c31f2-ce19-470b-8b26-8ac1696942b2",
+    "6ce9861a-dc46-4035-ad5a-fc7be69e2a9e",
+    "b89df01b-4d28-49b3-9821-06da643f51f5",
+    "7b6e38c7-9183-4f4b-904b-467e4a46b162"
+   ],
+   "picks": [
+    {
+     "roleId": "ddf54edc-0216-4910-959d-38d853affdf7",
+     "strong": true,
+     "rank": 25
+    }
+   ]
+  },
+  {
+   "recruiterId": "08d21674-450e-40ad-9bd7-bfbe1f49f3d0",
+   "candidates": 242,
+   "hits": 0,
+   "recallAny": 0,
+   "top": [
+    "176f8b49-1f50-4ebc-84f6-d0ae1a564297",
+    "ef318595-5886-4e47-92d3-8d4d1ab1ea78",
+    "8acc2e72-18c2-4121-b556-8daee717c0f8",
+    "a1057ad4-64ef-4d9d-98b8-9cd8aaf8a79f",
+    "f2574a62-ecbc-4cc0-bfed-e5c8800f1530",
+    "1ff4ba7a-599f-4385-806d-9834a4d074f8",
+    "136c31f2-ce19-470b-8b26-8ac1696942b2",
+    "6ce9861a-dc46-4035-ad5a-fc7be69e2a9e",
+    "b89df01b-4d28-49b3-9821-06da643f51f5",
+    "7b6e38c7-9183-4f4b-904b-467e4a46b162"
+   ],
+   "picks": [
+    {
+     "roleId": "e4c0ad30-5941-44f9-9cfd-42020f327bfe",
+     "strong": true,
+     "rank": 21
+    },
+    {
+     "roleId": "21e540d5-1cd2-4422-a626-ac3319d4f78b",
+     "strong": true,
+     "rank": 23
+    },
+    {
+     "roleId": "fc7cb808-ede3-4e56-a77e-d610de19edc6",
+     "strong": true,
+     "rank": 54
+    }
+   ]
+  }
+ ],
+ "examples": {
+  "good": "67d73605-470c-4035-a3b4-5f85eec9708b",
+  "bad": "ae70ea2b-f7b3-42df-abaf-26756bf4d2b2"
+ }
+}

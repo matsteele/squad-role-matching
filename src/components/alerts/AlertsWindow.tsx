@@ -25,12 +25,14 @@ const textBtn = {
 type Alerts = ReturnType<typeof useAlerts>;
 
 export default function AlertsWindow({
-  open, anchorEl, onClose, alerts, passedIds, personal, pinned, anyInWindow, onGoTo, onChangeLevel,
+  open, anchorEl, onClose, alerts, newIds, passedIds, personal, pinned, anyInWindow, onGoTo, onChangeLevel,
 }: {
   open: boolean;
   anchorEl: HTMLElement | null;
   onClose: () => void;
   alerts: Alerts;
+  /** Alerts that were new when the window opened. */
+  newIds: Set<string>;
   /** Roles the recruiter marked not for them. */
   passedIds: Set<string>;
   /** The recruiter has history, good matches or preferences. */
@@ -42,7 +44,7 @@ export default function AlertsWindow({
   onChangeLevel: () => void;
 }) {
   const popover = useMediaQuery('(min-width:600px)', { noSsr: true });
-  const { alerts: list, newIds, rate } = alerts;
+  const { alerts: list, rate } = alerts;
 
   const body = (
     <Box sx={{ p: 2, overflowY: 'auto', overscrollBehavior: 'contain' }}>

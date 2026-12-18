@@ -5,7 +5,7 @@ import type { FeedbackEvent } from '@/app/api/feedback/route';
 export type { FeedbackEvent };
 
 export interface FeedbackInput {
-  kind: 'save' | 'good_match' | 'pass' | 'fact' | 'alert_level';
+  kind: 'save' | 'good_match' | 'pass' | 'fact' | 'alert_level' | 'cart' | 'cart_order';
   roleId?: string;
   position?: number;
   reason?: 'wrong_kind' | 'pay' | 'client' | 'crowded' | 'no_candidates';
@@ -13,6 +13,8 @@ export interface FeedbackInput {
   verdict?: 'right' | 'not_right';
   /** alert_level only: a score, or null for the suggested level. */
   level?: number | null;
+  /** cart_order only: the cart's roles in order. */
+  roleIds?: string[];
 }
 
 async function post(body: unknown): Promise<{ id: number }> {
@@ -92,7 +94,7 @@ export function useFeedback(
       const { id } = await post({ ...input, recruiterId, listId: listId.current.id, ranker: list?.ranker, asOf: list?.asOf });
       const ev: FeedbackEvent = {
         id, at: new Date().toISOString(), listId: listId.current.id, roleId: input.roleId ?? null, kind: input.kind,
-        position: input.position ?? null, reason: input.reason ?? null, factGroup: input.factGroup ?? null, verdict: input.verdict ?? null, level: input.level ?? null,
+        position: input.position ?? null, reason: input.reason ?? null, factGroup: input.factGroup ?? null, verdict: input.verdict ?? null, level: input.level ?? null, roleIds: input.roleIds ?? null,
       };
       setEvents((es) => [...es, ev]);
       setError(null);

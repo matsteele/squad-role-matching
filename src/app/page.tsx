@@ -11,6 +11,8 @@ import AllRoles, { type BrowseState } from '@/components/squad-shell/AllRoles';
 import { useFeedback } from '@/components/recommended/useFeedback';
 import { useAlerts } from '@/components/alerts/useAlerts';
 import { WINDOW_DAYS } from '@/matching/alerts';
+import { CartContext, useCart } from '@/components/cart/useCart';
+import CartList from '@/components/cart/CartList';
 import TopBar from '@/components/squad-shell/TopBar';
 import type { PerformanceState } from '@/components/performance/PerformanceTab';
 
@@ -166,11 +168,12 @@ function Matcher() {
     el.scrollIntoView({ behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'center' });
     el.focus({ preventScroll: true });
   };
+  const cart = useCart({ recruiterId: selected?.id ?? null, roles: all, fb, goTo: (roleId) => setGoTo((g) => ({ roleId, n: (g?.n ?? 0) + 1 })) });
   const b = browse.data;
   const tableState: BrowseState = { rows: b?.rows ?? null, error: browse.error && !b ? browse.error : null };
 
   return (
-    <>
+    <CartContext.Provider value={cart}>
       <TopBar
         recruiters={recruiters}
         selected={selected}
@@ -195,6 +198,7 @@ function Matcher() {
           <Alert severity="error" sx={{ mb: 2 }} action={<Button size="small" onClick={() => bump('list')}>Retry</Button>}>{recruitersState.error}</Alert>
         )}
         {detail.error && <Alert severity="error" sx={{ mb: 2 }}>{detail.error}</Alert>}
+        <CartList />
         <RecommendedTab
           recruiter={selected}
           detail={detail.data}
@@ -219,7 +223,7 @@ function Matcher() {
         <AllRoles state={tableState} />
       </Box>
       <AboutDrawer open={drawer} onClose={() => setDrawer(false)} ranking={rec.data} perf={perf} onRetry={() => bump('perf')} />
-    </>
+    </CartContext.Provider>
   );
 }
 

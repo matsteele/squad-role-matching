@@ -21,7 +21,7 @@ The hard part is the role set. The dump has no history of role status. `Role.sta
 
 **Cut and window.** `asOf` is 1 Jan 2026. The test window runs from 1 Jan to 9 Mar 2026, the end of the dump. One ranking per recruiter.
 
-**Candidate roles.** Option C: 299 roles. At plan time it covered all 884 test pairs. The `AI_WORKFLOW` rule alone gives 288 roles; `Task` was dropped because it adds none.
+**Candidate roles.** Option C: 299 roles (295 once Squad's own roles are excluded; see Results). At plan time it covered all 884 test pairs. The `AI_WORKFLOW` rule alone gives 288 roles; `Task` was dropped because it adds none.
 
 **Per recruiter.** Remove roles the recruiter submitted to before `asOf`. Roles only saved before `asOf` stay in. This is the rule in `demo-candidates`, so demo and eval rank the same kind of list.
 
@@ -33,18 +33,20 @@ The hard part is the role set. The dump has no history of role status. `Role.sta
 
 ## Results so far
 
-From `npm run eval` (baselines only; semantic and hybrid rows come from their threads).
+From `npm run eval` after excluding Squad's own roles (baselines only; semantic and hybrid rows come from their threads). The existing-roles table is the headline.
 
 | Table | Ranker | R@10 strong | NDCG@10 strong | R@10 any | NDCG@10 any | Coverage |
 | --- | --- | --- | --- | --- | --- | --- |
-| All 299 roles | popularity | 0.052 | 0.037 | 0.095 | 0.088 | 1.000 |
-| All 299 roles | preferences | 0.046 | 0.037 | 0.033 | 0.031 | 0.505 |
-| All 299 roles | random | 0.045 | 0.031 | 0.062 | 0.047 | 1.000 |
-| Existing 245 roles | popularity | 0.080 | 0.052 | 0.142 | 0.118 | 1.000 |
-| Existing 245 roles | preferences | 0.047 | 0.042 | 0.040 | 0.030 | 0.539 |
-| Existing 245 roles | random | 0.075 | 0.038 | 0.067 | 0.044 | 1.000 |
+| Existing 242 roles (headline) | popularity | 0.175 | 0.102 | 0.378 | 0.274 | 1.000 |
+| Existing 242 roles (headline) | preferences | 0.042 | 0.033 | 0.032 | 0.025 | 0.557 |
+| Existing 242 roles (headline) | random | 0.081 | 0.039 | 0.108 | 0.059 | 1.000 |
+| All 295 roles | popularity | 0.074 | 0.049 | 0.115 | 0.102 | 1.000 |
+| All 295 roles | preferences | 0.049 | 0.034 | 0.034 | 0.029 | 0.539 |
+| All 295 roles | random | 0.041 | 0.031 | 0.058 | 0.044 | 1.000 |
 
-Recruiters scored: 81 strong and 111 any on all roles; 66 and 102 on existing roles. Random is one seed, so read it as a floor with noise. Coverage is the share of scored recruiters the ranker separates at all: about half have a stated preference.
+Recruiters scored: 39 strong and 61 any on existing roles; 66 and 102 on all roles. Random is one seed, so read it as a floor with noise. Coverage is the share of scored recruiters the ranker separates at all: about half have a stated preference.
+
+Squad's own roles are excluded (18 Dec 2026, after a leakage review). Six roles belong to Squad itself. Three of them (Product Engineer, Applied AI Engineer, Strategy and Ops) were created 29 to 31 Dec 2025 and drew 74, 45 and 40 recruiters in January: Squad hiring through its own network, not role fit. Before the exclusion, 41 of 102 recruiters had only these roles as positives. `db/interaction.sql` writes them to `matching.excluded_role`, and they are dropped from labels, history and every candidate set. The existing-roles table becomes the headline; claims about new roles need a rolling asOf.
 
 ## Why
 
@@ -56,5 +58,5 @@ Recruiters scored: 81 strong and 111 any on all roles; 66 and 102 on existing ro
 
 ## Open for Mat
 
-1. **Headline table.** All 299 live roles, which is the new-role case the brief asks about, or the 245 roles that existed on 1 Jan, which is closer to a real deployment on that day.
+1. **Headline table.** Settled 18 Dec 2026 by the contract: the existing-roles table (242 roles once Squad's own are out). The all-roles table stays as a secondary view.
 2. **The proxy.** Accept "Squad-side activity in the window" as the stand-in for roles open at test time.

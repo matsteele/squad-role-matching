@@ -31,7 +31,7 @@ export interface RoleInfo {
   remote: boolean;
   engineering: boolean;
   requiredLocation: string;
-  /** Work setups the role lists (Remote, Hybrid, In-person), from Role.roleType and RoleLocation.workArrangement. Empty = not listed. */
+  /** Work setups the role lists (Remote, Hybrid, In-person), from Role.roleType, or RoleLocation.workArrangement when the role lists none. Empty = not listed. */
   setups: Set<string>;
 }
 
@@ -111,7 +111,8 @@ export async function loadRoleData(): Promise<RoleData> {
     if (l.continent) a.continents.add(l.continent);
     for (const c of l.eligibleCountries ?? []) a.countries.add(c);
     if (l.workArrangement === 'REMOTE' || l.remoteScope === 'WORLDWIDE') a.remote = true;
-    if (l.workArrangement === 'REMOTE') a.setups.add('Remote');
+    // The role's own listing wins: location rows call some in-person roles remote, and the card shows the listing.
+    if (l.workArrangement === 'REMOTE' && a.setups.size === 0) a.setups.add('Remote');
   }
 
   const userRows = await sql<

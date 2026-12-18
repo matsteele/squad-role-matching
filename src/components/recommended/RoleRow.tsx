@@ -189,7 +189,7 @@ export default function RoleRow({
           </Box>
           {asking && (
             <Box sx={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 0.75, mt: 0.5, mb: 0.5 }}>
-              <Box component="span" sx={{ color: INK2, mr: 0.25 }}>What is off?</Box>
+              <Box component="span" sx={{ color: INK2, mr: 0.25 }}>Pick a reason to save this:</Box>
               {REASONS.map((r) => (
                 <Box key={r.key} component="button" disabled={busy} sx={{ ...btn, height: 28, px: 1.5, fontWeight: 400 }}
                   onClick={() => run(async () => { const ok = await fb.send({ kind: 'pass', roleId: role.roleId, position: role.rank, reason: r.key }); if (ok) setAsking(false); })}>

@@ -12,6 +12,7 @@ import { useFeedback } from '@/components/recommended/useFeedback';
 import { useAlerts } from '@/components/alerts/useAlerts';
 import { WINDOW_DAYS, levelForCount } from '@/matching/alerts';
 import type { LevelProps } from '@/components/recommended/LevelLine';
+import PinBar from '@/components/recommended/PinBar';
 import TopBar from '@/components/squad-shell/TopBar';
 import type { PerformanceState } from '@/components/performance/PerformanceTab';
 
@@ -121,7 +122,7 @@ function Matcher() {
           let token = r.token;
           if (isUpdate === 'pin' && r.data) {
             const meet = data.results.filter((x) => x.meetsPins).length;
-            notice = !data.pins?.length ? 'Updated. No pins are set.' : meet === 0 ? 'No open role meets all your pins. These come closest to your history.' : `Updated. ${meet} of ${data.candidates} open roles meet your pins.`;
+            notice = !data.pins?.length ? 'Updated. No pins are set.' : meet === 0 ? 'No open role meets all your pins. Each of these misses at least one.' : `Updated. ${meet} of ${data.candidates} open roles meet your pins.`;
             token += 1;
           } else if (isUpdate && r.data) {
             const before = new Set(r.data.results.slice(0, 10).map((x) => x.roleId));
@@ -196,8 +197,8 @@ function Matcher() {
     } finally { pinWork.current.delete(k); }
   }, [fb]);
   const pinBar = useMemo(
-    () => (pinOptions && pinOptions.recruiterId === selected?.id ? { options: pinOptions.groups, pinned: pins.map(({ group, value }) => ({ group, value })), onPin, onUnpin, disabled: !ranked } : undefined),
-    [pinOptions, selected?.id, pins, onPin, onUnpin, ranked],
+    () => ({ options: pinOptions && pinOptions.recruiterId === selected?.id ? pinOptions.groups : {}, pinned: pins.map(({ group, value }) => ({ group, value })), onPin, onUnpin, ready: fb.loaded }),
+    [pinOptions, selected?.id, pins, onPin, onUnpin, fb.loaded],
   );
 
   // The level line on the rail, from the same alerts the bell uses.
@@ -218,8 +219,8 @@ function Matcher() {
     if (!ranked) return false;
     const to = new Date(Date.parse(ranked.asOf)).toISOString();
     const from = new Date(Date.parse(ranked.asOf) - WINDOW_DAYS * 86_400_000).toISOString();
-    return all.some((r) => r.postedAt >= from && r.postedAt < to);
-  }, [ranked, all]);
+    return all.some((r) => r.postedAt >= from && r.postedAt < to && (!pinned || r.meetsPins === true));
+  }, [ranked, all, pinned]);
   const changeLevel = () => {
     const el = document.getElementById('alert-level') ?? document.getElementById('rec-h');
     if (!el) return;
@@ -241,7 +242,7 @@ function Matcher() {
         mySaved={selected?.savedRoles ?? null}
         bell={ranked ? {
           alerts, passedIds, pinned, anyInWindow,
-          personal: (selected?.historyRoles ?? 0) > 0 || (ranked.goodMatchRoleIds?.length ?? 0) > 0 || !!selected && Object.values(selected.preferences).some((v) => (Array.isArray(v) ? v.length > 0 : !!v)),
+          personal: (selected?.historyRoles ?? 0) > 0 || (ranked.goodMatchRoleIds?.length ?? 0) > 0 || !!selected && [selected.preferences.roleTypes, selected.preferences.locations, selected.preferences.functions].some((v) => v.length > 0),
           onGoTo: (roleId) => setGoTo((g) => ({ roleId, n: (g?.n ?? 0) + 1 })),
           onChangeLevel: changeLevel,
         } : undefined}
@@ -261,6 +262,7 @@ function Matcher() {
           ranking={rec}
           fb={fb}
           pinBar={pinBar}
+          settings={<PinBar {...pinBar} />}
           level={level}
           goTo={goTo}
           onRetry={() => bump('rec')}

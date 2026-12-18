@@ -9,7 +9,7 @@ import useMediaQuery from '@mui/material/useMediaQuery';
 import type { RankResponse, RecruiterDetail, RecruiterSummary } from '@/app/_data/types';
 import MatchLine, { type LineDot, type RangeWindow } from './MatchLine';
 import RoleRow from './RoleRow';
-import PinBar, { type PinBarProps } from './PinBar';
+import { type PinBarProps } from './PinBar';
 import type { LevelProps } from './LevelLine';
 import type { useFeedback } from './useFeedback';
 import { DEFAULT_RANGE, MORE, clampRange, include, more, snapPlaces, type Range } from './range';
@@ -56,7 +56,7 @@ function Skeletons() {
 
 /** Recruiter-facing recommendations: hybrid ranker, how good each match is, and a way to say so. */
 export default function RecommendedTab({
-  recruiter, detail, ranking, fb, goTo, onRetry, onUpdate, actions, pinBar, level,
+  recruiter, detail, ranking, fb, goTo, onRetry, onUpdate, actions, pinBar, settings, level,
 }: {
   recruiter: RecruiterSummary | null;
   detail: RecruiterDetail | null;
@@ -67,10 +67,12 @@ export default function RecommendedTab({
   onRetry: () => void;
   /** Re-rank with the recruiter's current good matches. */
   onUpdate: () => void;
-  /** Shown at the right of the section heading. */
+  /** Shown at the right end of the controls row. */
   actions?: ReactNode;
   /** Pins under the heading; absent until the options are known. */
   pinBar?: PinBarProps;
+  /** The controls at the left of the row above the cards: pin lists, then the settings button. */
+  settings?: ReactNode;
   /** The alert level line on the match line. */
   level?: LevelProps | null;
 }) {
@@ -215,16 +217,19 @@ export default function RecommendedTab({
     if (el) {
       scrollTo.current = null;
       el.scrollIntoView({ behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'start' });
+      // Keyboard users carry on from the card, not from the control that sent them here.
+      el.tabIndex = -1;
+      el.focus({ preventScroll: true });
     }
   });
 
   if (!recruiter) return <Typography color="text.secondary">Choose a recruiter to see recommendations.</Typography>;
 
-  const first = recruiter.name.split(' ')[0];
   const p = detail?.id === recruiter.id ? detail.preferences : recruiter.preferences;
   const prefParts = [p.roleTypes.join(', '), p.locations.join(', '), p.functions.join(', ')].filter(Boolean);
   const prefsStated = prefParts.length > 0;
   const history = detail?.id === recruiter.id ? detail.historyRoles : recruiter.historyRoles;
+  const personal = history > 0 || appliedGood.size > 0 || prefsStated;
 
   const line = (vertical: boolean) => (
     <MatchLine
@@ -243,27 +248,12 @@ export default function RecommendedTab({
 
   return (
     <Box component="section" aria-labelledby="rec-h">
-      <Box sx={{ display: 'flex', flexWrap: 'wrap', alignItems: 'flex-start', justifyContent: 'space-between', gap: 1 }}>
-        <Box sx={{ minWidth: 0, flex: '1 1 320px' }}>
-          <Box component="h2" id="rec-h" tabIndex={-1} sx={{ outline: 0, fontSize: 20, lineHeight: 1.2, fontWeight: 600, m: 0, mb: 0.5 }}>Recommended for you</Box>
-          {history > 0 || appliedGood.size > 0 ? (
-            <Typography variant="body2" sx={{ color: INK2 }}>
-              {first}, ordered by {pinsOn ? 'your pins first, then ' : ''}{[
-                ...(history > 0 ? [`your ${history} past ${history === 1 ? 'role' : 'roles'}`] : []),
-                ...(appliedGood.size > 0 ? [`${appliedGood.size} good ${appliedGood.size === 1 ? 'match' : 'matches'}`] : []),
-                ...(prefsStated ? ['your preferences'] : []),
-              ].join(', ')} and how many recruiters picked each role up.
-            </Typography>
-          ) : (
-            <Typography variant="body2" sx={{ color: INK2 }}>
-              {pinsOn ? 'You have no history yet, so after your pins these are the roles other recruiters are picking up. Apart from your pins, nothing here is personal.' : 'You have no history yet, so these are the roles other recruiters are picking up. Nothing here is personal.'}
-            </Typography>
-          )}
-        </Box>
-        {actions}
+      <Box component="h2" id="rec-h" tabIndex={-1} sx={{ position: 'absolute', width: '1px', height: '1px', overflow: 'hidden', clip: 'rect(0 0 0 0)', whiteSpace: 'nowrap', m: 0, outline: 0 }}>Recommended for you</Box>
+      {!personal && <Typography variant="body2" sx={{ color: INK2, mb: 1 }}>Nothing here is personal yet. Roles are ordered by what other recruiters picked.</Typography>}
+      <Box sx={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 1 }}>
+        {settings}
+        {actions && <Box sx={{ ml: 'auto', flex: 'none' }}>{actions}</Box>}
       </Box>
-
-      {pinBar && <Box sx={{ mt: 1.5 }}><PinBar {...pinBar} /></Box>}
 
       {fb.error && <Alert severity="error" sx={{ mt: 1.5 }}>Could not save that: {fb.error}</Alert>}
 
@@ -322,7 +312,7 @@ export default function RecommendedTab({
                 )}
               </Box>
             )}
-            {(history > 0 || appliedGood.size > 0 || prefsStated) && (
+            {personal && (
               <Typography variant="caption" sx={{ display: 'block', color: INK2, mt: 2 }}>
                 Each mark compares a role with the other open roles on your list. It is not a chance of placing a candidate.
               </Typography>

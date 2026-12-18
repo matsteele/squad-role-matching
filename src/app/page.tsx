@@ -340,40 +340,21 @@ function Matcher() {
   return (
     <>
     <Box component="header" sx={{ bgcolor: '#fff', borderBottom: '1px solid #DFE3E9', position: 'sticky', top: 0, zIndex: 10 }}>
-      <Container maxWidth="xl" sx={{ px: { xs: 2, md: 3 }, py: 1.5 }}>
-        <Stack direction={{ xs: 'column', md: 'row' }} spacing={{ xs: 1, md: 1.5 }} sx={{ alignItems: { md: 'center' } }}>
-          <Typography variant="h6" component="h1" sx={{ display: { xs: 'none', md: 'block' }, mr: 1, whiteSpace: 'nowrap' }}>
-            Role recommendations
+      <Container maxWidth="xl" sx={{ px: { xs: 2, md: 3 }, pt: 0.5 }}>
+        <Stack direction="row" spacing={{ xs: 0, md: 3 }} sx={{ alignItems: 'center' }}>
+          <Typography variant="h6" component="h1" sx={{ display: { xs: 'none', md: 'block' }, whiteSpace: 'nowrap' }}>
+            Role matching
           </Typography>
-          {view === 'recommendations' && (
-          <RecruiterPicker
-            recruiters={recruiters}
-            value={selected}
-            loading={recruitersState.loading}
-            onChange={(r) => {
-              setCompare((c) => c);
-              setRecruiterId(r?.id ?? '');
-            }}
-          />
-          )}
-          {view === 'recommendations' && rankers.length > 0 && (
-            <Stack direction="row" spacing={1.5}>
-              <RankerSelect rankers={rankers} value={ranker} onChange={setRanker} />
-              {canCompare && (
-                <CompareSelect rankers={rankers} primary={ranker} value={compareName} onChange={setCompare} />
-              )}
-            </Stack>
-          )}
+          <Tabs
+            value={view === 'performance' ? 1 : 0}
+            onChange={(_, v) => setView(v === 1 ? 'performance' : 'recommendations')}
+            variant="fullWidth"
+            sx={{ borderBottom: 0, flexGrow: 1 }}
+          >
+            <Tab label="Recommendations" sx={{ flex: { md: '0 0 auto' } }} />
+            <Tab label="How it performs" sx={{ flex: { md: '0 0 auto' } }} />
+          </Tabs>
         </Stack>
-        <Tabs
-          value={view === 'performance' ? 1 : 0}
-          onChange={(_, v) => setView(v === 1 ? 'performance' : 'recommendations')}
-          variant="fullWidth"
-          sx={{ borderBottom: 0, mt: 0.5, '@media (min-width:900px)': { '& .MuiTabs-flexContainer': { justifyContent: 'flex-start' } } }}
-        >
-          <Tab label="Recommendations" sx={{ flex: { md: '0 0 auto' } }} />
-          <Tab label="How it performs" sx={{ flex: { md: '0 0 auto' } }} />
-        </Tabs>
       </Container>
     </Box>
     <Container maxWidth="xl" sx={{ px: { xs: 2, md: 3 }, pt: 3, pb: 3 }}>
@@ -381,6 +362,22 @@ function Matcher() {
         <PerformanceTab state={perf} onRetry={() => setPerfNonce((n) => n + 1)} />
       ) : (
       <>
+      <Stack direction={{ xs: 'column', md: 'row' }} spacing={1.5} sx={{ mb: 3 }}>
+        <RecruiterPicker
+          recruiters={recruiters}
+          value={selected}
+          loading={recruitersState.loading}
+          onChange={(r) => setRecruiterId(r?.id ?? '')}
+        />
+        {rankers.length > 0 && (
+          <Stack direction="row" spacing={1.5}>
+            <RankerSelect rankers={rankers} value={ranker} onChange={setRanker} />
+            {canCompare && (
+              <CompareSelect rankers={rankers} primary={ranker} value={compareName} onChange={setCompare} />
+            )}
+          </Stack>
+        )}
+      </Stack>
       {recruitersState.error && (
         <Alert severity="error" sx={{ mb: 2 }} action={<Button size="small" onClick={() => bump('list')}>Retry</Button>}>
           {recruitersState.error}

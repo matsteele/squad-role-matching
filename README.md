@@ -41,7 +41,7 @@ With a key, setup sends the text of 537 roles (title, company, skills, requireme
 
 1. **The app (Part 1).** It opens on "Recommended for you": open roles ranked for one recruiter.
    - **Role cards** show the facts behind each match: similar work, skills, track record, preferences and company. Hover, tap or tab to a fact to see the evidence and mark it right or not right.
-   - **The rail** beside the cards places every open role by the model's score, strongest at the top. Drag its line to set which matches would alert you.
+   - **The rail** to the left of the cards places every open role by the model's score, strongest at the top. Drag its window to choose which roles are listed; it opens on the top five. Drag its alert line to set which matches would alert you.
    - **The bell** shows the alerts this recruiter would have had from 8 February to 9 March 2026, replayed from real posting dates with the score on 10 March. Nothing is sent.
    - **Bookmark** a role, then press "Re-rank with my bookmarks" to count it as part of this recruiter's history.
    - **The cart** holds the roles a recruiter plans to work on, in their own order. It does not affect the ranking, and nothing is submitted.

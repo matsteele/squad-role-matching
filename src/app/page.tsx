@@ -201,8 +201,8 @@ function Matcher() {
     } finally { pinWork.current.delete(k); }
   }, [fb]);
   const pinBar = useMemo(
-    () => ({ options: pinOptions && pinOptions.recruiterId === selected?.id ? pinOptions.groups : {}, pinned: pins.map(({ group, value }) => ({ group, value })), onPin, onUnpin }),
-    [pinOptions, selected?.id, pins, onPin, onUnpin],
+    () => ({ options: pinOptions && pinOptions.recruiterId === selected?.id ? pinOptions.groups : {}, pinned: pins.map(({ group, value }) => ({ group, value })), onPin, onUnpin, ready: fb.loaded }),
+    [pinOptions, selected?.id, pins, onPin, onUnpin, fb.loaded],
   );
 
   // Signal weights: a change shows at once, is saved in order, and re-ranks the way a pin does.
@@ -271,7 +271,7 @@ function Matcher() {
           ranking={rec}
           fb={fb}
           pinBar={pinBar}
-          settings={<><PinBar {...pinBar} ready={fb.loaded} /><ModelSettings weights={sw.weights} onStep={sw.setStep} onReset={sw.reset} notice={rec.recruiterId === selected?.id ? rec.notice : null} /></>}
+          settings={<><PinBar {...pinBar} /><ModelSettings weights={sw.weights} onStep={sw.setStep} onReset={sw.reset} notice={rec.recruiterId === selected?.id ? rec.notice : null} /></>}
           popularityOff={sw.weights.popularity === 'off'}
           level={level}
           goTo={goTo}

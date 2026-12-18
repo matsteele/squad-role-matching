@@ -10,7 +10,7 @@ import type { RankResponse, RecruiterDetail, RecruiterSummary } from '@/app/_dat
 import MatchLine, { type LineDot, type RangeWindow } from './MatchLine';
 import RoleRow from './RoleRow';
 import { Mark } from './marks';
-import { useFeedback } from './useFeedback';
+import type { useFeedback } from './useFeedback';
 
 export interface RecommendedState {
   recruiterId: string;
@@ -26,7 +26,7 @@ export interface RecommendedState {
 
 const INK2 = '#4E5665';
 const LINE = '#E3E6EC';
-const POOL = 10;
+export const POOL = 10;
 const FIRST = 5;
 /** A card counts as shown once this much of it is above the bottom of the window. */
 const SEEN_PX = 120;
@@ -49,11 +49,14 @@ function Skeletons() {
 
 /** Recruiter-facing recommendations: hybrid ranker, how good each match is, and a way to say so. */
 export default function RecommendedTab({
-  recruiter, detail, ranking, onRetry, onUpdate, actions,
+  recruiter, detail, ranking, fb, goTo, onRetry, onUpdate, actions,
 }: {
   recruiter: RecruiterSummary | null;
   detail: RecruiterDetail | null;
   ranking: RecommendedState;
+  fb: ReturnType<typeof useFeedback>;
+  /** Show this role's card, growing the list to reach it. `n` changes on each request. */
+  goTo: { roleId: string; n: number } | null;
   onRetry: () => void;
   /** Re-rank with the recruiter's current good matches. */
   onUpdate: () => void;
@@ -62,14 +65,9 @@ export default function RecommendedTab({
 }) {
   const data = ranking.recruiterId === recruiter?.id ? ranking.data : null;
   const all = useMemo(() => data?.results ?? [], [data]);
-  // The list on offer. Roles are logged as shown only when their card comes into view (below).
-  const list = useMemo(
-    () => (data && recruiter ? { ranker: 'hybrid', asOf: data.asOf, roles: all.slice(0, POOL).map((r) => ({ roleId: r.roleId, position: r.rank })) } : null),
-    [data, recruiter, all],
-  );
-  const fb = useFeedback(recruiter?.id ?? null, list);
-
   const [showAll, setShowAll] = useState(false);
+  // Cards needed to reach a role beyond the first POOL (from an alert).
+  const [reach, setReach] = useState(0);
   const [selected, setSelected] = useState<string | null>(null);
   const selectTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [hovered, setHovered] = useState<string | null>(null);
@@ -83,6 +81,7 @@ export default function RecommendedTab({
   const firstId = all[0]?.roleId;
   useEffect(() => {
     setShowAll(false);
+    setReach(0);
     setSelected(null);
   }, [recruiter?.id, firstId]);
   useEffect(() => () => { if (selectTimer.current) clearTimeout(selectTimer.current); }, []);
@@ -95,9 +94,9 @@ export default function RecommendedTab({
   const appliedGood = useMemo(() => new Set(data?.goodMatchRoleIds ?? []), [data]);
   const pendingGood = goodIds.size !== appliedGood.size || [...goodIds].some((id) => !appliedGood.has(id));
 
-  const pool = useMemo(() => all.filter((r) => !passedIds.has(r.roleId)).slice(0, POOL), [all, passedIds]);
+  const pool = useMemo(() => all.filter((r) => !passedIds.has(r.roleId)).slice(0, Math.max(POOL, reach)), [all, passedIds, reach]);
   const order = useMemo(() => new Map(pool.map((r, i) => [r.roleId, i + 1])), [pool]);
-  const shownCount = showAll ? POOL : FIRST;
+  const shownCount = showAll ? pool.length : FIRST;
   const visible = pool.slice(0, shownCount);
   const lastRank = visible.length ? visible[visible.length - 1].rank : 0;
   const visibleIds = new Set(visible.map((r) => r.roleId));
@@ -160,11 +159,20 @@ export default function RecommendedTab({
   const select = (id: string) => {
     const idx = pool.findIndex((r) => r.roleId === id);
     if (idx >= FIRST) setShowAll(true);
+    if (idx < 0) {
+      // Beyond the list: grow it to the cards up to that role.
+      const target = all.find((r) => r.roleId === id);
+      if (target) { setReach(all.filter((r) => r.rank <= target.rank && !passedIds.has(r.roleId)).length); setShowAll(true); }
+    }
     setSelected(id);
     if (selectTimer.current) clearTimeout(selectTimer.current);
     selectTimer.current = setTimeout(() => setSelected(null), 1500);
     scrollTo.current = id;
   };
+  useEffect(() => {
+    if (goTo) select(goTo.roleId);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [goTo]);
   useEffect(() => {
     const id = scrollTo.current;
     if (!id) return;
@@ -200,7 +208,7 @@ export default function RecommendedTab({
     <Box component="section" aria-labelledby="rec-h">
       <Box sx={{ display: 'flex', flexWrap: 'wrap', alignItems: 'flex-start', justifyContent: 'space-between', gap: 1 }}>
         <Box sx={{ minWidth: 0, flex: '1 1 320px' }}>
-          <Box component="h2" id="rec-h" sx={{ fontSize: 20, lineHeight: 1.2, fontWeight: 600, m: 0, mb: 0.5 }}>Recommended for you</Box>
+          <Box component="h2" id="rec-h" tabIndex={-1} sx={{ outline: 0, fontSize: 20, lineHeight: 1.2, fontWeight: 600, m: 0, mb: 0.5 }}>Recommended for you</Box>
           {history > 0 || appliedGood.size > 0 ? (
             <Typography variant="body2" sx={{ color: INK2 }}>
               {first}, ordered by {[
@@ -262,7 +270,7 @@ export default function RecommendedTab({
             ))}
             {pool.length > FIRST && (
               <Box sx={{ textAlign: 'center', mt: 1 }}>
-                <Button variant="outlined" onClick={() => setShowAll((s) => !s)} sx={{ borderColor: '#8A93A3', color: '#161A22' }}>
+                <Button variant="outlined" onClick={() => { if (showAll) setReach(0); setShowAll((s) => !s); }} sx={{ borderColor: '#8A93A3', color: '#161A22' }}>
                   {showAll ? 'Show fewer' : `Show ${pool.length - FIRST} more`}
                 </Button>
               </Box>

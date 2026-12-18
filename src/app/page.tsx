@@ -6,8 +6,11 @@ import Button from '@mui/material/Button';
 import type { ApiError, PerformanceResponse, RankResponse, RecruiterDetail, RecruiterSummary } from '@/app/_data/types';
 import type { BrowseResponse } from '@/app/api/browse/route';
 import AboutDrawer from '@/components/AboutDrawer';
-import RecommendedTab, { type RecommendedState } from '@/components/recommended/RecommendedTab';
+import RecommendedTab, { POOL, type RecommendedState } from '@/components/recommended/RecommendedTab';
 import AllRoles, { type BrowseState } from '@/components/squad-shell/AllRoles';
+import { useFeedback } from '@/components/recommended/useFeedback';
+import { useAlerts } from '@/components/alerts/useAlerts';
+import { WINDOW_DAYS } from '@/matching/alerts';
 import TopBar from '@/components/squad-shell/TopBar';
 import type { PerformanceState } from '@/components/performance/PerformanceTab';
 
@@ -138,6 +141,31 @@ function Matcher() {
   }, [urlRead, recruiterId]);
 
   const selected = useMemo(() => recruiters.find((r) => r.id === recruiterId) ?? null, [recruiters, recruiterId]);
+
+  // Feedback and alerts live here: the bell in the top bar and the list below share them.
+  const ranked = selected && rec.recruiterId === selected.id ? rec.data : null;
+  const all = useMemo(() => ranked?.results ?? [], [ranked]);
+  const list = useMemo(
+    () => (ranked && selected ? { ranker: 'hybrid', asOf: ranked.asOf, roles: all.slice(0, POOL).map((r) => ({ roleId: r.roleId, position: r.rank })) } : null),
+    [ranked, selected, all],
+  );
+  const fb = useFeedback(selected?.id ?? null, list);
+  const pinned = (ranked?.pins?.length ?? 0) > 0;
+  const alerts = useAlerts({ recruiterId: selected?.id ?? null, roles: all, asOf: ranked?.asOf ?? null, fb, pinned });
+  const passedIds = useMemo(() => new Set(fb.events.filter((e) => e.kind === 'pass' && e.roleId).map((e) => e.roleId as string)), [fb.events]);
+  const [goTo, setGoTo] = useState<{ roleId: string; n: number } | null>(null);
+  const anyInWindow = useMemo(() => {
+    if (!ranked) return false;
+    const to = new Date(Date.parse(ranked.asOf)).toISOString();
+    const from = new Date(Date.parse(ranked.asOf) - WINDOW_DAYS * 86_400_000).toISOString();
+    return all.some((r) => r.postedAt >= from && r.postedAt < to);
+  }, [ranked, all]);
+  const changeLevel = () => {
+    const el = document.getElementById('alert-level') ?? document.getElementById('rec-h');
+    if (!el) return;
+    el.scrollIntoView({ behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'center' });
+    el.focus({ preventScroll: true });
+  };
   const b = browse.data;
   const tableState: BrowseState = { rows: b?.rows ?? null, error: browse.error && !b ? browse.error : null };
 
@@ -151,6 +179,12 @@ function Matcher() {
         browseCount={b?.activeRoles ?? null}
         myCandidates={b?.myCandidates ?? null}
         mySaved={selected?.savedRoles ?? null}
+        bell={ranked ? {
+          alerts, passedIds, pinned, anyInWindow,
+          personal: (selected?.historyRoles ?? 0) > 0 || (ranked.goodMatchRoleIds?.length ?? 0) > 0 || !!selected && Object.values(selected.preferences).some((v) => (Array.isArray(v) ? v.length > 0 : !!v)),
+          onGoTo: (roleId) => setGoTo((g) => ({ roleId, n: (g?.n ?? 0) + 1 })),
+          onChangeLevel: changeLevel,
+        } : undefined}
       />
       <Box component="main" sx={{ maxWidth: 1280, mx: 'auto', px: { xs: 2, md: 3 }, pt: 4, pb: 8 }}>
         <Box component="h1" sx={{ fontSize: 28, lineHeight: 1.2, fontWeight: 600, m: 0 }}>Browse Roles</Box>
@@ -165,6 +199,8 @@ function Matcher() {
           recruiter={selected}
           detail={detail.data}
           ranking={rec}
+          fb={fb}
+          goTo={goTo}
           onRetry={() => bump('rec')}
           onUpdate={() => { updating.current = true; bump('rec'); }}
           actions={

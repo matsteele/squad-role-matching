@@ -47,6 +47,7 @@ interface CardRow {
   roleType: string | null;
   priority: string | null;
   saved: boolean;
+  postedAt: string;
 }
 
 function parseMax(s: string | null): number | null {
@@ -63,6 +64,7 @@ export async function roleCards(roleIds: string[], recruiterId: string): Promise
     select r.id as "roleId", r.role as title, co.name as company, r.comp,
            r."maxCompensation" as "maxComp", r."requiredLocation" as location,
            r."roleType", r."rolePriority" as priority,
+           to_char(r."createdAt", 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"') as "postedAt",
            exists (select 1 from "SavedRole" sr where sr."roleId" = r.id and sr."userId" = ${recruiterId}) as saved
     from "Role" r left join "Company" co on co.id = r."companyId"
     where r.id in ${sql(roleIds)}`;
@@ -77,6 +79,7 @@ export async function roleCards(roleIds: string[], recruiterId: string): Promise
       workArrangement: r.roleType?.trim() || null,
       priority: r.priority?.trim() || null,
       savedByRecruiter: r.saved,
+      postedAt: r.postedAt,
     });
   }
   return out;

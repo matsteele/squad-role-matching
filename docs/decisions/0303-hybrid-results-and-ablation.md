@@ -38,6 +38,21 @@ The hybrid logistic ranker (decisions 0301, 0302) is trained on Oct, Nov and Dec
 - **Semantic similarity is weak on its own here** (below random at the top of the list), and removing it slightly raises recall while lowering the NDCG of strong labels. Track record adds little because of the 60-day outcome lag and import-dated history. Skills and company matter most among the fit features.
 - **Blending in expected performance costs interest recall** (β = 1 loses about a quarter). That is the price of ranking for "will do well", which this eval does not reward.
 
+## Check without the holdout
+
+The two fixes above were chosen after seeing holdout numbers, so the design was re-checked on data the holdout never touches: train on Oct and Nov 2025, test on Dec 2025 (`npm run train -- --validate`). R@10 any:
+
+| Ranker | All 115 live roles | 89 existing roles |
+| --- | --- | --- |
+| Hybrid, full | 0.550 | 0.478 |
+| minus freshness | 0.521 | 0.464 |
+| minus semantic | 0.547 | 0.345 |
+| minus comp | 0.501 | 0.502 |
+| Popularity | 0.111 | 0.309 |
+| Random | 0.230 | 0.230 |
+
+The hybrid beats both baselines in December as well. Freshness helps less there and semantic similarity helps more, so the holdout's freshness effect is real but probably inflated. `comp` is mixed (it helps on all roles and hurts a little on existing ones). It stays for now: the plan reviewer noted that `comp_missing` may track role age and current status, and dropping it is the conservative option. No significance test was run; the December pool is small (58 to 81 recruiters).
+
 ## Caveats Mat should weigh
 
 - **Freshness may be partly Squad's own matcher.** New roles get pushed to recruiters by the AI workflow, and the "any" label includes untagged submissions before 27 Jan, which may be AI-driven. The strong-label column (dashboard submits and saves only) shows the same pattern (0.498 against popularity's 0.080 on existing roles), so the effect is not only that.

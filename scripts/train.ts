@@ -1,6 +1,7 @@
 // Train the hybrid ranker (career.41.3.3).
 //   npm run train                       fit the holdout model (cutoff 2026-01-01) and the full-data model, save both
 //   npm run train -- --ablation [--out f.md]   retrain on feature subsets, evaluate each on the holdout
+//   npm run train -- --validate          train on Oct-Nov 2025, test on Dec 2025 (no holdout)
 //
 // Training snapshots use the eval harness's own holdout builder, so candidate pools and labels are built
 // exactly as at test time: per recruiter, roles live in [asOf, end) minus roles they submitted to before asOf;
@@ -145,9 +146,30 @@ async function ablation(out?: string) {
   if (out) writeFileSync(out, '```\n' + text + '\n```\n');
 }
 
+// Validation without the holdout: train on Oct and Nov 2025, test on December 2025.
+// Used to confirm design choices (list centring, freshness, comp) were not tuned on the holdout.
+async function validate() {
+  const ds = await buildDataset(HOLDOUT_SNAPSHOTS.slice(0, 2));
+  const variants: [string, readonly string[]][] = [
+    ['hybrid: full', FEATURES],
+    ['minus freshness (role_new, role_reach)', FEATURES.filter((f) => f !== 'role_new' && f !== 'role_reach')],
+    ['minus comp', withoutGroups('comp')],
+    ['minus semantic', withoutGroups('semantic')],
+  ];
+  const rankers: Ranker[] = variants.map(([name, feats]) => createHybridRanker({ name, model: fitOn(ds, feats) }));
+  const { rankers: others } = await discoverRankers(['popularity', 'random']);
+  for (const existingOnly of [false, true]) {
+    const h = await loadHoldout({ asOf: d('2025-12-01'), end: d('2026-01-01'), existingOnly });
+    const rows = await evaluate([...rankers, ...others], h);
+    console.log(renderTable(`Validation (train Oct-Nov, test Dec 2025)${existingOnly ? ': existing roles' : ''}`, h, rows) + '\n');
+  }
+}
+
 async function main() {
   const args = process.argv.slice(2);
-  if (args.includes('--ablation')) {
+  if (args.includes('--validate')) {
+    await validate();
+  } else if (args.includes('--ablation')) {
     const i = args.indexOf('--out');
     await ablation(i >= 0 ? args[i + 1] : undefined);
   } else {

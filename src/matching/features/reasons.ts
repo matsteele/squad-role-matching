@@ -52,9 +52,9 @@ function build(group: FeatureGroup, ev: Record<string, unknown> | undefined): { 
     case 'popularity': {
       const recent = num(ev.recent);
       const days = num(ev.windowDays);
-      if (recent && days) return { kind: 'popularity', text: `Picked up by ${plural(recent, 'recruiter')} in the last ${days} days` };
+      // The model favours roles few recruiters have worked (role_reach < 0), so lead with reach, not recent pickups.
       const allTime = num(ev.allTime);
-      if (allTime) return { kind: 'popularity', text: `Worked by ${plural(allTime, 'recruiter')} so far` };
+      if (allTime) return { kind: 'popularity', text: `Only ${plural(allTime, 'recruiter')} ${allTime === 1 ? 'has' : 'have'} worked it so far${recent && days ? ` (${recent} in the last ${days} days)` : ''}` };
       return ev.allTime === 0 ? { kind: 'popularity', text: 'New role: no recruiter has worked it yet' } : null;
     }
     default:

@@ -96,10 +96,12 @@ export function highlightParts(
   evidence: Record<string, unknown> | undefined,
 ): { t: string; strong: boolean }[] {
   const ranges: [number, number][] = [];
+  // A preference reason is a list of equal matches, so bold all of them or none.
+  const maxStrong = kind === 'preference' ? Infinity : 3;
   if (evidence) {
     const seen = new Set<string>();
     for (const v of keyValues(kind, evidence)) {
-      if (seen.has(v) || ranges.length >= 3) continue;
+      if (seen.has(v) || ranges.length >= maxStrong) continue;
       seen.add(v);
       const re = new RegExp(`(?<![\\w.])${escapeRe(v)}(?![\\w])`);
       const m = re.exec(text);

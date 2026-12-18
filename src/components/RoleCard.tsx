@@ -86,7 +86,7 @@ export default function RoleCard({ role, match }: { role: RankedRole; match?: Ma
           <Chip
             size="small"
             aria-label={tip}
-            label={`${match.otherLetter} #${match.otherRank} ${arrow}`}
+            label={`${agree ? 'In both top 10 · ' : ''}${match.otherLetter} #${match.otherRank} ${arrow}`}
             sx={
               agree
                 ? agreeSx
@@ -101,13 +101,13 @@ export default function RoleCard({ role, match }: { role: RankedRole; match?: Ma
   const markers = (
     <Stack
       direction="row"
-      sx={{ gap: 0.5, flexShrink: 0, flexWrap: 'wrap', alignItems: 'center', mt: { xs: 0.5, sm: 0 } }}
+      sx={{ gap: 0.5, flexShrink: 0, flexWrap: 'wrap', alignItems: 'center', maxWidth: '100%' }}
     >
       {role.priority === 'Critical' && (
         <Chip size="small" label="Critical" sx={{ bgcolor: '#FEECEA', color: '#B42318', fontWeight: 600 }} />
       )}
       {role.savedByRecruiter && (
-        <Chip size="small" icon={<BookmarkIcon />} label="Saved" sx={agreeSx} />
+        <Chip size="small" icon={<BookmarkIcon />} label="You saved this" sx={agreeSx} />
       )}
       {matchTag}
     </Stack>
@@ -127,13 +127,13 @@ export default function RoleCard({ role, match }: { role: RankedRole; match?: Ma
           {role.rank}
         </Typography>
         <Box sx={{ flex: 1, minWidth: 0 }}>
-          <Box sx={{ display: 'flex', gap: 1, alignItems: 'flex-start', flexWrap: { xs: 'wrap', sm: 'nowrap' } }}>
+          <Box sx={{ display: 'flex', gap: 1, alignItems: 'flex-start', flexWrap: 'wrap' }}>
             <Typography
               variant="subtitle1"
               component="h3"
               title={role.title}
               sx={{
-                flex: 1,
+                flex: '1 1 200px',
                 minWidth: 0,
                 display: '-webkit-box',
                 WebkitLineClamp: 2,

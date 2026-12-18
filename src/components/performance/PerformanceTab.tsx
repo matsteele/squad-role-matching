@@ -4,6 +4,7 @@ import Stack from '@mui/material/Stack';
 import type { PerformanceResponse } from '@/app/_data/types';
 import Comparison from './Comparison';
 import Drivers from './Drivers';
+import PerRecruiter from './PerRecruiter';
 import { SectionSkeleton } from './Section';
 import TestSetup from './TestSetup';
 
@@ -27,6 +28,7 @@ export default function PerformanceTab({ state, onRetry }: { state: PerformanceS
           <TestSetup report={data.report} />
           <Comparison report={data.report} />
           <Drivers report={data.report} />
+          <PerRecruiter data={data} />
         </>
       ) : (
         !error &&
@@ -35,6 +37,7 @@ export default function PerformanceTab({ state, onRetry }: { state: PerformanceS
             <SectionSkeleton title="What we tested" height={160} />
             <SectionSkeleton title="How it compares" height={560} />
             <SectionSkeleton title="What drives a match" height={320} />
+            <SectionSkeleton title="Per recruiter" height={480} />
           </>
         )
       )}

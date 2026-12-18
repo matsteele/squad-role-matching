@@ -37,24 +37,30 @@ export function BellIcon({ size = 14, color = INK }: { size?: number; color?: st
   );
 }
 
-/** The words under the rail: what the line does, how many roles are above it, how often, and the way back. */
+/** Rows of the text block above the chart. Its height is fixed so the chart never moves when the words change. */
+export const LEVEL_TEXT_H = 88;
+const ROW = 20;
+
+/** The words above the chart: what the line does, how many roles are above it, how often, and the way back. Three short lines and one for the button. */
 export function LevelText({ level }: { level: LevelProps }) {
   return (
-    <Box sx={{ mt: 1, fontSize: 12, lineHeight: 1.4, color: '#4E5665' }}>
-      <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.75, fontWeight: 600, color: INK }}>
+    <Box sx={{ height: LEVEL_TEXT_H, flex: 'none', mb: 0.5, fontSize: 12, lineHeight: `${ROW - 2}px`, color: '#4E5665', overflow: 'hidden' }}>
+      <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.75, height: ROW + 2, fontWeight: 600, color: INK }}>
         <BellIcon />
         {LEVEL_LABEL}
       </Box>
-      <Box component="p" sx={{ m: 0, mt: 0.25 }}>{level.aboveText}</Box>
-      <Box component="p" sx={{ m: 0 }}>{level.rateText}</Box>
-      {!level.suggested && (
-        <Button
-          size="small" onClick={level.onReset}
-          sx={{ mt: 0.25, ml: -0.75, px: 0.75, py: 0.25, minHeight: 28, minWidth: 0, fontSize: 12, textTransform: 'none', color: '#5025D0', '&:hover': { bgcolor: '#F1ECFE' } }}
-        >
-          Use the suggested level
-        </Button>
-      )}
+      <Box component="p" sx={{ m: 0, height: ROW - 2, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{level.aboveText}</Box>
+      <Box component="p" sx={{ m: 0, height: ROW - 2, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{level.rateText.replace(' at this level', '')}</Box>
+      <Box sx={{ height: 28, display: 'flex', alignItems: 'center' }}>
+        {!level.suggested && (
+          <Button
+            size="small" onClick={level.onReset}
+            sx={{ ml: -0.75, px: 0.75, py: 0.25, minHeight: 28, minWidth: 0, fontSize: 12, textTransform: 'none', color: '#5025D0', '&:hover': { bgcolor: '#F1ECFE' } }}
+          >
+            Use the suggested level
+          </Button>
+        )}
+      </Box>
     </Box>
   );
 }

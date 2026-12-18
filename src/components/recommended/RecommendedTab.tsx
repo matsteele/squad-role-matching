@@ -86,6 +86,7 @@ export default function RecommendedTab({
   const selectTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [hovered, setHovered] = useState<string | null>(null);
   const wide = useMediaQuery(`(min-width:${RAIL_MIN}px)`);
+  const RAIL_MIN_H = 320 + 112;
   const railBox = useRef<HTMLDivElement | null>(null);
   const [inView, setInView] = useState<Set<string>>(new Set());
   const scrollTo = useRef<string | null>(null);
@@ -96,6 +97,7 @@ export default function RecommendedTab({
   const setRange = (r: Range) => setWin((w) => (w.rid === recruiterKey && w.range.from === r.from && w.range.to === r.to ? w : { rid: recruiterKey, range: r }));
   useEffect(() => { setSelected(null); }, [recruiterKey]);
   // The rail takes the room left under it: from its own top (or the 16px sticky offset, whichever is lower) to the bottom of the window less 16px.
+  // It holds the window text and the alert words (about 112px), so a short screen still leaves the chart 320px.
   const recruiterId = recruiter?.id;
   useEffect(() => {
     const el = railBox.current;
@@ -105,7 +107,7 @@ export default function RecommendedTab({
     const apply = () => {
       raf = 0;
       const top = Math.max(16, el.getBoundingClientRect().top);
-      const h = Math.round(Math.min(640, Math.max(360, window.innerHeight - top - 16)));
+      const h = Math.round(Math.max(RAIL_MIN_H, window.innerHeight - top - 16));
       if (h !== last) { last = h; el.style.height = `${h}px`; }
     };
     const queue = () => { if (!raf) raf = requestAnimationFrame(apply); };
@@ -276,7 +278,7 @@ export default function RecommendedTab({
 
       <Box sx={wide ? { display: 'grid', gridTemplateColumns: '232px minmax(0, 1fr)', columnGap: 3, alignItems: 'start', mt: 2 } : undefined}>
         {wide && (
-          <Box ref={railBox} sx={{ position: 'sticky', top: 16, height: 'min(640px, calc(100vh - 32px))' }}>{line(true)}</Box>
+          <Box ref={railBox} sx={{ position: 'sticky', top: 16, height: `max(${RAIL_MIN_H}px, calc(100vh - 32px))` }}>{line(true)}</Box>
         )}
         <Box sx={{ minWidth: 0 }}>
         {ranking.error && ranking.recruiterId === recruiter.id ? (

@@ -2,7 +2,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import Box from '@mui/material/Box';
 import Skeleton from '@mui/material/Skeleton';
-import { INK, LEVEL_GUTTER, LEVEL_LABEL, LevelHandle, LevelText, type LevelProps } from './LevelLine';
+import { INK, LEVEL_GUTTER, LevelHandle, LevelText, type LevelProps } from './LevelLine';
 import RangeControl from './RangeControl';
 import type { Range } from './range';
 
@@ -268,25 +268,6 @@ export default function MatchLine({
   const posMin = A0 - 15, posMax = len - A0 + 15;
   const levelAtD = level ? layout.levelD(level.score) : 0;
   const lineD = dragPos ?? levelAtD;
-  type R = { x0: number; x1: number; y0: number; y1: number };
-  let label: { x: number; y: number; anchor: 'start' | 'end' } | null = null;
-  if (level) {
-    const LW = 152, LH = 15;
-    if (vertical) {
-      const x1 = width - GUT - 6;
-      const obst: R[] = placed.map((p) => { const c = pt(p); const r = p.d / 2 + (p.kind === 'num' ? 8 : 3); return { x0: c.x - r, x1: c.x + r, y0: c.y - r, y1: c.y + r }; });
-      if (band) for (const e of [band.a0, band.a1]) obst.push({ x0: width - GUT - 44, x1: width - GUT, y0: e - 17, y1: e + 17 });
-      obst.push({ x0: 0, x1: 108, y0: 2, y1: 19 }, { x0: 0, x1: 108, y0: H - 17, y1: H });
-      for (const dy of [-LH - 4, 4]) {
-        const r: R = { x0: x1 - LW, x1, y0: lineD + dy, y1: lineD + dy + LH };
-        if (r.y0 < 0 || r.y1 > H) continue;
-        if (!obst.some((o) => o.x0 < r.x1 && o.x1 > r.x0 && o.y0 < r.y1 && o.y1 > r.y0)) { label = { x: x1, y: r.y0 + 12, anchor: 'end' }; break; }
-      }
-    } else {
-      const hx = width - lineD;
-      label = hx - 28 - LW > 0 ? { x: hx - 24, y: 25, anchor: 'end' } : { x: hx + 24, y: 25, anchor: 'start' };
-    }
-  }
   const lx = vertical ? 0 : width - lineD;
 
   return (
@@ -301,6 +282,7 @@ export default function MatchLine({
       }}
     >
       {rangeLine}
+      {level && <LevelText level={level} />}
       <Box ref={ref} sx={vertical ? { position: 'relative', flex: 1, minHeight: 0 } : { position: 'relative' }}>
         <svg
           width={width} height={H} role="group"
@@ -322,7 +304,6 @@ export default function MatchLine({
                   ? <line x1={0} x2={width - GUT / 2} y1={0} y2={0} stroke={INK} strokeWidth={2} />
                   : <line x1={0} x2={0} y1={TOP / 2} y2={lineY + 4} stroke={INK} strokeWidth={2} />}
               </g>
-              {label && <text x={label.x} y={label.y} textAnchor={label.anchor} fontSize={font} fontWeight={600} fill={INK} stroke="#fff" strokeWidth={3} paintOrder="stroke">{LEVEL_LABEL}</text>}
             </g>
           )}
           {[...placed.filter((p) => p.kind !== 'num'), ...nums].map((p) => {
@@ -409,8 +390,7 @@ export default function MatchLine({
           </Box>
         )}
       </Box>
-      {level && <LevelText level={level} />}
-      {caption && <Box component="p" sx={{ m: 0, mt: level ? 1 : 0.5, color: INK2, fontSize: 12, lineHeight: level ? 1.35 : undefined }}>{caption}</Box>}
+      {caption && <Box component="p" sx={{ position: 'absolute', width: '1px', height: '1px', overflow: 'hidden', clip: 'rect(0 0 0 0)', whiteSpace: 'nowrap', m: 0 }}>{caption}</Box>}
     </Box>
   );
 }

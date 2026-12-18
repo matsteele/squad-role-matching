@@ -7,7 +7,7 @@ describe('buildReasons', () => {
     skills: { skills: ['Rust', 'Go'] },
     company: { company: 'Circle', count: 4 },
     preferences: { matched: ['Backend', 'Europe'] },
-    popularity: { recent: 7, windowDays: 60 },
+    popularity: { recent: 7, windowDays: 60, allTime: 9 },
     comp: { maxComp: 200000 },
   };
 
@@ -28,7 +28,12 @@ describe('buildReasons', () => {
 
   it('formats company and popularity facts and drops non-positive groups', () => {
     const r = buildReasons({ company: 0.3, popularity: 0.2, skills: 0 }, evidence);
-    expect(r.map((x) => x.text)).toEqual(['You have worked 4 roles at Circle', 'Picked up by 7 recruiters in the last 60 days']);
+    expect(r.map((x) => x.text)).toEqual(['You have worked 4 roles at Circle', 'Only 9 recruiters have worked it so far (7 in the last 60 days)']);
+  });
+
+  it('names a role nobody has worked as new', () => {
+    const r = buildReasons({ popularity: 0.4 }, { popularity: { recent: 0, windowDays: 60, allTime: 0 } });
+    expect(r.map((x) => x.text)).toEqual(['New role: no recruiter has worked it yet']);
   });
 
   it('falls back to semantic when no nearest role is in the evidence, and skips groups without evidence', () => {

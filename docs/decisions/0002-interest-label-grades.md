@@ -1,6 +1,6 @@
 # interest-label-grades: which interactions count as recruiter interest
 
-State: chosen, Mat to confirm. Decider: Mat Steele. Raised 18 Dec 2026.
+State: chosen. Decider: Mat Steele. Raised 18 Dec 2026.
 
 ## Context
 
@@ -61,7 +61,7 @@ The result is `matching.interaction`: 7,513 pairs over 123 recruiters, of which 
 - Dropping import-day rows would lose half the history. The flag keeps them as interest and stops them acting as dates.
 - The cutoff is conservative: the weekly table says NULL rows from 27 Jan to 9 Feb are probably real submissions, and we leave them out.
 
-## Open for Mat
+## What could change
 
-1. **Headline column.** Strong only is clean and thin: 81 recruiters, median 3 positives each. Any (strong plus weak) has 111 recruiters and a median of 6, and includes untagged rows from before tracking.
-2. **NULL cutoff.** Keep 27 Jan, or move it to 9 Feb, when the matcher pattern starts. Moving it adds about two weeks of probable real submissions as weak positives. It is one date in `db/interaction.sql`.
+1. **Headline column.** The eval prints both, and results are quoted for both. Strong only is clean and thin: 81 recruiters, median 3 positives each. Any (strong plus weak) has 111 recruiters and a median of 6, and includes untagged rows from before tracking.
+2. **NULL cutoff.** 27 Jan is the cautious date. The matcher pattern starts on 9 Feb, and moving the cutoff there adds about two weeks of probable real submissions as weak positives. It is one date in `db/interaction.sql`.

@@ -28,6 +28,6 @@ B for v1. Each ranker returns `Reason`s built from facts (role titles, company n
 Two findings shaped this:
 
 - **Cold start.** 49 of 192 recruiters have no history and no stated preferences. For them only role priority can fire, and priority is High on 71 of 80 open roles. The list is ordered by priority only and the page says so: "No history or stated preferences: this list is ordered by role priority only." A priority reason shows for Critical roles only (7 of 80).
-- **Location.** Recruiters state regions (USA: 53 recruiters) and roles hold free text (`NYC`, `Boston or San Francisco`). Matching "USA" by substring hits 0 of 80 open roles. A synonym map (us, nyc, new york, sf, boston and so on) hits 68. Europe goes from 13 to 16 and Latam from 4 to 12. The map is one shared constant, owned by the eval thread, so the preferences baseline and the demo agree.
+- **Location.** Recruiters state regions (USA: 53 recruiters) and roles hold free text (`NYC`, `Boston or San Francisco`). Matching "USA" by substring hits 0 of 80 open roles. A synonym map (us, nyc, new york, sf, boston and so on) hits 68. Europe goes from 13 to 16 and Latam from 4 to 12. The map is one shared constant, so the preferences baseline and the demo agree.
 
 Fewer than three reasons is information, not a gap: it tells the viewer how much evidence the ranking rests on.

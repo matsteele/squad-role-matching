@@ -1,6 +1,6 @@
 # logistic-model-and-reasons: model family and where reasons come from
 
-State: chosen. Decider: Mat Steele. Raised 18 Dec 2026 (career.41.3.3).
+State: chosen. Decider: Mat Steele. Raised 18 Dec 2026.
 
 ## Context
 

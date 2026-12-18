@@ -1,4 +1,4 @@
-// Interface between the features lane and the model lane (career.41.3.3).
+// Interface between the features and the model.
 // Everything here is computed from data known before asOf (docs/decisions/0004).
 
 import type { Reason } from '../types';

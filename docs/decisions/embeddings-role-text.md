@@ -1,6 +1,6 @@
 # embeddings-role-text: what text represents a role, and how it is embedded and stored
 
-State: chosen, Mat to confirm what the text leaves out. Decider: Mat Steele. Raised 18 Dec 2026.
+State: chosen. Decider: Mat Steele. Raised 18 Dec 2026.
 
 ## Context
 

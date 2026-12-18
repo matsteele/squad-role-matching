@@ -40,15 +40,15 @@ Counts from the 9 Mar 2026 dump, restored locally. The interest counts come from
 
 | Id | Decision | State |
 | --- | --- | --- |
-| [ranker-approach](decisions/0001-ranker-approach.md) | Supervised ranker over interpretable features, with semantic similarity as one feature | Built, Mat to confirm |
-| [interest-label](decisions/0002-interest-label-grades.md) | Strong = dashboard submission or save; weak = untagged application before 27 Jan 2026; the rest excluded | Default, Mat to confirm |
-| [holdout](decisions/0003-holdout-and-candidate-set.md) | History before 1 Jan 2026, test to 9 Mar; headline on roles that existed at 1 Jan | Default, Mat to confirm |
-| squad-roles | Squad's own 6 roles are never candidates, labels or history | Default |
-| performance | The shipped ranking uses interest alone; blending in expected performance is measured in 0303 | Default, Mat to confirm |
-| open-role-filter | Open = `statusInternal = 'Matchmaking'` | Default |
-| explanation-source | Reasons come from each feature's contribution to the score; an LLM only rewrites them in plain sentences | Default |
-| embedding-store | OpenAI `text-embedding-3-small` vectors in pgvector, in a separate `matching` schema. Comp, location and priority are [left out of the text](decisions/embeddings-role-text.md) | Default, Mat to confirm |
-| data-access | Plain SQL through `postgres`, no ORM introspection of the 27-table schema | Default |
+| [ranker-approach](decisions/0001-ranker-approach.md) | Supervised ranker over interpretable features, with semantic similarity as one feature | Chosen |
+| [interest-label](decisions/0002-interest-label-grades.md) | Strong = dashboard submission or save; weak = untagged application before 27 Jan 2026; the rest excluded | Chosen |
+| [holdout](decisions/0003-holdout-and-candidate-set.md) | History before 1 Jan 2026, test to 9 Mar; headline on roles that existed at 1 Jan | Chosen |
+| squad-roles | Squad's own 6 roles are never candidates, labels or history | Chosen |
+| performance | The shipped ranking uses interest alone; blending in expected performance is measured in 0303 | Chosen |
+| open-role-filter | Open = `statusInternal = 'Matchmaking'` | Chosen |
+| explanation-source | Reasons come from each feature's contribution to the score; an LLM only rewrites them in plain sentences | Chosen |
+| embedding-store | OpenAI `text-embedding-3-small` vectors in pgvector, in a separate `matching` schema. Comp, location and priority are [left out of the text](decisions/embeddings-role-text.md) | Chosen |
+| data-access | Plain SQL through `postgres`, no ORM introspection of the 27-table schema | Chosen |
 
 ## Pipeline
 

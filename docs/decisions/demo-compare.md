@@ -1,19 +1,17 @@
 # demo-compare: one ranked list or two rankers side by side
 
-State: chosen, Mat to confirm. Decider: Mat Steele. Raised 18 Dec 2026.
+State: chosen. Decider: Mat Steele. Raised 18 Dec 2026.
 
 ## Context
 
 The demo page ranks open roles for one recruiter. The eval compares four rankers (most popular, stated preferences, semantic only, full model) on recall@10 and NDCG@10. That table says which ranker wins on average. It does not show what the win looks like for a recruiter the viewer can judge from the evidence on screen: their preferences, the roles they worked and how those went.
-
-Only the stub ranker exists in this thread today. The others join the registry as their PRs merge.
 
 ## Options
 
 | Option | What it is | Makes cheap | Makes costly |
 | --- | --- | --- | --- |
 | A. One list | Pick a ranker, see one ranked list | Simplest page; full width for each card on phone | Comparing two rankers means switching back and forth and remembering the first list |
-| B. Side by side | Pick a primary ranker and an optional "compare with" ranker; two columns for the same recruiter, roles in both top 10s marked | The difference between rankers is visible for one recruiter; same list component rendered twice | Two rank calls per selection; two columns do not fit at 375 px; nothing to compare while one ranker exists |
+| B. Side by side | Pick a primary ranker and an optional "compare with" ranker; two columns for the same recruiter, roles in both top 10s marked | The difference between rankers is visible for one recruiter; same list component rendered twice | Two rank calls per selection; two columns do not fit at 375 px; nothing to compare with only one ranker |
 | C. Rank-change column | One list with each role's position under a second ranker | Compact | Hides the second ranker's reasons, which are the point |
 
 ## Choice

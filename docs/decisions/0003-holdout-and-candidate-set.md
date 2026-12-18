@@ -1,6 +1,6 @@
 # holdout-and-candidate-set: what the offline eval ranks and how it scores
 
-State: chosen, Mat to confirm. Decider: Mat Steele. Raised 18 Dec 2026.
+State: chosen. Decider: Mat Steele. Raised 18 Dec 2026.
 
 ## Context
 
@@ -33,7 +33,7 @@ The hard part is the role set. The dump has no history of role status. `Role.sta
 
 ## Results so far
 
-From `npm run eval` after excluding Squad's own roles (baselines only; semantic and hybrid rows come from their threads). The existing-roles table is the headline.
+From `npm run eval` after excluding Squad's own roles (baselines only; semantic and hybrid results are in 0303). The existing-roles table is the headline.
 
 | Table | Ranker | R@10 strong | NDCG@10 strong | R@10 any | NDCG@10 any | Coverage |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -56,7 +56,7 @@ Squad's own roles are excluded (18 Dec 2026, after a leakage review). Six roles 
 - Stripping submitted roles avoids repeat hits. About half of saves never become a submission, so a save is not a reason to remove a role.
 - Capped recall is needed because one recruiter has 42 positives.
 
-## Open for Mat
+## What could change
 
-1. **Headline table.** Settled 18 Dec 2026 by the contract: the existing-roles table (242 roles once Squad's own are out). The all-roles table stays as a secondary view.
-2. **The proxy.** Accept "Squad-side activity in the window" as the stand-in for roles open at test time.
+1. **Headline table.** The existing-roles table (242 roles once Squad's own are out) is the headline. The all-roles table stays as a secondary view.
+2. **The proxy.** "Squad-side activity in the window" stands in for roles open at test time. A dated history of when roles opened and closed would replace it.

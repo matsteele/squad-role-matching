@@ -2,18 +2,18 @@
 
 | Id | Decision | State |
 | --- | --- | --- |
-| [0001 ranker-approach](0001-ranker-approach.md) | Hybrid supervised ranker with semantic similarity as a feature | Built; Mat to confirm |
-| [0002 interest-label-grades](0002-interest-label-grades.md) | Graded interest label: strong, weak, excluded | Built on default, Mat to confirm |
-| [0003 holdout-and-candidate-set](0003-holdout-and-candidate-set.md) | Time split and which roles count as open at test time | Built on default, Mat to confirm |
+| [0001 ranker-approach](0001-ranker-approach.md) | Hybrid supervised ranker with semantic similarity as a feature | Chosen |
+| [0002 interest-label-grades](0002-interest-label-grades.md) | Graded interest label: strong, weak, excluded | Chosen |
+| [0003 holdout-and-candidate-set](0003-holdout-and-candidate-set.md) | Time split and which roles count as open at test time | Chosen |
 | [0004 as-of-history-and-leakage-rules](0004-as-of-history-and-leakage-rules.md) | Event-level as-of rule; banned snapshot columns | Chosen |
 | [0005 ranker-registration](0005-ranker-registration.md) | Rankers export from `src/matching/<dir>/ranker.ts` | Chosen |
 | [0301 hybrid-training-set](0301-hybrid-training-set.md) | Train on monthly snapshots built by the eval's own holdout code, existing roles only | Chosen |
 | [0302 logistic-model-and-reasons](0302-logistic-model-and-reasons.md) | Logistic regression; reasons are the largest feature contributions | Chosen |
-| [0303 hybrid-results-and-ablation](0303-hybrid-results-and-ablation.md) | How the hybrid does against the baselines and controls | Results, open for Mat |
-| [embeddings-role-text](embeddings-role-text.md) | One vector per role; comp, location and priority left out of the text | Chosen, Mat to confirm the exclusions |
+| [0303 hybrid-results-and-ablation](0303-hybrid-results-and-ablation.md) | How the hybrid does against the baselines and controls | Results |
+| [embeddings-role-text](embeddings-role-text.md) | One vector per role; comp, location and priority left out of the text | Chosen |
 | [embeddings-recruiter-profile](embeddings-recruiter-profile.md) | A recruiter is the grade-weighted mean of their past roles | Chosen |
-| [demo-compare](demo-compare.md) | Demo centers on a side-by-side compare of two rankers | Default, Mat to confirm |
-| [demo-candidates](demo-candidates.md) | Rank open roles minus those already submitted to; saved roles stay, marked | Default, Mat to confirm |
-| [demo-reasons](demo-reasons.md) | Each reason names a concrete fact from the data | Default |
+| [demo-compare](demo-compare.md) | Demo centers on a side-by-side compare of two rankers | Chosen |
+| [demo-candidates](demo-candidates.md) | Rank open roles minus those already submitted to; saved roles stay, marked | Chosen |
+| [demo-reasons](demo-reasons.md) | Each reason names a concrete fact from the data | Chosen |
 
 Other defaults are listed in [`../design.md`](../design.md#decisions) until each needs its own record.

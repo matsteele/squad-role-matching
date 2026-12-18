@@ -1,6 +1,6 @@
 # demo-candidates: which roles are candidates to recommend
 
-State: chosen, Mat to confirm. Decider: Mat Steele. Raised 18 Dec 2026.
+State: chosen. Decider: Mat Steele. Raised 18 Dec 2026.
 
 ## Context
 
@@ -24,10 +24,8 @@ Why: about half of saves (187 of 386) never turn into a submission, so a save is
 
 Rules that go with it:
 
-- "Already submitted" means a non-AI application (`applicationOrigin` is not `AI_WORKFLOW`) created before `asOf`, including soft-deleted rows. 45,551 of 60,910 non-AI applications were bulk-deleted on 13 to 15 Jan 2026 and 2,149 of those carry a client stage, so they are real history. This rule is provisional until the eval thread's `matching.interaction` table lands.
-- The two open roles titled `Open` with no location are left out, so the pool starts at 78.
+- "Already submitted" means a non-AI application (`applicationOrigin` is not `AI_WORKFLOW`) created before `asOf`, including soft-deleted rows. 45,551 of 60,910 non-AI applications were bulk-deleted on 13 to 15 Jan 2026 and 2,149 of those carry a client stage, so they are real history.
+- The two open roles titled `Open` with no location are left out, and Squad's own four open roles are left out too, so the pool starts at 74.
 - Resulting pool per recruiter: 25 at the smallest, 77 at the median.
 
-The eval thread adopted the same rule, so demo and eval rank the same set.
-
-This departs from step 3 of `docs/design.md`, which is why it needs Mat's confirmation. If he prefers B, it is one filter in the candidate query and the same change in the eval.
+The eval drops already-submitted roles by the same rule. Switching to B is one filter in the candidate query and the same change in the eval.

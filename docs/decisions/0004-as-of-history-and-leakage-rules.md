@@ -46,7 +46,7 @@ B.
 
 - The pair filter looks correct and is not, which is the worst kind of leak. Event-level history costs one extra table.
 - Dating outcomes from `Update` was the first plan. It fails for the history period: most status events are from January 2026 onward.
-- A named list of banned columns is quick to check in a PR. The contract carries the same list for the other threads.
+- A named list of banned columns is quick to check in a PR. The contract carries the same list.
 - The tie-break guard is cheap. Role ids are random UUIDs (correlation with creation order is -0.05), so it guards against less than feared, and it still stops a ranker gaining from incidental order.
 
 ## Residual risks, accepted

@@ -1,4 +1,4 @@
-// Train the hybrid ranker (career.41.3.3).
+// Train the hybrid ranker.
 //   npm run train                       fit the holdout model (cutoff 2026-01-01) and the full-data model, save both
 //   npm run train -- --ablation [--out f.md]   retrain on feature subsets, evaluate each on the holdout
 //   npm run train -- --validate          train on Oct-Nov 2025, test on Dec 2025 (no holdout)
@@ -133,7 +133,7 @@ async function ablation(out?: string) {
   rankers.push(createHybridRanker({ name: 'hybrid: full, beta 0.5', model: full, beta: 0.5 }));
   rankers.push(createHybridRanker({ name: 'hybrid: full, beta 1', model: full, beta: 1 }));
 
-  // Other threads' rankers (baselines, semantic-only) for reference, if merged.
+  // The other rankers (baselines, semantic-only), for reference.
   const { rankers: others, leaky } = await discoverRankers();
   const refs = others.filter((r) => !r.name.startsWith('hybrid'));
 

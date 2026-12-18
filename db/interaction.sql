@@ -1,4 +1,4 @@
--- db/interaction.sql  (owner: eval thread, career.41.3.1). Safe to re-run.
+-- db/interaction.sql: who worked or saved which role, and when. Safe to re-run.
 begin;
 create schema if not exists matching;
 drop table if exists matching.interaction;

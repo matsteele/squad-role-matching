@@ -1,4 +1,4 @@
-// Hybrid ranker: logistic model over interpretable features (career.41.3.3).
+// Hybrid ranker: logistic model over interpretable features.
 // Score = log P(interest) + beta * ln(expected reach-client rate on similar roles).
 // beta = 0 ranks by interest alone; the recruiter's own rate is a constant per list, so it drops out.
 

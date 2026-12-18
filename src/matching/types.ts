@@ -1,5 +1,5 @@
-// Shared contract between the threads (eval, embeddings, features-model, demo UI).
-// Change it only through the tower session; see docs/contract.md.
+// Types shared by the rankers, the eval and the demo.
+// See docs/contract.md before changing it.
 
 export type RecruiterId = string;
 export type RoleId = string;

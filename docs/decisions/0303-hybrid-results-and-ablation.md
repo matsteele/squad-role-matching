@@ -1,6 +1,6 @@
 # hybrid-results-and-ablation: how the hybrid ranker does, and why
 
-State: results, open for Mat. Raised 18 Dec 2026, rewritten after the leakage review (career.41.3.3).
+State: results. Raised 18 Dec 2026, rewritten after the leakage review.
 
 ## Headline (242 roles that existed at 1 Jan; Squad's own roles excluded)
 
@@ -9,7 +9,7 @@ R@10 / NDCG@10 on the holdout (1 Jan to 9 Mar 2026), `npm run eval`.
 | Ranker | Strong (dashboard submits, saves) | Any |
 | --- | --- | --- |
 | **Hybrid (shipped)** | **0.202 / 0.131** | **0.270 / 0.181** |
-| Semantic-only (embeddings thread) | 0.166 / 0.083 | 0.181 / 0.119 |
+| Semantic-only | 0.166 / 0.083 | 0.181 / 0.119 |
 | Popularity | 0.175 / 0.102 | 0.378 / 0.274 |
 | Random | 0.081 / 0.039 | 0.108 / 0.059 |
 | Control: longest description first | 0.158 / 0.093 | 0.176 / 0.116 |
@@ -49,4 +49,4 @@ In December the hybrid beats popularity on existing roles. It does not hold up i
 2. Tune feature groups on a validation month, then run the holdout once with a paired bootstrap over recruiters.
 3. Consider popularity × fit: rank the popular roles by fit, rather than learning one weight for both.
 
-Raw tables: `.planning/intentions/career.41.3.3-hybrid-ranker/outputs/` (`eval-run.log`, `ablation.md`, `validate-run.log`). The ablation table predates the comp change; its "hybrid: full" row is the model with comp.
+Reproduce with `npm run train -- --ablation` and `npm run train -- --validate`.

@@ -1,4 +1,4 @@
--- Owned by the embeddings thread. Idempotent.
+-- One vector per role. Idempotent.
 create extension if not exists vector;
 create schema if not exists matching;
 

@@ -95,6 +95,7 @@ Gaps found while building Part 1, in the order they block the proposals.
 | Require an email, and ask for a missing one at next sign-in | 18 of 196 recruiters have none, 5 of them active since 1 Dec 2025 | Proposal C |
 | Let recruiters set how often they are alerted, and turn alerts off | No alert setting in the dump | Proposal C |
 | Prompt for preferences, and ask again when picks stop matching them | 56 of 113 recruiters active since 1 Dec 2025 state any | Recruiters with little history |
+| Ask for cities or time zones, and for remote, hybrid or on-site | Location answers are broad: 53 of the 69 recruiters who state one say "USA", which matches 71 of the 80 open roles | A location signal that separates roles |
 | Repair the company description | 18 of 155 companies have an overview; `Company.about` holds an error record for most | Cleaner role text |
 
 ## 6. How the system learns

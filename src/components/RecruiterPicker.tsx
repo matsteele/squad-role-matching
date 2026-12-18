@@ -22,7 +22,6 @@ export default function RecruiterPicker({
   return (
     <Autocomplete
       size="small"
-      fullWidth
       autoHighlight
       options={recruiters}
       value={value}
@@ -32,7 +31,7 @@ export default function RecruiterPicker({
       isOptionEqualToValue={(a, b) => a.id === b.id}
       filterOptions={filter}
       slotProps={{ listbox: { sx: { maxHeight: 360 } } }}
-      sx={{ flex: 1, minWidth: { md: 320 }, maxWidth: { md: 440 } }}
+      sx={{ width: { xs: '100%', md: 280 }, flexShrink: 0 }}
       renderOption={(props, option) => {
         const { key, ...rest } = props as typeof props & { key: string };
         return (
@@ -53,6 +52,7 @@ export default function RecruiterPicker({
           placeholder="Search by name"
           slotProps={{
             ...params.slotProps,
+            inputLabel: { ...params.slotProps?.inputLabel, shrink: true },
             input: {
               ...params.slotProps?.input,
               endAdornment: (

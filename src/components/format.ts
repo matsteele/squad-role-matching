@@ -54,3 +54,72 @@ export function formatArrangement(a: string | null): string | null {
   const s = (a ?? '').split(',').map((x) => x.trim()).filter(Boolean).join(' / ');
   return s || null;
 }
+
+const KEY_FIELDS: Record<string, string[]> = {
+  company: ['company', 'pastRoles'],
+  track_record: ['reachedClient', 'reached', 'submitted'],
+  preference: ['matched', 'values'],
+  skill_overlap: ['skills'],
+  popularity: ['recent'],
+};
+
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+export function isHiddenEvidence(key: string, value: unknown): boolean {
+  if (/id$/i.test(key)) return true;
+  return typeof value === 'string' && UUID_RE.test(value);
+}
+
+function keyValues(kind: string, evidence: Record<string, unknown>): string[] {
+  const fields = KEY_FIELDS[kind];
+  const keys = fields ?? Object.keys(evidence).filter((k) => !/id$/i.test(k));
+  const out: string[] = [];
+  for (const k of keys) {
+    const v = evidence[k];
+    const items = Array.isArray(v) ? v : [v];
+    for (const it of items) {
+      if (typeof it === 'string' && it.trim()) out.push(it.trim());
+      else if (typeof it === 'number' && Number.isFinite(it)) out.push(String(it));
+    }
+  }
+  return out;
+}
+
+function escapeRe(s: string): string {
+  return s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+}
+
+/** Splits reason text into runs, marking the first verbatim occurrence of each key evidence value. */
+export function highlightParts(
+  text: string,
+  kind: string,
+  evidence: Record<string, unknown> | undefined,
+): { t: string; strong: boolean }[] {
+  const ranges: [number, number][] = [];
+  // A preference reason is a list of equal matches, so bold all of them or none.
+  const maxStrong = kind === 'preference' ? Infinity : 3;
+  if (evidence) {
+    const seen = new Set<string>();
+    for (const v of keyValues(kind, evidence)) {
+      if (seen.has(v) || ranges.length >= maxStrong) continue;
+      seen.add(v);
+      const re = new RegExp(`(?<![\\w.])${escapeRe(v)}(?![\\w])`);
+      const m = re.exec(text);
+      if (!m) continue;
+      const a = m.index;
+      const b = a + v.length;
+      if (ranges.some(([x, y]) => a < y && b > x)) continue;
+      ranges.push([a, b]);
+    }
+  }
+  ranges.sort((x, y) => x[0] - y[0]);
+  const parts: { t: string; strong: boolean }[] = [];
+  let pos = 0;
+  for (const [a, b] of ranges) {
+    if (a > pos) parts.push({ t: text.slice(pos, a), strong: false });
+    parts.push({ t: text.slice(a, b), strong: true });
+    pos = b;
+  }
+  if (pos < text.length) parts.push({ t: text.slice(pos), strong: false });
+  return parts.length ? parts : [{ t: text, strong: false }];
+}

@@ -1,5 +1,7 @@
 // Alerts: which roles would have raised an alert at a chosen level. Pure TypeScript; nothing is ever sent.
 // A role is above a level when its score is greater than it. Dates are ISO strings in UTC, never local time.
+import type { PinGroup } from './types';
+import { WEIGHT_GROUPS, type SignalWeights, type WeightGroup } from './signalWeights';
 
 export interface AlertRole {
   roleId: string;
@@ -91,4 +93,122 @@ export function rateText(alerts: AlertRole[]): string {
   const n = Math.round(perWeek);
   const busy = busiestWeek(alerts);
   return `About ${n} a week at this level${busy > n ? `, ${busy} in the busiest week` : ''}`;
+}
+
+// ---- Several alerts: each keeps the level, pins and signal weights it was set with. ----
+
+export interface AlertPin { group: PinGroup; value: string }
+export interface AlertSettings { pins: AlertPin[] | null; weights: SignalWeights | null }
+
+const pinKeys = (p: AlertPin[] | null | undefined) => [...new Set((p ?? []).map((x) => `${x.group}:${x.value}`))].sort();
+const weightKeys = (w: SignalWeights | null | undefined) => WEIGHT_GROUPS.filter((g) => (w?.[g] ?? 'normal') !== 'normal').map((g) => `${g}=${w![g]}`);
+
+/** A stable text for a set of settings: pin order does not matter, and default weights equal none. */
+export const settingsKey = (s: AlertSettings) => `${pinKeys(s.pins).join('|')}#${weightKeys(s.weights).join('|')}`;
+export const sameSettings = (a: AlertSettings, b: AlertSettings) => settingsKey(a) === settingsKey(b);
+
+/** "In-person. Popularity off." or "All roles, the model's own weights." `labelOf` gives a signal group its name on screen. */
+export function settingsWords(s: AlertSettings, labelOf: (g: WeightGroup) => string): string {
+  const pins = pinKeys(s.pins).length ? [...new Map((s.pins ?? []).map((p) => [`${p.group}:${p.value}`, p.value])).values()].join(', ') : 'All roles';
+  const changed = WEIGHT_GROUPS.filter((g) => (s.weights?.[g] ?? 'normal') !== 'normal');
+  if (changed.length === 0) return `${pins}, the model's own weights.`;
+  return `${pins}. ${changed.map((g) => `${labelOf(g)} ${s.weights![g]}`).join(', ')}.`;
+}
+
+/** "9 of 70 open roles are above it." and, with pins, ", 5 meet your pins" (`whose` says whose pins). */
+export function aboveWords(above: number, total: number, meeting: number | null, whose = 'your'): string {
+  return `${above} of ${total} open ${total === 1 ? 'role is' : 'roles are'} above it${meeting === null ? '' : `, ${meeting} meet ${whose} pins`}.`;
+}
+
+/** "Alert 1", "Alert 1 and Alert 2", "Alert 1, Alert 2 and Alert 3". */
+export function alertNames(nos: number[]): string {
+  const n = [...nos].sort((a, b) => a - b).map((x) => `Alert ${x}`);
+  return n.length < 2 ? n.join('') : `${n.slice(0, -1).join(', ')} and ${n[n.length - 1]}`;
+}
+
+/** What the server says about one alert, with its own settings. */
+export interface FiredRole { roleId: string; title: string; company: string; postedAt: string; score: number; facts: string[] }
+export interface AlertEvaluation {
+  id: number;
+  no: number;
+  level: number;
+  pins: AlertPin[] | null;
+  weights: SignalWeights | null;
+  /** Open roles above the level, whatever their date. */
+  above: number;
+  total: number;
+  /** Of those above, how many meet the pins (equals `above` with no pins). */
+  aboveMeeting: number;
+  rate: string;
+  fired: FiredRole[];
+}
+export interface AlertsResponse { recruiterId: string; asOf: string; alerts: AlertEvaluation[] }
+
+export interface PastAlert extends FiredRole { nos: number[] }
+
+/** The replay across alerts: each role once, newest first, naming every alert that fired for it. The role's text comes from the lowest-numbered alert. */
+export function mergePast(alerts: AlertEvaluation[]): PastAlert[] {
+  const by = new Map<string, PastAlert>();
+  for (const a of [...alerts].sort((x, y) => x.no - y.no)) {
+    for (const r of a.fired) {
+      const have = by.get(r.roleId);
+      if (have) have.nos.push(a.no);
+      else by.set(r.roleId, { ...r, nos: [a.no] });
+    }
+  }
+  return [...by.values()].sort((a, b) => (a.postedAt < b.postedAt ? 1 : a.postedAt > b.postedAt ? -1 : b.score - a.score || (a.roleId < b.roleId ? -1 : 1)));
+}
+
+/** Up to two strongest facts. Reasons hold only what raises the score, so a role with none still says how many recruiters picked it up. */
+export function factsOf(r: { reasons: { text: string }[]; signals?: { popularity?: { evidence?: { recent?: unknown } } } }): string[] {
+  const facts = r.reasons.slice(0, 2).map((x) => x.text);
+  if (facts.length) return facts;
+  const n = r.signals?.popularity?.evidence?.recent;
+  if (typeof n !== 'number') return [];
+  return [n === 0 ? 'No recruiter has picked this up in the last 60 days' : `Picked up by ${n} ${n === 1 ? 'recruiter' : 'recruiters'} in the last 60 days`];
+}
+
+/** Spread sorted places so neighbours are `gap` apart, each moving as little as it can, inside [lo, hi]. */
+function relax(pos: number[], gap: number, lo: number, hi: number): number[] {
+  const p = pos.map((x) => Math.min(hi, Math.max(lo, x)));
+  for (let it = 0; it < 200; it++) {
+    let moved = false;
+    for (let k = 1; k < p.length; k++) {
+      const d = p[k] - p[k - 1];
+      if (d >= gap - 1e-6) continue;
+      const push = (gap - d) / 2;
+      let na = p[k - 1] - push, nb = p[k] + push;
+      if (na < lo) { nb += lo - na; na = lo; }
+      if (nb > hi) { na -= nb - hi; nb = hi; }
+      na = Math.max(lo, na);
+      p[k - 1] = na; p[k] = nb; moved = true;
+    }
+    if (!moved) break;
+  }
+  return p;
+}
+
+/**
+ * Where to put bells that sit on lines at `pos` (distance along the axis): each gets `gap` of its own inside [lo, hi],
+ * and none lies on the `blocked` stretch (the draft's handle and button). The lines themselves stay at their true place.
+ * Result is in the order of the input.
+ */
+export function spreadBells(pos: number[], gap: number, lo: number, hi: number, blocked: [number, number] | null = null): number[] {
+  const idx = pos.map((_, i) => i).sort((a, b) => pos[a] - pos[b] || a - b);
+  const out = new Array<number>(pos.length);
+  if (!blocked) {
+    relax(idx.map((i) => pos[i]), gap, lo, hi).forEach((v, k) => { out[idx[k]] = v; });
+    return out;
+  }
+  const h = gap / 2;
+  const top = blocked[0] - h, bottom = blocked[1] + h; // free centres: [lo, top] and [bottom, hi]
+  const cap = (a: number, b: number) => (b < a ? 0 : Math.floor((b - a) / gap) + 1);
+  const mid = (blocked[0] + blocked[1]) / 2;
+  let above = idx.filter((i) => pos[i] < mid), below = idx.filter((i) => pos[i] >= mid);
+  const capA = cap(lo, top), capB = cap(bottom, hi);
+  while (above.length > capA && below.length < capB) below = [above.pop()!, ...below];
+  while (below.length > capB && above.length < capA) above = [...above, below.shift()!];
+  relax(above.map((i) => pos[i]), gap, lo, Math.max(lo, top)).forEach((v, k) => { out[above[k]] = v; });
+  relax(below.map((i) => pos[i]), gap, Math.min(hi, bottom), hi).forEach((v, k) => { out[below[k]] = v; });
+  return out;
 }

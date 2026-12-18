@@ -8,15 +8,15 @@ import ExpandMoreIcon from '@mui/icons-material/ExpandMore';
 import Box from '@mui/material/Box';
 import Button from '@mui/material/Button';
 import Chip from '@mui/material/Chip';
-import Divider from '@mui/material/Divider';
-import List from '@mui/material/List';
-import ListItem from '@mui/material/ListItem';
-import ListItemText from '@mui/material/ListItemText';
+import Paper from '@mui/material/Paper';
 import Skeleton from '@mui/material/Skeleton';
 import Stack from '@mui/material/Stack';
 import Typography from '@mui/material/Typography';
 import type { PastRole, RecruiterDetail, RecruiterSummary } from '@/app/_data/types';
 import { formatMonth } from './format';
+
+const label12 = { fontSize: '0.75rem', lineHeight: 1.333, color: 'text.disabled' } as const;
+const sectionLabel = { ...label12, fontWeight: 600, textTransform: 'uppercase', letterSpacing: '0.04em' } as const;
 
 function ChipRow({ label, values }: { label: string; values: string[] }) {
   const [all, setAll] = useState(false);
@@ -24,10 +24,10 @@ function ChipRow({ label, values }: { label: string; values: string[] }) {
   const shown = all ? values : values.slice(0, 6);
   return (
     <Box>
-      <Typography variant="caption" color="text.secondary" component="div">{label}</Typography>
-      <Stack direction="row" spacing={0.5} sx={{ flexWrap: "wrap", rowGap: 0.5 }}>
+      <Typography component="div" sx={{ ...label12, mb: 0.5 }}>{label}</Typography>
+      <Stack direction="row" sx={{ flexWrap: 'wrap', gap: 0.5 }}>
         {shown.map((v) => (
-          <Chip key={v} size="small" variant="outlined" label={v} />
+          <Chip key={v} size="small" label={v} />
         ))}
         {!all && values.length > 6 && (
           <Chip size="small" label={`+${values.length - 6}`} clickable onClick={() => setAll(true)} />
@@ -43,7 +43,7 @@ function Preferences({ prefs }: { prefs: RecruiterSummary['preferences'] }) {
     prefs.roleTypes.length + prefs.locations.length + prefs.functions.length === 0 && !free;
   return (
     <Stack spacing={1}>
-      <Typography variant="overline">Preferences</Typography>
+      <Typography sx={sectionLabel}>Preferences</Typography>
       {none ? (
         <Typography variant="body2" color="text.secondary">No stated preferences</Typography>
       ) : (
@@ -52,11 +52,22 @@ function Preferences({ prefs }: { prefs: RecruiterSummary['preferences'] }) {
           <ChipRow label="Locations" values={prefs.locations} />
           <ChipRow label="Functions" values={prefs.functions} />
           {free && (
-            <Typography variant="body2" sx={{ fontStyle: 'italic' }}>&ldquo;{free}&rdquo;</Typography>
+            <Typography variant="body2" color="text.secondary" sx={{ borderLeft: '2px solid #DFE3E9', pl: 1.5 }}>
+              {free}
+            </Typography>
           )}
         </>
       )}
     </Stack>
+  );
+}
+
+function Outcome({ n, noun, highlight }: { n: number; noun: string; highlight?: boolean }) {
+  const on = highlight && n > 0;
+  return (
+    <Box component="span" sx={on ? { color: '#1A7F4B', fontWeight: 600 } : undefined}>
+      {n} {noun}
+    </Box>
   );
 }
 
@@ -77,59 +88,62 @@ function RoleSection({
   const shown = all ? items : items.slice(0, 5);
   return (
     <Stack spacing={0.5}>
-      <Typography variant="overline">{title} ({total})</Typography>
+      <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline' }}>
+        <Typography sx={sectionLabel}>{title}</Typography>
+        {total > items.length && items.length > 0 && (
+          <Typography sx={label12}>latest {items.length} of {total}</Typography>
+        )}
+      </Box>
       {items.length === 0 ? (
         <Typography variant="body2" color="text.secondary">{empty}</Typography>
       ) : (
-        <List dense disablePadding>
+        <Box>
           {shown.map((p, i) => {
             const bits: React.ReactNode[] = [];
             if (kind === 'worked') {
-              if (p.submitted !== undefined) bits.push(<span key="s">{p.submitted} submitted</span>);
-              if (p.reachedClient !== undefined)
-                bits.push(
-                  <Box key="r" component="span" sx={{ color: p.reachedClient > 0 ? 'success.main' : undefined }}>
-                    {p.reachedClient} reached client
-                  </Box>,
-                );
-              if (p.interviewed !== undefined) bits.push(<span key="i">{p.interviewed} interviewed</span>);
+              if (p.submitted !== undefined) bits.push(<Outcome key="s" n={p.submitted} noun="submitted" />);
+              if (p.reachedClient !== undefined) bits.push(<Outcome key="r" n={p.reachedClient} noun="reached client" highlight />);
+              if (p.interviewed !== undefined) bits.push(<Outcome key="i" n={p.interviewed} noun="interviewed" highlight />);
             }
             return (
-              <ListItem key={`${p.roleId}-${i}`} disableGutters sx={{ display: 'block', py: 0.5 }}>
-                <ListItemText
-                  sx={{ m: 0 }}
-                  primary={p.title}
-                  secondary={`${p.company} · ${kind === 'saved' ? 'saved ' : ''}${formatMonth(p.at)}`}
-                  slotProps={{ primary: { noWrap: true, title: p.title }, secondary: { noWrap: true } }}
-                />
+              <Box
+                key={`${p.roleId}-${i}`}
+                sx={{ py: 1, borderTop: i === 0 ? 0 : '1px solid #DFE3E9' }}
+              >
+                <Typography variant="body2" noWrap title={p.title}>{p.title}</Typography>
+                <Typography noWrap sx={label12}>
+                  {p.company} · {kind === 'saved' ? 'saved ' : ''}{formatMonth(p.at)}
+                </Typography>
                 {bits.length > 0 && (
                   <Typography
-                    variant="caption"
-                    color="text.secondary"
                     component="div"
-                    sx={{ '& > span + span::before, & > span + .MuiBox-root::before': { content: '" · "', whiteSpace: 'pre' } }}
+                    sx={{ ...label12, '& > span + span::before': { content: '" · "', whiteSpace: 'pre', fontWeight: 400, color: 'text.disabled' } }}
                   >
                     {bits}
                   </Typography>
                 )}
-              </ListItem>
+              </Box>
             );
           })}
-        </List>
+        </Box>
       )}
       {items.length > 5 && (
         <Box>
-          <Button size="small" variant="text" onClick={() => setAll((a) => !a)}>
+          <Button size="small" variant="text" onClick={() => setAll((a) => !a)} sx={{ fontSize: '0.75rem', ml: -0.5, minWidth: 0 }}>
             {all ? 'Show fewer' : `Show ${items.length - 5} more`}
           </Button>
         </Box>
       )}
-      {total > items.length && items.length > 0 && (
-        <Typography variant="caption" color="text.secondary">
-          Most recent {items.length} of {total}
-        </Typography>
-      )}
     </Stack>
+  );
+}
+
+function Stat({ n, label }: { n: number; label: string }) {
+  return (
+    <Box>
+      <Typography variant="h5" component="div" sx={{ fontVariantNumeric: 'tabular-nums' }}>{n}</Typography>
+      <Typography sx={label12}>{label}</Typography>
+    </Box>
   );
 }
 
@@ -154,31 +168,37 @@ export function ContextBody({
   if (!detail || loading) {
     return (
       <Stack spacing={2}>
-        <Box>
-          <Skeleton width="70%" />
-          <Skeleton width="50%" />
-          <Skeleton width="60%" />
-        </Box>
+        {showHeading && (
+          <Box>
+            <Skeleton width="60%" height={22} />
+            <Stack direction="row" spacing={3} sx={{ mt: 1 }}>
+              <Skeleton width={56} height={44} />
+              <Skeleton width={56} height={44} />
+            </Stack>
+          </Box>
+        )}
         <Stack direction="row" spacing={0.5}>
-          {[0, 1, 2, 3].map((i) => <Skeleton key={i} variant="rounded" width={56} height={24} />)}
+          {[0, 1, 2, 3].map((i) => <Skeleton key={i} variant="rounded" width={56} height={22} />)}
         </Stack>
         {[0, 1, 2, 3, 4].map((i) => (
           <Box key={i}>
-            <Skeleton width="80%" />
-            <Skeleton width="55%" />
+            <Skeleton width="80%" height={20} />
+            <Skeleton width="55%" height={16} />
+            <Skeleton width="65%" height={16} />
           </Box>
         ))}
       </Stack>
     );
   }
   return (
-    <Stack spacing={2} divider={<Divider />}>
+    <Stack spacing={2}>
       {showHeading && (
         <Box>
-          <Typography variant="subtitle1" sx={{ fontWeight: 600 }}>{detail.name}</Typography>
-          <Typography variant="caption" color="text.secondary">
-            {detail.historyRoles} roles worked · {detail.savedRoles} saved
-          </Typography>
+          <Typography variant="subtitle1" component="h2">{detail.name}</Typography>
+          <Stack direction="row" spacing={3} sx={{ mt: 1 }}>
+            <Stat n={detail.historyRoles} label="roles worked" />
+            <Stat n={detail.savedRoles} label="saved" />
+          </Stack>
         </Box>
       )}
       <Preferences prefs={detail.preferences} />
@@ -210,20 +230,23 @@ export default function RecruiterContext({
   variant: 'panel' | 'accordion';
 }) {
   if (variant === 'panel') {
-    return <ContextBody detail={detail} loading={loading} error={error} onRetry={onRetry} showHeading />;
+    return (
+      <Paper variant="outlined" sx={{ p: 2 }}>
+        <ContextBody detail={detail} loading={loading} error={error} onRetry={onRetry} showHeading />
+      </Paper>
+    );
   }
   const p = summary.preferences;
   const chips = [...p.roleTypes, ...p.locations, ...p.functions].slice(0, 3);
   return (
-    <Accordion disableGutters elevation={0} variant="outlined" sx={{ borderRadius: 2, '&::before': { display: 'none' } }}>
+    <Accordion disableGutters elevation={0} variant="outlined" sx={{ borderRadius: 2, borderColor: '#DFE3E9', '&::before': { display: 'none' } }}>
       <AccordionSummary expandIcon={<ExpandMoreIcon />}>
         <Box sx={{ minWidth: 0 }}>
-          <Typography variant="body2" noWrap sx={{ fontWeight: 600 }}>
-            {summary.name}: {summary.historyRoles} worked, {summary.savedRoles} saved
-          </Typography>
+          <Typography variant="subtitle2" noWrap>{summary.name}</Typography>
+          <Typography sx={label12}>{summary.historyRoles} worked · {summary.savedRoles} saved</Typography>
           {chips.length > 0 && (
             <Stack direction="row" spacing={0.5} sx={{ mt: 0.5, overflow: 'hidden' }}>
-              {chips.map((c) => <Chip key={c} size="small" variant="outlined" label={c} />)}
+              {chips.map((c) => <Chip key={c} size="small" label={c} />)}
             </Stack>
           )}
         </Box>

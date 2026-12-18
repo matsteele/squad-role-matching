@@ -348,9 +348,7 @@ function Matcher() {
       ) : isLg ? (
         <Box sx={{ display: 'grid', gridTemplateColumns: '280px minmax(0, 1fr)', gap: 3, alignItems: 'start' }}>
           <Box>
-            <Box sx={{ position: 'sticky', top: 16, maxHeight: 'calc(100vh - 32px)', overflowY: 'auto' }}>
-              {contextNode}
-            </Box>
+            {contextNode}
           </Box>
           <Box sx={{ minWidth: 0 }}>{results}</Box>
         </Box>

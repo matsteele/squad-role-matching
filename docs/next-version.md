@@ -34,7 +34,7 @@ Recall@10, strong / any, holdout 1 Jan to 9 Mar 2026, Squad's own roles excluded
 - **FR3** The roles page opens with a short ranked list with reasons.
 - **FR4** Each role card shows how recently the client moved and how many recruiters are active.
 - **FR5** A new role goes first to the recruiters it fits.
-- **FR6** A role card names the recruiter's own candidates who fit it.
+- **FR6** A role card names the recruiter's own candidates who fit it, once candidate fit passes a repeat test (proposal B).
 - **NFR1** No ranker orders the list without passing the offline gate.
 - **NFR2** Features use only events dated before the ranking time.
 - **NFR3** A recruiter never sees how a candidate did through another recruiter. The call described this as a legal restriction.

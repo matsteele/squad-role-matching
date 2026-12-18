@@ -34,7 +34,7 @@ Counts from the 9 Mar 2026 dump, restored locally. The interest counts come from
 | First application dated 22 Sep 2025 | About half of pairs | The import day. Order and recency before it are lost. |
 | Roles | 540 total, 80 open (`statusInternal = Matchmaking`), 74 shown | Four open roles are Squad's own and two are placeholders. `isAcceptingNewSubmissions` is true on 539 of 540, so it cannot be the open filter. |
 | Role content | 537 of 540 embedded; 395 with skills, 436 with a description | Enough text to represent nearly every role. |
-| Candidate skills | 5,180 of 5,302 candidates (`allSkillsStructured`; `allSkills` holds 10) | Not used in Part 1. Matching a recruiter's candidates to roles is a signal to test next. |
+| Candidate skills | 5,180 of 5,302 candidates (`allSkillsStructured`; `allSkills` holds 10) | Not used in Part 1. Matching a recruiter's candidates to roles was tested and not kept ([0304](decisions/0304-signal-tests.md)). |
 
 ## Decisions
 

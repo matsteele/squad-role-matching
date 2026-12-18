@@ -125,11 +125,10 @@ Days are estimates.
 Default, then what would reverse it.
 
 - **Base ranking:** popularity, fit as reorder. Reversed by a ranker passing the gate.
-- **Surface:** roles-page list, then alerts. Reversed if recruiters start from messages. **[recruiter call]**
-- **Staff priority list** (519 pairs, 112 recruiters): shown beside the list, never a feature. Reversed if staff picks are trusted more. **[recruiter call]**
+- **Surface:** roles-page list, then alerts. A proposal; Part 1 is only the recommender.
 - **Save:** strong today ([0002](decisions/0002-interest-label-grades.md)). Next, its weight is learned once impressions exist, because only 199 of 386 saves were worked. Reversed if saves are casual bookmarks. **[recruiter call]**
 - **Performance label:** reached client, dated. Reversed if roles die after reaching the client. **[recruiter call]**
-- **Untagged applications:** weak label. Reversed if recruiters own matches made for them. **[recruiter call]**
+- **Untagged applications:** weak label. Reversed if recruiters own matches made for them.
 - **Crowding:** shown, direction learned. Capped if recruiters avoid busy roles. **[recruiter call]**
 
 ### Depends on the recruiter call

@@ -93,7 +93,7 @@ Gaps found while building Part 1, in the order they block the proposals.
 | Tag the origin of every submission | Since 27 Jan 2026, 7,043 of 21,092 have no origin, and most look like AI matcher output | A clean interest label |
 | Require an email, and ask for a missing one at next sign-in | 18 of 196 recruiters have none, 5 of them active since 1 Dec 2025 | Proposal C |
 | Let recruiters set how often they are alerted, and turn alerts off | No alert setting in the dump | Proposal C |
-| Prompt for preferences, and ask again when picks stop matching them | 57 of 113 recruiters active since 1 Dec 2025 state any | Recruiters with little history |
+| Prompt for preferences, and ask again when picks stop matching them | 56 of 113 recruiters active since 1 Dec 2025 state any | Recruiters with little history |
 | Repair the company description | 18 of 155 companies have an overview; `Company.about` holds an error record for most | Cleaner role text |
 
 ## 6. How the system learns

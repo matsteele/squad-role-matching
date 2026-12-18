@@ -1,8 +1,12 @@
 {
-  "name": "squad-scaffold-tmp",
+  "name": "squad-role-matching",
   "version": "0.1.0",
   "private": true,
+  "engines": {
+    "node": ">=22.12"
+  },
   "scripts": {
+    "setup": "tsx scripts/setup.ts",
     "dev": "next dev",
     "build": "next build",
     "start": "next start",

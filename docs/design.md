@@ -14,7 +14,7 @@ A recruiter's history is their profile. Describe each role by its content, descr
 | FR2 | Each recommended role shows the reasons it ranked, drawn from data (a past role it resembles, a stated preference it meets, the recruiter's track record on similar roles). |
 | FR3 | Rank new roles with no recruiter activity, and recruiters with little history (fall back to stated preferences). |
 | NFR1 | Measured offline: a time-based holdout with recall@10 and NDCG@10, compared with simple baselines. |
-| NFR2 | No invented reasons. An LLM may phrase an explanation but never supplies a fact or a score. |
+| NFR2 | No invented reasons. An LLM may phrase an explanation but never supplies a fact or a score. This version uses none. |
 | NFR3 | Ranking one recruiter takes under a second (74 open roles, precomputed embeddings). Measured: 20 to 39 ms per recruiter in the eval. |
 | NFR4 | Built and demoable within the onsite day. |
 
@@ -46,7 +46,7 @@ Counts from the 9 Mar 2026 dump, restored locally. The interest counts come from
 | squad-roles | Squad's own 6 roles are never candidates, labels or history | Chosen |
 | performance | The shipped ranking uses interest alone; blending in expected performance is measured in 0303 | Chosen |
 | open-role-filter | Open = `statusInternal = 'Matchmaking'` | Chosen |
-| explanation-source | Reasons come from each feature's contribution to the score; an LLM only rewrites them in plain sentences | Chosen |
+| explanation-source | Reasons are template sentences built from each feature's contribution to the score and the facts behind it. No language model is used ([demo-reasons](decisions/demo-reasons.md)) | Chosen |
 | embedding-store | OpenAI `text-embedding-3-small` vectors in pgvector, in a separate `matching` schema. Comp, location and priority are [left out of the text](decisions/embeddings-role-text.md) | Chosen |
 | data-access | Plain SQL through `postgres`, no ORM introspection of the 27-table schema | Chosen |
 

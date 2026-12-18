@@ -25,7 +25,9 @@ const PRI = '#6B3BF5';
 const PRI_D = '#5025D0';
 const PRI_L = '#F1ECFE';
 const INK2 = '#4E5665';
-const GREY = '#98A0AE';
+const GREY = '#6B7380'; // 4.8:1 on white
+/** Unnumbered dots: 9px across at every size. */
+const DOT = 9;
 const LINE = '#C5CAD3';
 const cut = (s: string, n = 28) => (s.length > n ? `${s.slice(0, n - 1).trimEnd()}…` : s);
 
@@ -82,15 +84,19 @@ export default function MatchLine({
   level?: LevelProps | null;
 }) {
   const [ref, width, height] = useBox<HTMLDivElement>();
-  const [tip, setTip] = useState<{ x: number; y: number; lines: string[] } | null>(null);
-  const narrow = !vertical && width > 0 && width < 600;
+  const [tip, setTip] = useState<{ x: number; y: number; lines: string[]; id?: string } | null>(null);
+  const pointer = useRef<string>('mouse');
   const len = vertical ? height : width;
-  const AXIS_X = 16;
+  /** The axis is the chart's left edge; dots grow right from just beside it. */
+  const AXIS_X = 1;
+  const DOT0 = 8;
+  /** Horizontal chart: gap between the line and the first dot. */
+  const BASE = 5;
   const GUT = level ? LEVEL_GUTTER : 0;
   // With a level line the axis ends keep room for the line to sit just past the last dot, clear of the end texts.
   const A0 = vertical ? (level ? 42 : 30) : (level ? 30 : 16);
-  const END = vertical ? 22 : 8;
-  const maxStack = vertical ? Math.max(40, width - AXIS_X - 12 - GUT) : 110;
+  const END = vertical ? 22 : 1;
+  const maxStack = vertical ? Math.max(40, width - DOT0 - 4 - GUT) : width < 600 ? 120 : 110;
   const [dragPos, setDragPos] = useState<number | null>(null);
 
   const layout = useMemo(() => {
@@ -107,26 +113,43 @@ export default function MatchLine({
       if (m < ordered.length && s <= outHi && s < mainLo) return outHi === outLo ? len - A0 - ZONE / 2 : len - A0 - ZONE + ((outHi - s) / (outHi - outLo)) * ZONE;
       return hi === mainLo ? (A0 + mainEnd) / 2 : A0 + ((hi - s) / (hi - mainLo)) * (mainEnd - A0);
     };
-    const build = (big: number, small: number, gap: number) => {
+    const build = (big: number, gap: number) => {
       const placed: Placed[] = [];
       for (const dd of ordered) {
         const kind: Placed['kind'] = dd.passed ? 'hollow' : dd.order !== null ? 'num' : 'dot';
-        // Under 600px only the first three keep the big numbered circle; 4 to 10 are plain accent dots.
-        const d = kind === 'hollow' ? big : kind === 'num' ? (narrow && (dd.order ?? 99) > 3 ? Math.round(big * 0.5) : big) : small;
+        const d = kind === 'dot' ? DOT : big;
         const along = dOf(dd.score);
         // Dots that would overlap stack sideways, away from the axis; position along it is the data.
-        let off = 4;
+        let off = 0;
         for (const p of placed) if (Math.abs(p.along - along) < (p.d + d) / 2 + 1) off = Math.max(off, p.off + p.d + gap);
         placed.push({ ...dd, along, off, d, kind });
       }
       return placed;
     };
     const extent = (ps: Placed[]) => Math.max(...ps.map((p) => p.off + p.d));
-    // Shrink everything together until the stack fits; no dot is ever hidden.
-    let scale = 1, placed = build(22, 8, 2);
-    while (extent(placed) > maxStack && scale > 0.3) {
+    // Numbered circles shrink a little to fit (never the dots). If the stack still does not fit, every offset is squeezed evenly so the circles overlap.
+    let scale = 1, placed = build(22, 2);
+    while (extent(placed) > maxStack && scale > 0.4) {
       scale -= 0.1;
-      placed = build(Math.max(16, 22 * scale), Math.max(2, 8 * scale), Math.max(0.5, 2 * scale));
+      placed = build(Math.max(16, 22 * scale), Math.max(0.5, 2 * scale));
+    }
+    if (extent(placed) > maxStack) {
+      const maxOff = Math.max(...placed.map((p) => p.off));
+      const dMax = Math.max(...placed.map((p) => p.d));
+      const f = maxOff > 0 ? Math.max(0, (maxStack - dMax) / maxOff) : 1;
+      placed = placed.map((p) => ({ ...p, off: p.off * f }));
+    }
+    // The pointing area of a dot: as wide as its neighbours allow (half the distance to the nearest other one), 5 to 14px.
+    const hitR = new Map<string, number>();
+    for (const p of placed) {
+      if (p.kind !== 'dot') continue;
+      let near = Infinity;
+      for (const q of placed) {
+        if (q === p) continue;
+        const dd = vertical ? Math.hypot(q.along - p.along, q.off + q.d / 2 - p.off - p.d / 2) : Math.hypot(q.along - p.along, q.off + q.d / 2 - p.off - p.d / 2);
+        if (dd < near) near = dd;
+      }
+      hitR.set(p.roleId, Math.min(14, Math.max(p.d / 2 + 0.5, near / 2)));
     }
     const breakAt = m < ordered.length ? mainEnd + BREAK / 2 : null;
     /** Where a level is drawn: its place on the axis, at the break inside the gap, and just past the last dot beyond either end. */
@@ -136,14 +159,14 @@ export default function MatchLine({
       if (breakAt !== null && s < mainLo && s > outHi) return breakAt;
       return dOf(s);
     };
-    return { placed, stack: extent(placed), dOf, levelD, breakAt };
-  }, [dots, width, len, narrow, maxStack, A0]);
+    return { placed, stack: extent(placed), dOf, levelD, breakAt, hitR };
+  }, [dots, width, len, maxStack, A0]);
 
   const TOP = !vertical && level ? LEVEL_GUTTER : 0; // horizontal: the handle's gutter above the plot
-  const lineY = (layout?.stack ?? 0) + 8 + TOP; // horizontal: distance from the top of the svg to the line
+  const lineY = (layout?.stack ?? 0) + BASE + 8 + TOP; // horizontal: distance from the top of the svg to the line
   const pt = useCallback((p: Placed) => (vertical
-    ? { x: AXIS_X + p.off + p.d / 2, y: p.along }
-    : { x: width - p.along, y: lineY - p.off - p.d / 2 }), [vertical, width, lineY]);
+    ? { x: DOT0 + p.off + p.d / 2, y: p.along }
+    : { x: width - p.along, y: lineY - BASE - p.off - p.d / 2 }), [vertical, width, lineY]);
 
   // Re-rank animation: positions are interpolated in state so the DOM order (tab order) never changes.
   const shown = useRef<Map<string, { x: number; y: number }>>(new Map());
@@ -224,13 +247,13 @@ export default function MatchLine({
     band = { a0, a1 };
   }
   const bandRect = band && (vertical
-    ? { x: 3, y: band.a0, w: width - 6 - GUT, h: band.a1 - band.a0 }
+    ? { x: 1, y: band.a0, w: width - 1 - GUT, h: band.a1 - band.a0 }
     : { x: width - band.a1, y: TOP, w: band.a1 - band.a0, h: lineY + 8 - TOP });
   // Axis line: one piece, or two with a break mark when the weakest roles sit apart.
   const seg = (d0: number, d1: number) => (vertical
-    ? { x1: AXIS_X - 4, x2: AXIS_X - 4, y1: d0, y2: d1 }
+    ? { x1: AXIS_X, x2: AXIS_X, y1: d0, y2: d1 }
     : { x1: width - d0, x2: width - d1, y1: lineY, y2: lineY });
-  const axisX = vertical ? AXIS_X - 4 : 0;
+  const axisX = vertical ? AXIS_X : 0;
   const cross = (d: number) => (vertical ? { x: axisX, y: d } : { x: width - d, y: lineY });
   const axisParts = layout.breakAt === null ? [seg(END, len - END)] : [seg(END, layout.breakAt - 3), seg(layout.breakAt + 3, len - END)];
   const brk = layout.breakAt === null ? null : [cross(layout.breakAt - 3), cross(layout.breakAt + 3)];
@@ -246,7 +269,7 @@ export default function MatchLine({
     if (vertical) {
       const x1 = width - GUT - 6;
       const obst: R[] = placed.map((p) => { const c = pt(p); const r = p.d / 2 + (p.kind === 'num' ? 8 : 3); return { x0: c.x - r, x1: c.x + r, y0: c.y - r, y1: c.y + r }; });
-      obst.push({ x0: 6, x1: 108, y0: 2, y1: 19 }, { x0: 6, x1: 108, y0: H - 17, y1: H });
+      obst.push({ x0: 0, x1: 108, y0: 2, y1: 19 }, { x0: 0, x1: 108, y0: H - 17, y1: H });
       for (const dy of [-LH - 4, 4]) {
         const r: R = { x0: x1 - LW, x1, y0: lineD + dy, y1: lineD + dy + LH };
         if (r.y0 < 0 || r.y1 > H) continue;
@@ -306,9 +329,16 @@ export default function MatchLine({
             const px = at?.x ?? base.x;
             const c = at?.y ?? base.y;
             if (p.kind === 'dot') {
+              const name = p.missesPin ? `${p.title} (misses a pin)` : p.title;
+              const tipHere = { x: px, y: c - p.d / 2 - 6, lines: [name, p.company], id: p.roleId };
               return (
-                <circle key={p.roleId} cx={px} cy={c} r={p.missesPin ? p.d / 2 - 0.75 : p.d / 2} fill={p.missesPin ? '#fff' : GREY} stroke={p.missesPin ? GREY : 'none'} strokeWidth={1.5}
-                  onMouseEnter={() => setTip({ x: px, y: c - p.d / 2 - 6, lines: [p.missesPin ? `${p.title} (misses a pin)` : p.title] })} onMouseLeave={() => setTip(null)} />
+                <g key={p.roleId} style={{ cursor: 'pointer' }} pointerEvents="all"
+                  onPointerDown={(e) => { pointer.current = e.pointerType; }}
+                  onMouseEnter={() => setTip(tipHere)} onMouseLeave={() => setTip((t) => (t?.id === p.roleId ? null : t))}
+                  onClick={() => { if (pointer.current === 'touch' && tip?.id !== p.roleId) { setTip(tipHere); return; } onSelect(p.roleId); }}>
+                  <circle cx={px} cy={c} r={layout.hitR.get(p.roleId) ?? p.d / 2} fill="transparent" />
+                  <circle cx={px} cy={c} r={p.missesPin ? p.d / 2 - 0.75 : p.d / 2} fill={p.missesPin ? '#fff' : GREY} stroke={p.missesPin ? GREY : '#fff'} strokeWidth={p.missesPin ? 1.5 : 1} paintOrder="stroke" />
+                </g>
               );
             }
             if (p.kind === 'hollow') {
@@ -322,7 +352,7 @@ export default function MatchLine({
               );
             }
             const on = highlight.has(p.roleId);
-            const showNum = !(narrow && (p.order ?? 99) > 3) && p.d >= 16;
+            const showNum = p.d >= 16;
             const show = () => setTip({ x: px, y: c - p.d / 2 - 6, lines: [p.title, p.company, ...(p.location ? [p.location] : []), ...(p.missesPin ? ['Misses a pin'] : [])] });
             return (
               <g
@@ -348,13 +378,13 @@ export default function MatchLine({
           })}
           {vertical ? (
             <>
-              <text x={8} y={14} fontSize={font} fill={INK2}>Stronger match</text>
-              <text x={8} y={H - 4} fontSize={font} fill={INK2}>Weaker match</text>
+              <text x={0} y={14} fontSize={font} fill={INK2}>Stronger match</text>
+              <text x={0} y={H - 4} fontSize={font} fill={INK2}>Weaker match</text>
             </>
           ) : (
             <>
-              <text x={8} y={axisY} fontSize={font} fill={INK2}>Weaker match</text>
-              <text x={width - 8} y={axisY} fontSize={font} fill={INK2} textAnchor="end">Stronger match</text>
+              <text x={0} y={axisY} fontSize={font} fill={INK2}>Weaker match</text>
+              <text x={width} y={axisY} fontSize={font} fill={INK2} textAnchor="end">Stronger match</text>
             </>
           )}
         </svg>

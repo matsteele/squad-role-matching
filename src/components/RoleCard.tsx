@@ -128,13 +128,15 @@ export default function RoleCard({ role, inBoth }: { role: RankedRole; inBoth?: 
           >
             <Box component="span" sx={{ color: 'text.primary' }}>{role.company}</Box>
             {metaParts}
-            {priority && <span>{priority}</span>}
+            {priority && (
+              <Box component="span" sx={{ color: 'text.disabled' }}>
+                {priority}
+              </Box>
+            )}
           </Typography>
-          {role.reasons.length > 0 && (
-            <Box sx={{ mt: 1 }}>
-              <ReasonList reasons={role.reasons} />
-            </Box>
-          )}
+          <Box sx={{ mt: 1 }}>
+            <ReasonList reasons={role.reasons} />
+          </Box>
         </Box>
       </Stack>
     </Paper>

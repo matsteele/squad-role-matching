@@ -1,6 +1,9 @@
 import { sql } from '../db';
 import type { RankContext, Ranker, Reason, ScoredRole } from '../types';
 import {
+  LOCATION_SYNONYMS,
+  findTerm,
+  normaliseKeyword,
   functionMatches,
   isEngineeringTitle,
   lookupFunctionRule,
@@ -27,6 +30,7 @@ interface RoleAttrs {
   continents: Set<string>;
   remote: boolean;
   engineering: boolean;
+  requiredLocation: string;
 }
 
 interface Data {
@@ -57,8 +61,8 @@ async function loadData(): Promise<Data> {
     });
   }
 
-  const roleRows = await sql<{ id: string; role: string | null; roleType: string | null; skills: string | null }[]>`
-    select r.id, r.role, r."roleType",
+  const roleRows = await sql<{ id: string; role: string | null; roleType: string | null; requiredLocation: string | null; skills: string | null }[]>`
+    select r.id, r.role, r."roleType", r."requiredLocation",
       (select string_agg(s.name, ' ') from "Skill" s where s.id = any(r."skills_fk_Skill")) as skills
     from "Role" r`;
   const roles = new Map<string, RoleAttrs>();
@@ -71,6 +75,7 @@ async function loadData(): Promise<Data> {
       continents: new Set(),
       remote: /remote/i.test(r.roleType ?? ''),
       engineering: isEngineeringTitle(title),
+      requiredLocation: r.requiredLocation ?? '',
     });
   }
 
@@ -92,7 +97,10 @@ async function loadData(): Promise<Data> {
 
 function locationMatch(rule: LocationRule, a: RoleAttrs): boolean {
   if (rule.remote) return a.remote;
-  return rule.countries.some((c) => a.countries.has(c)) || rule.continents.some((c) => a.continents.has(c));
+  if (rule.countries.some((c) => a.countries.has(c)) || rule.continents.some((c) => a.continents.has(c))) return true;
+  // Fallback: free-text requiredLocation, whole-word synonyms (never for Remote).
+  const terms = LOCATION_SYNONYMS[normaliseKeyword(rule.label)];
+  return !!(terms && a.requiredLocation && findTerm(a.requiredLocation, terms));
 }
 
 /** Small deterministic tie-break in [0, 1e-6), so equal-score roles keep a stable order. */

@@ -37,6 +37,28 @@ async function post(body: unknown): Promise<{ id: number }> {
 export const alertLevel = (events: FeedbackEvent[]): number | null | undefined => events.filter((e) => e.kind === 'alert_level').at(-1)?.level;
 
 /**
+ * A bookmark is a `save` or a `good_match` row that is not undone (events already leave undone rows out). New presses store `save`;
+ * `good_match` rows from before the single Bookmark control count the same. A role with both counts once.
+ */
+export const isBookmark = (e: FeedbackEvent) => (e.kind === 'save' || e.kind === 'good_match') && !!e.roleId;
+export const bookmarkRows = (events: FeedbackEvent[], roleId: string) => events.filter((e) => isBookmark(e) && e.roleId === roleId);
+/** Bookmarked role ids, each once, in the order they were first bookmarked. */
+export const bookmarkedIds = (events: FeedbackEvent[]): string[] => [...new Set(events.filter(isBookmark).map((e) => e.roleId as string))];
+export const sameIds = (a: Iterable<string>, b: Iterable<string>) => {
+  const x = new Set(a);
+  const y = new Set(b);
+  return x.size === y.size && [...x].every((id) => y.has(id));
+};
+type Writer = { events: FeedbackEvent[]; send: (i: FeedbackInput) => Promise<FeedbackEvent | null>; undo: (id: number) => Promise<boolean> };
+/** Bookmark a role, or remove the bookmark: every live row for it is undone, whichever kind it is. Returns true when it is now bookmarked. */
+export async function toggleBookmark(fb: Writer, roleId: string, position?: number): Promise<boolean> {
+  const rows = bookmarkRows(fb.events, roleId);
+  if (!rows.length) return !!(await fb.send({ kind: 'save', roleId, position }));
+  for (const r of rows) await fb.undo(r.id);
+  return false;
+}
+
+/**
  * Validation signals for one recruiter's recommendations.
  * - `events`: current signals from the server (undone ones removed), so a reload keeps them.
  * - `send`: records a signal; it joins `events` only after the server confirms, otherwise `error` is set.

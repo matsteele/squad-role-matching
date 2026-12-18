@@ -3,17 +3,16 @@ import { useEffect, useRef, useState } from 'react';
 import Box from '@mui/material/Box';
 import ClickAwayListener from '@mui/material/ClickAwayListener';
 import Popper from '@mui/material/Popper';
-import CheckIcon from '@mui/icons-material/Check';
-import ThumbDownOutlinedIcon from '@mui/icons-material/ThumbDownOutlined';
-import ThumbUpOutlinedIcon from '@mui/icons-material/ThumbUpOutlined';
-import StarIcon from '@mui/icons-material/Star';
-import StarBorderIcon from '@mui/icons-material/StarBorder';
+import BlockOutlinedIcon from '@mui/icons-material/BlockOutlined';
+import BookmarkIcon from '@mui/icons-material/Bookmark';
+import BookmarkBorderIcon from '@mui/icons-material/BookmarkBorder';
 import PushPinIcon from '@mui/icons-material/PushPin';
 import PushPinOutlinedIcon from '@mui/icons-material/PushPinOutlined';
 import type { RankedRole } from '@/app/_data/types';
 import { formatArrangement, formatComp } from '../format';
-import type { FeedbackEvent, FeedbackInput } from './useFeedback';
+import { bookmarkRows, toggleBookmark, type FeedbackEvent, type FeedbackInput } from './useFeedback';
 import AddToCart from '../cart/AddToCart';
+import { announce, arriving, land } from '../cart/fly';
 import { FIT_GROUPS, Mark, fitOf, wordOf, type Fit } from './marks';
 
 const INK2 = '#4E5665';
@@ -23,7 +22,6 @@ const PRI_D = '#5025D0';
 const PRI_L = '#F1ECFE';
 const OK = '#15663F';
 const EDGE = '#8A93A3';
-const STAR = '#F5B301';
 
 const REASONS: { key: NonNullable<FeedbackInput['reason']>; label: string }[] = [
   { key: 'wrong_kind', label: 'Wrong kind of role' },
@@ -61,7 +59,7 @@ function pinLine(role: RankedRole, groupOf: Map<string, string>): { meets: boole
 }
 
 const flag = {
-  font: 'inherit', fontSize: 13, fontWeight: 600, height: 32, minWidth: { xs: 40, sm: 0 }, px: { xs: 0, sm: 1.25 }, borderRadius: '999px', border: `1px solid ${EDGE}`, bgcolor: '#fff', color: '#161A22', cursor: 'pointer',
+  font: 'inherit', fontSize: 13, fontWeight: 600, height: 32, minWidth: { xs: 40, sm: 0 }, px: { xs: 0, sm: 1.5 }, borderRadius: '999px', border: `1px solid ${EDGE}`, bgcolor: '#fff', color: '#161A22', cursor: 'pointer',
   display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: 0.5, flex: 'none', whiteSpace: 'nowrap',
   '@media (max-width:599px)': { height: 40 },
   '&:hover': { bgcolor: '#F6F4FC' }, '&:focus-visible': { outline: `2px solid ${PRI}`, outlineOffset: 2 }, '&:disabled': { opacity: 0.6, cursor: 'default' },
@@ -117,8 +115,7 @@ export default function RoleRow({
   };
 
   const mine = fb.events.filter((e) => e.roleId === role.roleId);
-  const saved = [...mine].reverse().find((e) => e.kind === 'save');
-  const good = [...mine].reverse().find((e) => e.kind === 'good_match');
+  const bookmarked = bookmarkRows(mine, role.roleId).length > 0;
   const passed = [...mine].reverse().find((e) => e.kind === 'pass');
   const strip = FIT_GROUPS.map((g) => fitOf(role, g.key, g.label, historyRoles)).filter((f) => f.group !== 'company' || (f.level !== null && f.level !== 0));
 
@@ -135,9 +132,9 @@ export default function RoleRow({
   if (passed) {
     return (
       <Box component="article" id={`role-${role.roleId}`} sx={card}>
-        <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 1.5, px: 2, py: 1.25, color: INK2 }}>
+        <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 1.5, px: '14px', py: 1.25, color: INK2 }}>
           <span>
-            <b>Noted.</b> Not for you: {role.title} at {role.company} ({REASONS.find((r) => r.key === passed.reason)?.label.toLowerCase() ?? 'other'})
+            <b style={{ color: '#161A22' }}>{role.title}</b> · Noted: not for you ({REASONS.find((r) => r.key === passed.reason)?.label.toLowerCase() ?? 'other'})
           </span>
           <Box component="button" disabled={busy} sx={btn} onClick={() => run(() => fb.undo(passed.id))}>Undo</Box>
         </Box>
@@ -156,36 +153,43 @@ export default function RoleRow({
       if (next && ev) await fb.undo(ev.id);
     });
   };
+  const bookmark = () => run(async () => {
+    const key = `bookmark:${role.roleId}`;
+    if (!bookmarked) arriving.add(key);
+    const now = await toggleBookmark(fb, role.roleId, role.rank);
+    if (now) {
+      announce(`Bookmarked: ${role.title}`);
+      await land(key, null, role.title, false);
+    } else {
+      arriving.delete(key);
+      if (bookmarked) announce(`Bookmark removed: ${role.title}`);
+    }
+  });
   return (
-    <Box component="article" id={`role-${role.roleId}`} onMouseEnter={() => onHover(role.roleId)} onMouseLeave={() => onHover(null)} sx={{ ...card, ...(pl && !pl.meets ? { border: `1px dashed ${EDGE}` } : {}), ...(flash ? { outline: `2px solid ${PRI}`, outlineOffset: 2 } : {}) }}>
-      <Box sx={{ display: 'grid', gridTemplateColumns: '28px 1fr', gap: '0 8px', px: 2, pt: 2 }}>
-        <Box component="span" sx={{ fontSize: 12, fontWeight: 600, color: INK2, pt: '3px' }}>{order}</Box>
+    <Box component="article" id={`role-${role.roleId}`} onMouseEnter={() => onHover(role.roleId)} onMouseLeave={() => onHover(null)} sx={{ ...card, ...(pl && !pl.meets ? { border: `1px dashed ${EDGE}`, bgcolor: '#FAFAFB' } : {}), ...(flash ? { outline: `2px solid ${PRI}`, outlineOffset: 2 } : {}), px: '14px', py: '11px' }}>
+      <Box sx={{ display: 'grid', gridTemplateColumns: { xs: 'minmax(0, 1fr)', sm: '40px minmax(0, 1fr)' } }}>
+        <Box component="span" sx={{ display: { xs: 'none', sm: 'block' }, fontSize: 12, fontWeight: 600, color: INK2, pt: '4px' }}>{order}</Box>
         <Box sx={{ minWidth: 0 }}>
-          <Box sx={{ display: 'flex', flexWrap: 'wrap', alignItems: 'flex-start', justifyContent: 'space-between', gap: 1 }}>
-            <Box component="h3" sx={{ fontSize: 16, lineHeight: 1.375, fontWeight: 600, m: 0, overflowWrap: 'anywhere', minWidth: 0, flex: '1 1 180px' }}>{role.title}</Box>
-            <Box sx={{ display: 'flex', alignItems: 'center', gap: '4px', flex: 'none', mt: { xs: 0, sm: '-4px' }, ml: 'auto' }}>
+          <Box sx={{ display: 'flex', flexWrap: 'wrap', alignItems: 'flex-start', justifyContent: 'space-between', gap: '6px 10px' }}>
+            <Box component="h3" sx={{ fontSize: 16, lineHeight: '24px', fontWeight: 600, m: 0, overflowWrap: 'anywhere', minWidth: 0, flex: { xs: '1 1 100%', sm: '1 1 0' }, display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', overflow: 'hidden' }}>
+              <Box component="span" aria-hidden sx={{ display: { xs: 'inline', sm: 'none' }, fontSize: 12, color: INK2, mr: 1 }}>{order}</Box>{role.title}
+            </Box>
+            <Box sx={{ display: 'flex', alignItems: 'center', gap: '8px', flex: 'none', mt: { xs: 0, sm: '-2px' }, ml: { xs: 0, sm: 'auto' } }}>
               <AddToCart role={role} />
               <Box
-                component="button" disabled={busy} aria-pressed={!!good} aria-label="Good match" title="Good match"
-                sx={{ ...flag, ...(good ? { bgcolor: PRI, borderColor: PRI, color: '#fff', '&:hover': { bgcolor: PRI_D } } : {}) }}
-                onClick={() => run(async () => (good ? fb.undo(good.id) : fb.send({ kind: 'good_match', roleId: role.roleId, position: role.rank })))}
+                component="button" disabled={busy} aria-pressed={bookmarked} aria-label={`${bookmarked ? 'Bookmarked' : 'Bookmark'}: ${role.title}`} title={bookmarked ? 'Bookmarked. Press to remove' : 'Bookmark'}
+                sx={{ ...flag, ...(bookmarked ? { bgcolor: PRI, borderColor: PRI, color: '#fff', '&:hover': { bgcolor: PRI_D } } : {}) }}
+                onClick={bookmark}
               >
-                {good ? <CheckIcon sx={{ fontSize: 18 }} /> : <ThumbUpOutlinedIcon sx={{ fontSize: 18 }} />}
-                <Box component="span" sx={{ display: { xs: 'none', sm: 'inline' } }}>Good match</Box>
+                {bookmarked ? <BookmarkIcon aria-hidden sx={{ fontSize: 18 }} /> : <BookmarkBorderIcon aria-hidden sx={{ fontSize: 18 }} />}
+                <Box component="span" sx={{ display: { xs: 'none', sm: 'inline' } }}>{bookmarked ? 'Bookmarked' : 'Bookmark'}</Box>
               </Box>
               <Box
                 component="button" aria-expanded={asking} aria-label="Not for me" title="Not for me" sx={flag}
                 onClick={() => setAsking((x) => !x)}
               >
-                <ThumbDownOutlinedIcon sx={{ fontSize: 18 }} />
+                <BlockOutlinedIcon aria-hidden sx={{ fontSize: 18 }} />
                 <Box component="span" sx={{ display: { xs: 'none', sm: 'inline' } }}>Not for me</Box>
-              </Box>
-              <Box
-                component="button" disabled={busy} aria-pressed={!!saved} aria-label={saved ? `Saved: ${role.title}. Press to unsave` : `Save ${role.title}`} title={saved ? 'Saved' : 'Save'}
-                onClick={() => run(async () => (saved ? fb.undo(saved.id) : fb.send({ kind: 'save', roleId: role.roleId, position: role.rank })))}
-                sx={{ flex: 'none', width: { xs: 40, sm: 32 }, height: { xs: 40, sm: 32 }, display: 'grid', placeItems: 'center', border: 0, borderRadius: '50%', bgcolor: 'transparent', cursor: 'pointer', color: saved ? STAR : INK2, '&:hover': { bgcolor: '#F6F4FC' }, '&:focus-visible': { outline: `2px solid ${PRI}`, outlineOffset: 1 } }}
-              >
-                {saved ? <StarIcon sx={{ fontSize: 22, color: STAR }} /> : <StarBorderIcon sx={{ fontSize: 22 }} />}
               </Box>
             </Box>
           </Box>
@@ -200,36 +204,32 @@ export default function RoleRow({
               ))}
             </Box>
           )}
-          <Box component="p" sx={{ m: 0, color: INK2, overflowWrap: 'anywhere' }}>{role.company}{pay ? ` · ${pay}` : ''}</Box>
-          <Box component="p" sx={{ m: 0, mt: 0.75, fontWeight: 600, overflowWrap: 'anywhere' }}>
-            {role.location ?? 'Location not listed'}
-            {arrangement && <Box component="span" sx={{ ml: 1, fontWeight: 500, fontSize: 12, px: 1, py: '1px', borderRadius: '999px', bgcolor: '#FFF1DC', color: '#8A4B00', whiteSpace: 'nowrap' }}>{arrangement}</Box>}
+          <Box component="p" sx={{ m: 0, color: INK2, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{role.company}{pay ? ` · ${pay}` : ''}</Box>
+          <Box sx={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', columnGap: 1, rowGap: '2px', mt: '2px', minWidth: 0 }}>
+            <Box component="span" sx={{ fontWeight: 600, minWidth: 0, maxWidth: '100%', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{role.location ?? 'Location not listed'}</Box>
+            {arrangement && <Box component="span" sx={{ fontWeight: 500, fontSize: 12, px: 1, py: '1px', borderRadius: '999px', bgcolor: '#FFF1DC', color: '#8A4B00', whiteSpace: 'nowrap' }}>{arrangement}</Box>}
+            {pl && (
+              <Box component="span" sx={{ display: 'inline-flex', alignItems: 'flex-start', gap: 0.5, fontSize: 13, fontWeight: 600, color: pl.meets ? PRI_D : '#161A22', ...(pl.meets ? {} : { border: `1px dashed ${EDGE}`, borderRadius: '999px', px: 1 }) }}>
+                {pl.meets ? <PushPinIcon aria-hidden sx={{ fontSize: 15, mt: '2px', flex: 'none' }} /> : <PushPinOutlinedIcon aria-hidden sx={{ fontSize: 15, mt: '2px', flex: 'none' }} />}
+                <span>{pl.text}</span>
+              </Box>
+            )}
             {locStated.length > 0 && (locHit.length > 0
-              ? <Box component="span" sx={{ fontWeight: 400, fontSize: 12, color: OK }}> ✓ in your locations ({locHit.join(', ')})</Box>
-              : <Box component="span" sx={{ fontWeight: 400, fontSize: 12, color: INK2 }}> not in your stated locations</Box>)}
+              ? <Box component="span" sx={{ fontWeight: 400, fontSize: 12, color: OK }}>✓ in your locations ({locHit.join(', ')})</Box>
+              : <Box component="span" sx={{ fontWeight: 400, fontSize: 12, color: INK2 }}>not in your stated locations</Box>)}
             {recent > 0 && (
-              <Box component="span" title="This also affects the order." sx={{ fontWeight: 400, fontSize: 12, color: INK2 }}> · {recent} other {recent === 1 ? 'recruiter' : 'recruiters'} in the last {windowDays} days</Box>
+              <Box component="span" title="This also affects the order." sx={{ fontWeight: 400, fontSize: 12, color: INK2 }}>{recent} other {recent === 1 ? 'recruiter' : 'recruiters'} in the last {windowDays} days</Box>
             )}
           </Box>
-          {pl && (
-            <Box component="p" sx={{ m: 0, mt: 0.5, display: 'flex', alignItems: 'flex-start', gap: 0.5, fontSize: 13, fontWeight: 600, color: pl.meets ? PRI_D : '#161A22' }}>
-              {pl.meets ? <PushPinIcon aria-hidden sx={{ fontSize: 15, mt: '2px', flex: 'none' }} /> : <PushPinOutlinedIcon aria-hidden sx={{ fontSize: 15, mt: '2px', flex: 'none' }} />}
-              <span>{pl.text}</span>
+
+          {showFit && (
+            // Each fact is one column; a column added as a last child joins the strip with no change here.
+            <Box sx={{ display: 'grid', gridAutoFlow: { sm: 'column' }, gridAutoColumns: { sm: 'minmax(0, 1fr)' }, gridTemplateColumns: { xs: 'repeat(2, minmax(0, 1fr))', sm: 'none' }, gap: '10px', mt: '10px', ml: '-8px' }}>
+              {strip.map((f) => <Fact key={f.group} f={f} ev={verdictOf(f.group)} busy={busy} onPress={(v) => press(f, v)} />)}
             </Box>
           )}
         </Box>
       </Box>
-
-      {showFit ? (
-        <Box
-          sx={{
-            display: 'grid', gridTemplateColumns: { xs: 'repeat(3, minmax(0, 1fr))', sm: `repeat(${strip.length}, minmax(0, 1fr))` },
-            gap: 1, pt: 1, pb: 1.5, pl: { xs: 1.25, sm: '44px' }, pr: 1.25,
-          }}
-        >
-          {strip.map((f) => <Fact key={f.group} f={f} ev={verdictOf(f.group)} busy={busy} onPress={(v) => press(f, v)} />)}
-        </Box>
-      ) : <Box sx={{ height: 12 }} />}
     </Box>
   );
 }

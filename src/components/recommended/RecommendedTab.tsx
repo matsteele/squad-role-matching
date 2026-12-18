@@ -6,12 +6,16 @@ import Button from '@mui/material/Button';
 import Skeleton from '@mui/material/Skeleton';
 import Typography from '@mui/material/Typography';
 import useMediaQuery from '@mui/material/useMediaQuery';
+import ShoppingCartOutlinedIcon from '@mui/icons-material/ShoppingCartOutlined';
+import CartPanel from '../cart/CartPanel';
+import { useCartContext } from '../cart/useCart';
+import { ANNOUNCE, announce } from '../cart/fly';
 import type { RankResponse, RecruiterDetail, RecruiterSummary } from '@/app/_data/types';
 import MatchLine, { type LineDot, type RangeWindow } from './MatchLine';
 import RoleRow from './RoleRow';
 import { type PinBarProps } from './PinBar';
 import type { LevelProps } from './LevelLine';
-import type { useFeedback } from './useFeedback';
+import { bookmarkedIds, sameIds, toggleBookmark, type useFeedback } from './useFeedback';
 import { DEFAULT_RANGE, MORE, clampRange, include, more, snapPlaces, type Range } from './range';
 
 export interface RecommendedState {
@@ -20,10 +24,12 @@ export interface RecommendedState {
   data: RankResponse | null;
   loading: boolean;
   error: string | null;
-  /** Changes each time the list is re-ranked from "Update my list" (drives the dots' glide). */
+  /** Changes each time the list is re-ranked (drives the dots' glide). */
   token: number;
   /** One line saying what the last update did. */
   notice: string | null;
+  /** What the last re-rank from "Re-rank with my bookmarks" changed; shown in the cart column only. */
+  bookmarkNotice?: string | null;
 }
 
 const INK2 = '#4E5665';
@@ -39,6 +45,9 @@ const Row = memo(RoleRow, (a, b) =>
 const SEEN_PX = 120;
 /** From this window width the match line becomes a sticky rail beside the cards. */
 const RAIL_MIN = 1000;
+/** From this width the cart is a column beside the cards; below it a "Cart (n)" button opens it as a drop-down. */
+const CART_COL_MIN = 1200;
+const DROP_MIN = 600;
 
 function Skeletons() {
   return (
@@ -65,7 +74,7 @@ export default function RecommendedTab({
   /** Show this role's card, growing the list to reach it. `n` changes on each request. */
   goTo: { roleId: string; n: number } | null;
   onRetry: () => void;
-  /** Re-rank with the recruiter's current good matches. */
+  /** Re-rank with the recruiter's current bookmarks. */
   onUpdate: () => void;
   /** Shown at the right end of the controls row. */
   actions?: ReactNode;
@@ -119,12 +128,11 @@ export default function RecommendedTab({
   useEffect(() => () => { if (selectTimer.current) clearTimeout(selectTimer.current); }, []);
 
   const passedIds = useMemo(() => new Set(fb.events.filter((e) => e.kind === 'pass' && e.roleId).map((e) => e.roleId as string)), [fb.events]);
-  const savedIds = useMemo(() => new Set(fb.events.filter((e) => e.kind === 'save' && e.roleId).map((e) => e.roleId as string)), [fb.events]);
-
-  const goodIds = useMemo(() => new Set(fb.events.filter((e) => e.kind === 'good_match' && e.roleId).map((e) => e.roleId as string)), [fb.events]);
-
+  const bmIds = useMemo(() => bookmarkedIds(fb.events), [fb.events]);
+  const bookmarkedSet = useMemo(() => new Set(bmIds), [bmIds]);
   const appliedGood = useMemo(() => new Set(data?.goodMatchRoleIds ?? []), [data]);
-  const pendingGood = goodIds.size !== appliedGood.size || [...goodIds].some((id) => !appliedGood.has(id));
+  // A bookmark added or removed since the last ranking. A pin or settings change ranks with the stored bookmarks too, which clears this.
+  const pendingGood = fb.loaded && !!data && !sameIds(bmIds, appliedGood);
 
   // Cards exist for every role, with its real place; the window says which are listed.
   const cards = useMemo(() => all.slice(range.from - 1, range.to), [all, range]);
@@ -178,9 +186,9 @@ export default function RecommendedTab({
     () => all.map((r, i) => {
       const place = i + 1;
       const listed = place >= range.from && place <= range.to;
-      return { roleId: r.roleId, title: r.title, company: r.company, location: r.location, score: r.score, place, order: listed || place <= NUMBERED ? place : null, passed: passedIds.has(r.roleId), saved: savedIds.has(r.roleId), good: goodIds.has(r.roleId), missesPin: !!r.pins && !r.meetsPins };
+      return { roleId: r.roleId, title: r.title, company: r.company, location: r.location, score: r.score, place, order: listed || place <= NUMBERED ? place : null, passed: passedIds.has(r.roleId), bookmarked: bookmarkedSet.has(r.roleId), missesPin: !!r.pins && !r.meetsPins };
     }),
-    [all, range, passedIds, savedIds, goodIds],
+    [all, range, passedIds, bookmarkedSet],
   );
 
   const pinsOn = !!all[0]?.pins;
@@ -222,6 +230,59 @@ export default function RecommendedTab({
     }
   });
 
+  const cart = useCartContext();
+  const cartCol = useMediaQuery(`(min-width:${CART_COL_MIN}px)`);
+  const dropWide = useMediaQuery(`(min-width:${DROP_MIN}px)`);
+  const [dropOpen, setDropOpen] = useState(false);
+  const cartBtn = useRef<HTMLButtonElement | null>(null);
+  const drop = useRef<HTMLDivElement | null>(null);
+  const closeAfter = useRef(false);
+  const [said, setSaid] = useState('');
+  const open = dropOpen && !cartCol;
+  const closeDrop = (focusButton = true) => { setDropOpen(false); if (focusButton) cartBtn.current?.focus(); };
+  useEffect(() => {
+    let t = 0;
+    const on = (e: Event) => { setSaid(''); t = window.setTimeout(() => setSaid((e as CustomEvent<string>).detail), 30); };
+    window.addEventListener(ANNOUNCE, on);
+    return () => { window.removeEventListener(ANNOUNCE, on); clearTimeout(t); };
+  }, []);
+  useEffect(() => {
+    if (!open) return;
+    const key = (e: KeyboardEvent) => { if (e.key === 'Escape') closeDrop(); };
+    const down = (e: PointerEvent) => {
+      const t = e.target as Node;
+      if (!drop.current?.contains(t) && !cartBtn.current?.contains(t)) setDropOpen(false);
+    };
+    document.addEventListener('keydown', key);
+    document.addEventListener('pointerdown', down);
+    return () => { document.removeEventListener('keydown', key); document.removeEventListener('pointerdown', down); };
+  }, [open]);
+  // Under 600px the drop-down closes by itself 1.2s after a re-rank shows its result.
+  useEffect(() => {
+    if (!closeAfter.current || !ranking.bookmarkNotice) return;
+    closeAfter.current = false;
+    if (!open || dropWide) return;
+    const t = setTimeout(() => closeDrop(), 1200);
+    return () => clearTimeout(t);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [ranking.token]);
+
+  const bmRoles = useMemo(() => {
+    const byId = new Map(all.map((r) => [r.roleId, r]));
+    return bmIds.map((id) => byId.get(id)).filter((r): r is NonNullable<typeof r> => !!r);
+  }, [all, bmIds]);
+  const panel = (inDrop: boolean) => (
+    <CartPanel
+      bookmarks={bmRoles}
+      onRemoveBookmark={async (r) => { await toggleBookmark(fb, r.roleId); announce(`Bookmark removed: ${r.title}`); }}
+      onRerank={() => { closeAfter.current = true; onUpdate(); }}
+      canRerank={pendingGood && !ranking.loading}
+      notice={ranking.bookmarkNotice ?? null}
+      onClose={inDrop ? () => closeDrop() : undefined}
+      onGoTo={inDrop ? () => closeDrop(false) : undefined}
+    />
+  );
+
   if (!recruiter) return <Typography color="text.secondary">Choose a recruiter to see recommendations.</Typography>;
 
   const p = detail?.id === recruiter.id ? detail.preferences : recruiter.preferences;
@@ -249,29 +310,42 @@ export default function RecommendedTab({
     <Box component="section" aria-labelledby="rec-h">
       <Box component="h2" id="rec-h" tabIndex={-1} sx={{ position: 'absolute', width: '1px', height: '1px', overflow: 'hidden', clip: 'rect(0 0 0 0)', whiteSpace: 'nowrap', m: 0, outline: 0 }}>Recommended for you</Box>
       {!personal && <Typography variant="body2" sx={{ color: INK2, mb: 1 }}>Nothing here is personal yet.{popularityOff ? ' Popularity is off, so there is little to order the roles by.' : ' Roles are ordered by what other recruiters picked.'}</Typography>}
-      <Box sx={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 1 }}>
+      <Box sx={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 1, position: 'relative' }}>
         {settings}
-        {actions && <Box sx={{ ml: 'auto', flex: 'none' }}>{actions}</Box>}
+        {(!cartCol || actions) && (
+          <Box sx={{ ml: 'auto', flex: 'none', display: 'flex', alignItems: 'center', gap: 1 }}>
+            {!cartCol && (
+              <Button
+                ref={cartBtn} data-cart-button variant="text" size="small" aria-expanded={open} aria-controls="cart-drop"
+                onClick={() => (open ? closeDrop() : setDropOpen(true))}
+                startIcon={<ShoppingCartOutlinedIcon />}
+                sx={{ color: '#4E5665', border: '1px solid #E3E6EC', px: 2, flex: 'none', '@media (pointer: coarse)': { minHeight: 40 } }}
+              >
+                Cart ({cart?.items.length ?? 0})
+              </Button>
+            )}
+            {actions}
+          </Box>
+        )}
+        {open && dropWide && (
+          <Box ref={drop} id="cart-drop" role="region" aria-label="Cart and bookmarks" sx={{ position: 'absolute', right: 0, top: 'calc(100% + 6px)', zIndex: 10, width: 360, maxWidth: '100%', maxHeight: 'calc(100vh - 120px)', overflowY: 'auto', bgcolor: '#fff', border: `1px solid ${LINE}`, borderRadius: '16px', boxShadow: '0 8px 24px rgba(22,26,34,0.16)', p: 2 }}>
+            {panel(true)}
+          </Box>
+        )}
       </Box>
+      {open && !dropWide && (
+        <Box ref={drop} id="cart-drop" role="region" aria-label="Cart and bookmarks" sx={{ mt: 1.5, bgcolor: '#fff', border: `1px solid ${LINE}`, borderRadius: '16px', p: 2 }}>
+          {panel(true)}
+        </Box>
+      )}
+      <Box role="status" aria-live="polite" sx={{ position: 'absolute', width: '1px', height: '1px', overflow: 'hidden', clip: 'rect(0 0 0 0)', whiteSpace: 'nowrap' }}>{said}</Box>
 
       {fb.error && <Alert severity="error" sx={{ mt: 1.5 }}>Could not save that: {fb.error}</Alert>}
 
-      {(pendingGood || ranking.notice) && (
-        <Box sx={{ mt: 2, display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 1.5 }}>
-          {pendingGood && (
-            <>
-              <Button variant="contained" size="small" disabled={ranking.loading} onClick={onUpdate} sx={{ bgcolor: '#6B3BF5', '&:hover': { bgcolor: '#5025D0' } }}>Update my list</Button>
-              <Typography variant="body2" sx={{ color: INK2 }}>
-                {goodIds.size > 0 ? `${goodIds.size} good ${goodIds.size === 1 ? 'match' : 'matches'} to use` : 'A good match was removed'}
-              </Typography>
-            </>
-          )}
-          {!pendingGood && ranking.notice && <Typography variant="body2" role="status" sx={{ color: INK2 }}>{ranking.notice}</Typography>}
-        </Box>
-      )}
+      {ranking.notice && <Typography variant="body2" role="status" sx={{ mt: 2, color: INK2 }}>{ranking.notice}</Typography>}
       {!wide && <Box sx={{ mt: 2 }}>{line(false)}</Box>}
 
-      <Box sx={wide ? { display: 'grid', gridTemplateColumns: '232px minmax(0, 1fr)', columnGap: 3, alignItems: 'start', mt: 2 } : undefined}>
+      <Box sx={wide ? { display: 'grid', gridTemplateColumns: cartCol ? '232px minmax(0, 1fr) 240px' : '232px minmax(0, 1fr)', columnGap: 3, alignItems: 'start', mt: 2 } : undefined}>
         {wide && (
           <Box ref={railBox} sx={{ position: 'sticky', top: 16, height: 'min(640px, calc(100vh - 32px))' }}>{line(true)}</Box>
         )}
@@ -319,6 +393,9 @@ export default function RecommendedTab({
           </>
         )}
         </Box>
+        {cartCol && (
+          <Box sx={{ position: 'sticky', top: 12, maxHeight: 'calc(100vh - 24px)', overflowY: 'auto', bgcolor: '#fff', border: `1px solid ${LINE}`, borderRadius: '16px', p: 2 }}>{panel(false)}</Box>
+        )}
       </Box>
     </Box>
   );

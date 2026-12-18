@@ -38,3 +38,27 @@ export function parseWeights(v: unknown): SignalWeights | null {
 export function isDefault(w: SignalWeights | null | undefined): boolean {
   return !w || WEIGHT_GROUPS.every((g) => (w[g] ?? 'normal') === 'normal');
 }
+
+/** Anything with per-group contributions, e.g. a ranked role from /api/rank. */
+export interface WithContributions { signals?: Partial<Record<WeightGroup, { contribution: number }>> }
+
+const FIT_GROUPS: WeightGroup[] = ['semantic', 'skills', 'track_record', 'preferences', 'company'];
+
+/**
+ * What a recruiter can still choose, decided from the data. `applied` are the weights the roles were ranked with: contributions already include them,
+ * so a group that is Off there is always 0 and says nothing about whether it has anything to weigh.
+ * A group has nothing to weigh when its contribution is the same for every role while its applied step is not Off.
+ * When no fit group has anything to weigh (or all are Off), only popularity orders the list, so it cannot be turned Off.
+ */
+export function weighable(roles: WithContributions[], applied: SignalWeights | null | undefined): { idle: Set<WeightGroup>; popularityLocked: boolean; fitIdle: boolean } {
+  const idle = new Set<WeightGroup>();
+  if (roles.length < 2) return { idle, popularityLocked: false, fitIdle: false };
+  const stepOf = (g: WeightGroup) => applied?.[g] ?? 'normal';
+  for (const g of WEIGHT_GROUPS) {
+    if (stepOf(g) === 'off') continue;
+    const first = roles[0].signals?.[g]?.contribution ?? 0;
+    if (roles.every((r) => Math.abs((r.signals?.[g]?.contribution ?? 0) - first) < 1e-9)) idle.add(g);
+  }
+  const fitless = FIT_GROUPS.every((g) => idle.has(g) || stepOf(g) === 'off');
+  return { idle, popularityLocked: fitless && stepOf('popularity') !== 'off', fitIdle: FIT_GROUPS.every((g) => idle.has(g)) };
+}

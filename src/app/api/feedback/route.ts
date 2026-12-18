@@ -178,7 +178,7 @@ export async function POST(req: Request) {
         const [{ id }] = await tx<{ id: string }[]>`
           insert into matching.recommendation_event
             (list_id, recruiter_id, role_id, kind, position, ranker, as_of, reason, fact_group, verdict, undoes, level, pin_group, pin_value,
-             weights)
+             weights, role_ids)
           values (${r.listId}, ${recruiterId}, ${r.roleId}, ${r.kind}, ${r.position}, ${r.ranker}, ${r.asOf}, ${r.reason}, ${r.factGroup}, ${r.verdict}, ${r.undoes}, ${r.level}, ${r.pinGroup}, ${r.pinValue},
              ${r.weights ? sql.json(r.weights as never) : null}, ${r.roleIds})
           returning id`;

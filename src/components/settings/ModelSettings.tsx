@@ -1,14 +1,17 @@
 'use client';
-// Matching Model Settings: pins and how much each signal counts, in a popover from 600px and a sheet below.
-// Above the cards only the button and one removable chip per active pin and per changed signal.
-import { useId, useRef, useState } from 'react';
+// Matching Model Settings: one button at the right end of the pin row. The panel holds the pins, how much each signal counts, and how the model performs.
+// A popover from 600px, a full-screen sheet below.
+import { useCallback, useId, useMemo, useRef } from 'react';
 import Box from '@mui/material/Box';
-import Drawer from '@mui/material/Drawer';
+import Dialog from '@mui/material/Dialog';
 import Popover from '@mui/material/Popover';
 import useMediaQuery from '@mui/material/useMediaQuery';
-import CloseIcon from '@mui/icons-material/Close';
 import TuneIcon from '@mui/icons-material/Tune';
-import { STEPS, WEIGHT_GROUPS, type SignalWeights, type WeightGroup, type WeightStep } from '@/matching/signalWeights';
+import type { RankResponse } from '@/app/_data/types';
+import PinBar, { type PinBarProps } from '@/components/recommended/PinBar';
+import type { PerformanceState } from '@/components/performance/PerformanceTab';
+import { STEPS, WEIGHT_GROUPS, weighable, type SignalWeights, type WeightGroup, type WeightStep } from '@/matching/signalWeights';
+import HowItPerforms from './HowItPerforms';
 
 const INK2 = '#4E5665';
 const LINE = '#E3E6EC';
@@ -34,27 +37,40 @@ export interface ModelSettingsProps {
   onReset: () => void;
   /** The line saying what the last change did. */
   notice: string | null;
-  /** No list yet: nothing to change. */
   disabled?: boolean;
+  /** The current ranking, for what each signal can still do and the "About the model" numbers. */
+  ranking: RankResponse | null;
+  pinBar: PinBarProps;
+  perf: PerformanceState;
+  onRetryPerf: () => void;
+  open: boolean;
+  /** Which part the panel is at when it opens or a jump link is used. */
+  part: 'settings' | 'performance';
+  onOpenChange: (open: boolean, part: 'settings' | 'performance') => void;
 }
 
-function Segmented({ group, value, onChange, disabled }: { group: WeightGroup; value: WeightStep; onChange: (s: WeightStep) => void; disabled?: boolean }) {
+const NO_HISTORY = 'You have no history yet, so popularity is all there is to order by. The other signals start to count once you have worked a role.';
+const PERF_ID = 'panel-performance';
+const link = { font: 'inherit', fontSize: 14, fontWeight: 600, color: PRI_D, bgcolor: 'transparent', border: 0, minHeight: 36, [coarse]: { minHeight: 44 }, px: 0.5, cursor: 'pointer', textDecoration: 'underline', '&:focus-visible': { outline: `2px solid ${PRI}`, outlineOffset: 2 } } as const;
+
+function Segmented({ group, value, onChange, disabled, locked, describedBy }: { group: WeightGroup; value: WeightStep; onChange: (s: WeightStep) => void; disabled?: boolean; /** Steps that cannot be picked now. */ locked?: (s: WeightStep) => boolean; describedBy?: string }) {
   const name = useId();
   const steps = STEPS[group];
   return (
-    <Box role="radiogroup" aria-label={SIGNALS[group].label} sx={{ display: 'flex', border: `1px solid #8A93A3`, borderRadius: '10px', overflow: 'hidden', width: '100%', maxWidth: 300 }}>
+    <Box role="radiogroup" aria-label={SIGNALS[group].label} aria-describedby={describedBy} sx={{ display: 'flex', border: `1px solid #8A93A3`, borderRadius: '10px', overflow: 'hidden', width: '100%', maxWidth: 300 }}>
       {steps.map((s, i) => {
         const on = s === value;
+        const off = !!disabled || !!locked?.(s);
         return (
           <Box
             key={s} component="label"
             sx={{
-              flex: 1, position: 'relative', display: 'grid', placeItems: 'center', minHeight: 36, [coarse]: { minHeight: 44 }, fontSize: 14, fontWeight: on ? 600 : 400, cursor: disabled ? 'default' : 'pointer',
-              bgcolor: on ? PRI_L : '#fff', color: on ? PRI_D : '#161A22', borderLeft: i ? `1px solid ${LINE}` : 0, boxShadow: on ? `inset 0 0 0 2px ${PRI}` : 'none', opacity: disabled ? 0.6 : 1,
+              flex: 1, position: 'relative', display: 'grid', placeItems: 'center', minHeight: 36, [coarse]: { minHeight: 44 }, fontSize: 14, fontWeight: on ? 600 : 400, cursor: off ? 'default' : 'pointer',
+              bgcolor: on ? PRI_L : '#fff', color: on ? PRI_D : '#161A22', borderLeft: i ? `1px solid ${LINE}` : 0, boxShadow: on ? `inset 0 0 0 2px ${PRI}` : 'none', opacity: off ? 0.6 : 1,
               '&:hover': { bgcolor: on ? PRI_L : '#F6F4FC' }, '&:has(input:focus-visible)': { outline: `2px solid ${PRI}`, outlineOffset: -2 },
             }}
           >
-            <Box component="input" type="radio" name={name} value={s} checked={on} disabled={disabled} onChange={() => onChange(s)} sx={{ position: 'absolute', inset: 0, opacity: 0, m: 0, cursor: 'inherit' }} />
+            <Box component="input" type="radio" name={name} value={s} checked={on} disabled={off} onChange={() => onChange(s)} sx={{ position: 'absolute', inset: 0, opacity: 0, m: 0, cursor: 'inherit' }} />
             {STEP_LABEL[s]}
           </Box>
         );
@@ -63,72 +79,111 @@ function Segmented({ group, value, onChange, disabled }: { group: WeightGroup; v
   );
 }
 
-export default function ModelSettings({ weights, onStep, onReset, notice, disabled }: ModelSettingsProps) {
-  const [open, setOpen] = useState(false);
+export default function ModelSettings({ weights, onStep, onReset, notice, disabled, ranking, pinBar, perf, onRetryPerf, open, part, onOpenChange }: ModelSettingsProps) {
   const popover = useMediaQuery('(min-width:600px)', { noSsr: true });
   const btn = useRef<HTMLButtonElement | null>(null);
+  const body = useRef<HTMLDivElement | null>(null);
+  const partRef = useRef(part);
+  partRef.current = part;
   const changed = WEIGHT_GROUPS.filter((g) => stepOf(weights, g) !== 'normal');
-  const row = (g: WeightGroup) => (
-    <Box key={g} role="group" aria-labelledby={`sig-${g}`} sx={{ display: 'grid', gap: 0.75, py: 1.25, borderBottom: `1px solid ${LINE}`, gridTemplateColumns: { xs: '1fr', sm: 'minmax(0, 1fr) 280px' }, alignItems: 'center', columnGap: 2 }}>
-      <Box sx={{ minWidth: 0 }}>
-        <Box id={`sig-${g}`} sx={{ fontWeight: 600, fontSize: 15 }}>{SIGNALS[g].label}</Box>
-        <Box sx={{ fontSize: 13, color: INK2 }}>{SIGNALS[g].text}</Box>
-      </Box>
-      <Segmented group={g} value={stepOf(weights, g)} onChange={(s) => onStep(g, s)} disabled={disabled} />
-    </Box>
-  );
+  const { idle, popularityLocked, fitIdle } = useMemo(() => weighable(ranking?.results ?? [], ranking?.signalWeights), [ranking]);
+  const noteId = useId();
+  const reduce = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const jump = (to: 'settings' | 'performance') => {
+    onOpenChange(true, to);
+    const b = body.current;
+    const el = b?.querySelector<HTMLElement>(to === 'performance' ? `#${PERF_ID}` : '#panel-settings');
+    if (b && el) b.scrollTo({ top: to === 'settings' ? 0 : el.offsetTop, behavior: reduce() ? 'auto' : 'smooth' });
+  };
+  // The body mounts after the panel opens; a link with ?tab=performance scrolls to the second part once it is there.
+  const bodyRef = useCallback((el: HTMLDivElement | null) => {
+    body.current = el;
+    if (el && partRef.current === 'performance') requestAnimationFrame(() => { const t = el.querySelector<HTMLElement>(`#${PERF_ID}`); if (t) el.scrollTop = t.offsetTop; });
+  }, []);
 
-  const body = (
-    <Box sx={{ p: 2, overflowY: 'auto', overscrollBehavior: 'contain' }}>
-      <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', mb: 0.5 }}>
-        <Box component="h2" id="settings-h" sx={{ fontSize: 18, fontWeight: 600, m: 0 }}>Matching Model Settings</Box>
-        {!popover && (
-          <Box component="button" type="button" aria-label="Close settings" onClick={() => setOpen(false)} sx={{ width: 40, height: 40, mr: -1, display: 'grid', placeItems: 'center', bgcolor: 'transparent', border: 0, borderRadius: '50%', cursor: 'pointer', color: INK2, '&:focus-visible': { outline: `2px solid ${PRI}` } }}>
-            <CloseIcon sx={{ fontSize: 20 }} />
-          </Box>
-        )}
+  const row = (g: WeightGroup) => {
+    const gIdle = idle.has(g);
+    return (
+      <Box key={g} role="group" aria-labelledby={`sig-${g}`} sx={{ display: 'grid', gap: 0.75, py: 1.25, borderBottom: `1px solid ${LINE}`, gridTemplateColumns: { xs: '1fr', sm: 'minmax(0, 1fr) 280px' }, alignItems: 'center', columnGap: 2 }}>
+        <Box sx={{ minWidth: 0 }}>
+          <Box id={`sig-${g}`} sx={{ fontWeight: 600, fontSize: 15 }}>{SIGNALS[g].label}</Box>
+          <Box sx={{ fontSize: 13, color: INK2 }}>{SIGNALS[g].text}</Box>
+          {gIdle && !fitIdle && <Box sx={{ fontSize: 13, color: INK2 }}>Every role scores the same here, so this cannot move your list.</Box>}
+          {g === 'popularity' && <Box sx={{ fontSize: 13, color: INK2 }}>Off orders your list by fit alone.</Box>}
+        </Box>
+        <Segmented
+          group={g} value={stepOf(weights, g)} onChange={(s) => onStep(g, s)} disabled={disabled || gIdle}
+          locked={g === 'popularity' && popularityLocked ? (s) => s === 'off' : undefined}
+          describedBy={(fitIdle && gIdle) || (g === 'popularity' && popularityLocked) ? noteId : undefined}
+        />
       </Box>
-      <Box component="p" sx={{ m: 0, fontSize: 14, color: INK2 }}>This changes your list only. It does not retrain the model, and we have not tested whether it picks better roles.</Box>
-      <Box role="status" sx={{ m: 0, mt: 1, minHeight: 20, fontSize: 14, fontWeight: 600 }}>{notice}</Box>
+    );
+  };
 
-      <Box component="h3" sx={{ fontSize: 15, fontWeight: 600, m: 0, mt: 1 }}>How much each signal counts</Box>
-      <Box sx={{ borderTop: `1px solid ${LINE}`, mt: 1 }}>{WEIGHT_GROUPS.map(row)}</Box>
-      <Box sx={{ mt: 1.5 }}>
-        <Box
-          component="button" type="button" disabled={changed.length === 0 || disabled} onClick={onReset}
-          sx={{ font: 'inherit', fontSize: 14, fontWeight: 600, minHeight: 36, [coarse]: { minHeight: 44 }, px: 2, borderRadius: '999px', border: `1px solid #8A93A3`, bgcolor: '#fff', color: '#161A22', cursor: 'pointer', '&:hover:not(:disabled)': { bgcolor: '#F6F4FC' }, '&:disabled': { color: '#6B7280', borderColor: LINE, cursor: 'default' }, '&:focus-visible': { outline: `2px solid ${PRI}`, outlineOffset: 2 } }}
-        >
-          Back to the model&apos;s own weights
+  const content = (
+    <>
+      <Box sx={{ px: 2, pt: 2, pb: 1, borderBottom: `1px solid ${LINE}`, flex: 'none' }}>
+        <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 1 }}>
+          <Box component="h2" id="settings-h" sx={{ fontSize: 18, fontWeight: 600, m: 0 }}>Matching Model Settings</Box>
+          {!popover && (
+            <Box component="button" type="button" onClick={() => onOpenChange(false, 'settings')} sx={{ font: 'inherit', fontSize: 15, fontWeight: 600, color: PRI_D, minHeight: 44, minWidth: 44, px: 1.5, mr: -1, bgcolor: 'transparent', border: 0, borderRadius: '999px', cursor: 'pointer', '&:focus-visible': { outline: `2px solid ${PRI}` } }}>Done</Box>
+          )}
+        </Box>
+        <Box component="nav" aria-label="Parts of this panel" sx={{ display: 'flex', gap: 1.5, ml: -0.5 }}>
+          <Box component="button" type="button" onClick={() => jump('settings')} sx={link}>Settings</Box>
+          <Box component="button" type="button" onClick={() => jump('performance')} sx={link}>How it performs</Box>
         </Box>
       </Box>
-    </Box>
+      <Box ref={bodyRef} sx={{ p: 2, overflowY: 'auto', overflowX: 'hidden', overscrollBehavior: 'contain', position: 'relative', flex: '1 1 auto', minHeight: 0 }}>
+        <Box id="panel-settings" component="section" aria-label="Settings">
+          <Box component="p" sx={{ m: 0, fontSize: 14, color: INK2 }}>This changes your list only. It does not retrain the model, and we have not tested whether it picks better roles.</Box>
+          <Box role="status" sx={{ m: 0, mt: 1, minHeight: 20, fontSize: 14, fontWeight: 600 }}>{notice}</Box>
+
+          <Box component="h3" sx={{ fontSize: 15, fontWeight: 600, m: 0, mt: 1 }}>Pins</Box>
+          <Box sx={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 1, mt: 1 }}><PinBar {...pinBar} /></Box>
+
+          <Box component="h3" sx={{ fontSize: 15, fontWeight: 600, m: 0, mt: 2.5 }}>How much each signal counts</Box>
+          {(fitIdle || popularityLocked) && <Box id={noteId} sx={{ mt: 0.5, fontSize: 14, color: INK2 }}>{NO_HISTORY}</Box>}
+          <Box sx={{ borderTop: `1px solid ${LINE}`, mt: 1 }}>{WEIGHT_GROUPS.map(row)}</Box>
+          <Box sx={{ mt: 1.5 }}>
+            <Box
+              component="button" type="button" disabled={changed.length === 0 || disabled} onClick={onReset}
+              sx={{ font: 'inherit', fontSize: 14, fontWeight: 600, minHeight: 36, [coarse]: { minHeight: 44 }, px: 2, borderRadius: '999px', border: `1px solid #8A93A3`, bgcolor: '#fff', color: '#161A22', cursor: 'pointer', '&:hover:not(:disabled)': { bgcolor: '#F6F4FC' }, '&:disabled': { color: '#6B7280', borderColor: LINE, cursor: 'default' }, '&:focus-visible': { outline: `2px solid ${PRI}`, outlineOffset: 2 } }}
+            >
+              Back to the model&apos;s own weights
+            </Box>
+          </Box>
+        </Box>
+        <Box id={PERF_ID} sx={{ mt: 4, pt: 3, borderTop: `1px solid ${LINE}` }}>
+          <HowItPerforms ranking={ranking} perf={perf} onRetry={onRetryPerf} />
+        </Box>
+      </Box>
+    </>
   );
 
+  const close = () => onOpenChange(false, 'settings');
   const paper = { role: 'dialog', 'aria-labelledby': 'settings-h' } as const;
   return (
     <>
       <Box
-        component="button" type="button" ref={btn} aria-haspopup="dialog" aria-expanded={open} onClick={() => setOpen(true)}
-        sx={{ font: 'inherit', fontSize: 14, fontWeight: changed.length ? 600 : 500, display: 'inline-flex', alignItems: 'center', gap: 0.75, maxWidth: '100%', minHeight: 36, [coarse]: { minHeight: 44 }, px: 1.75, borderRadius: '999px', border: `1px solid ${changed.length ? PRI : '#8A93A3'}`, bgcolor: changed.length ? PRI_L : '#fff', color: changed.length ? PRI_D : '#161A22', cursor: 'pointer', '&:hover': { bgcolor: changed.length ? PRI_L : '#F6F4FC' }, '&:focus-visible': { outline: `2px solid ${PRI}`, outlineOffset: 2 } }}
+        component="button" type="button" ref={btn} aria-haspopup="dialog" aria-expanded={open} onClick={() => onOpenChange(true, 'settings')}
+        sx={{ font: 'inherit', fontSize: 14, fontWeight: changed.length ? 600 : 500, display: 'inline-flex', alignItems: 'center', gap: 0.75, maxWidth: 'calc(100vw - 32px)', minHeight: 36, [coarse]: { minHeight: 44 }, px: 1.75, borderRadius: '999px', border: `1px solid ${changed.length ? PRI : '#8A93A3'}`, bgcolor: changed.length ? PRI_L : '#fff', color: changed.length ? PRI_D : '#161A22', cursor: 'pointer', '&:hover': { bgcolor: changed.length ? PRI_L : '#F6F4FC' }, '&:focus-visible': { outline: `2px solid ${PRI}`, outlineOffset: 2 } }}
       >
         <TuneIcon sx={{ fontSize: 18, flex: 'none' }} aria-hidden />
-        <Box component="span" sx={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>Matching Model Settings{changed.length ? `: ${changed.length} changed` : ''}</Box>
+        <Box component="span" sx={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>Matching Model Settings{changed.length ? ` (${changed.length} changed)` : ''}</Box>
       </Box>
       {popover ? (
         <Popover
-          open={open} anchorEl={btn.current} onClose={() => setOpen(false)} transitionDuration={0}
-          anchorOrigin={{ vertical: 'bottom', horizontal: 'left' }} transformOrigin={{ vertical: 'top', horizontal: 'left' }}
-          slotProps={{ paper: { ...paper, sx: { mt: 1, width: 520, maxWidth: 'calc(100vw - 32px)', maxHeight: 'calc(100vh - 96px)', borderRadius: '16px', display: 'flex', flexDirection: 'column' } } }}
+          open={open} anchorEl={btn.current} onClose={close} transitionDuration={0}
+          anchorOrigin={{ vertical: 'bottom', horizontal: 'right' }} transformOrigin={{ vertical: 'top', horizontal: 'right' }}
+          slotProps={{ paper: { ...paper, sx: { mt: 1, width: 560, maxWidth: 'calc(100vw - 32px)', maxHeight: 'calc(100vh - 32px)', borderRadius: '16px', display: 'flex', flexDirection: 'column', overflow: 'hidden' } } }}
         >
-          {body}
+          {content}
         </Popover>
       ) : (
-        <Drawer
-          anchor="bottom" open={open} onClose={() => setOpen(false)} transitionDuration={0}
-          slotProps={{ paper: { ...paper, sx: { maxHeight: '90vh', borderRadius: '16px 16px 0 0', display: 'flex', flexDirection: 'column' } } }}
-        >
-          {body}
-        </Drawer>
+        <Dialog fullScreen open={open} onClose={close} transitionDuration={0} slotProps={{ paper }}>
+          {content}
+        </Dialog>
       )}
     </>
   );

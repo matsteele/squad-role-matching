@@ -50,7 +50,7 @@ export default function PickRow({ rank, title, company, note, hit, pick }: PickR
           (pick.strong ? (
             <Chip size="small" label="Strong pick" sx={{ ...chipSx, ...agreeSx }} />
           ) : (
-            <Chip size="small" label="Other pick" sx={{ ...chipSx, bgcolor: 'transparent', border: '1px solid #DFE3E9' }} />
+            <Chip size="small" label="Weak pick" sx={{ ...chipSx, bgcolor: 'transparent', border: '1px solid #DFE3E9' }} />
           ))}
       </Box>
     </Paper>

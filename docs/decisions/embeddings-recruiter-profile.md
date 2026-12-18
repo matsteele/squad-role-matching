@@ -6,7 +6,7 @@ State: chosen. Decider: Mat Steele. Raised 18 Dec 2026.
 
 Decision [0001](0001-ranker-approach.md) compares a role against the roles a recruiter worked, not against their profile text. That needs a rule for turning past roles into a recruiter representation, and a rule for scoring a candidate role against it.
 
-History comes from `loadHistoryBefore(asOf)`: events in `matching.interaction_event` with `at < asOf` (decision [0004](0004-as-of-history-and-leakage-rules.md)). 86 recruiters have history before 2026, with a median of 58 roles. 37 of the 111 test recruiters have none.
+History comes from `loadHistoryBefore(asOf)`: events in `matching.interaction_event` with `at < asOf` (decision [0004](0004-as-of-history-and-leakage-rules.md)). 86 recruiters have history before 2026, with a median of 59 roles. 29 of the 61 headline test recruiters have none.
 
 ## Options: the profile
 
@@ -43,32 +43,44 @@ Score: centroid and nearest are both registered as rankers (`semantic`, `semanti
 
 - Outcome weights look like a better profile and are a leak. A pair first touched in December can reach a client in February, and the flag shows it.
 - The lagged bonus is leak-free but costs a query and a judgment call on weights. The hybrid learns outcome weights from data, which is the better place for them.
-- 41 test positives are roles saved before the holdout. Without the exclusion each would score 1.0 against itself, which is a "you saved this" signal, not similarity.
+- Some test positives are roles saved before the holdout (41 when this was decided, 6 with Squad's own roles excluded). Without the exclusion each would score 1.0 against itself, which is a "you saved this" signal, not similarity.
 - A reason that says "where you reached the client" would state an undated fact. "Submitted to" and "saved" are dated events before `asOf`.
-- Semantic-only is not a cold-start answer. For 37 of 111 test recruiters it has nothing to say, and the harness's tie-break orders their list. The hybrid's preference features cover those recruiters.
+- Semantic-only is not a cold-start answer. For 29 of 61 headline recruiters (30 of 102 on all roles) it has nothing to say, and the harness's tie-break orders their list. The hybrid's preference features cover those recruiters.
 - Registering both scores costs one line and lets the eval choose.
 
-## Eval result (18 Dec 2026, holdout from 1 Jan 2026)
+## Eval result (18 Dec 2026, corrected)
 
-Raw embeddings did not work. `semantic` (centroid) scored below random on the 245 existing roles (R@10 any 0.029 vs 0.067). Every role embedding shares a large common component. A recruiter with broad history gets a centroid near the corpus mean, so the score rewards generic roles. The fix is to subtract the mean role vector and renormalize before scoring (`centerVectors`, on by default in `loadSemanticIndex`).
+Semantic similarity is one input to the hybrid, not a ranker to ship alone. On the headline table it loses to popularity on "any" and is level with it on "strong".
 
-| Ranker | R@10 strong, 299 roles | R@10 any, 299 roles | R@10 strong, 245 existing | R@10 any, 245 existing |
+R@10 on the holdout (1 Jan to 9 Mar 2026), Squad's own roles excluded, `npm run eval`:
+
+| Ranker | Headline strong | Headline any | All roles strong | All roles any |
 | --- | --- | --- | --- | --- |
-| popularity | 0.052 | 0.095 | 0.080 | 0.142 |
-| random | 0.045 | 0.062 | 0.075 | 0.067 |
-| semantic, raw vectors | 0.068 | 0.043 | 0.034 | 0.029 |
-| semantic, centered (registered) | 0.105 | 0.131 | 0.277 | 0.334 |
-| semantic-nearest, centered | 0.042 | 0.039 | 0.056 | 0.067 |
+| popularity | 0.175 | 0.378 | 0.074 | 0.115 |
+| random | 0.081 | 0.108 | 0.041 | 0.058 |
+| semantic | 0.166 | 0.181 | 0.118 | 0.133 |
+| semantic-nearest | 0.101 | 0.181 | 0.055 | 0.045 |
+| control: longest description first | 0.158 | 0.176 | 0.082 | 0.254 |
+| control: shuffled profiles, mean of 10 (range) | 0.138 (0.101 to 0.172) | 0.147 (0.116 to 0.196) | 0.092 (0.072 to 0.114) | 0.085 (0.076 to 0.102) |
 
-Recruiters with pre-asOf history only (74 and 67): centered centroid R@10 any 0.183 on 299 roles and 0.48 on 245 existing roles, against popularity's 0.062 and 0.120. Recruiters with no history (37) score 0 throughout, as designed.
+Headline = 242 roles that existed at 1 Jan, 61 recruiters (39 with a strong label). All roles = 295 roles, 102 recruiters (66 strong). `npm run eval` prints one of the ten shuffles.
 
-Centroid beats nearest. With a median of 58 past roles, almost every candidate has some close past role, so the maximum flattens out. The centroid captures what a recruiter works on.
+**What the controls say**
 
-Checks on a result this large. The centering mean taken only over the 484 roles created before `asOf` scores higher (0.632 strong on existing roles, recruiters with history), so the mean is not the leak. History comes from `loadHistoryBefore(asOf)` (strict `<`). A candidate role is excluded from its own profile. About a third of test positives are at a company the recruiter worked before, so company repeat is part of the signal but not all of it. The residual risk is role text read as of the dump ([0004](0004-as-of-history-and-leakage-rules.md)). Flagged for review in the PR.
+- On the headline table semantic falls inside the shuffled range. Giving a recruiter someone else's history does about as well, so this table does not show personal fit.
+- On the all-roles table semantic beats all ten shuffles on both labels. For the 72 recruiters with history it scores 0.175 any, against 0.107 for shuffles and 0.068 for popularity. That is where the personal signal shows: new roles, known recruiters.
+- Description length alone matches semantic on the headline table and beats every ranker here on all roles, any label. Part of any content score may be "this role is fully written up". Compare every content-based ranker with this row.
+
+**Correction.** The first version of this record reported 0.334 any against popularity's 0.142. That was an artefact of Squad's own roles: 41 of 102 recruiters had only those roles as positives, and they made up 68 of semantic's 94 top-10 hits. The review found no leak of later events into history.
+
+**Centering.** Raw vectors score 0.066 any on the headline table, below random. Subtracting the mean role vector and renormalizing (`centerVectors`, on by default in `loadSemanticIndex`) gives 0.181. Centering was chosen after looking at this holdout, so the gain is optimistic until checked on another window.
+
+**Company repeat.** 24 of 26 semantic hits on the headline table are at a company the recruiter had worked before. The role text names the company, so semantic overlaps with the hybrid's company feature.
 
 ## Follow-ups
 
 - Outcome bonus with a 60-day lag (option C), if the hybrid shows outcomes carry signal.
 - Preference-text vectors for recruiters with no history (option D).
 - Recency decay on past roles. None in this version.
-- Report semantic metrics split by recruiters with and without history.
+- Center on the mean of roles in recruiters' history instead of all 540. It scored higher on this holdout, so it needs a validation window before it is adopted.
+- Control for description length before crediting content similarity.

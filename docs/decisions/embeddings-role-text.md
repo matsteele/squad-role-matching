@@ -30,7 +30,7 @@ A.
 
 **Re-runs.** Each row stores `sha256(model + text version + text)`. A run builds every role's text, compares hashes and embeds only missing or changed roles. Bumping the text version re-embeds everything. Requests go in batches of 100, written batch by batch, so a failed run keeps its progress.
 
-**Roles with no content.** 3 of 540 roles have no title and no content. They get no vector and score 0.
+**Roles with no content.** 3 of 540 roles have no title and no content. They get no vector. The semantic ranker puts them last for a recruiter with history.
 
 ## Why
 

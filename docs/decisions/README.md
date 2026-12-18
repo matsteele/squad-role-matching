@@ -10,6 +10,7 @@
 | [0301 hybrid-training-set](0301-hybrid-training-set.md) | Train on monthly snapshots built by the eval's own holdout code, existing roles only | Chosen |
 | [0302 logistic-model-and-reasons](0302-logistic-model-and-reasons.md) | Logistic regression; reasons are the largest feature contributions | Chosen |
 | [0303 hybrid-results-and-ablation](0303-hybrid-results-and-ablation.md) | How the hybrid does against the baselines and controls | Results |
+| [0304 signal-tests](0304-signal-tests.md) | Cleaner role text and candidate fit, tested against the shipped hybrid | Rules set |
 | [embeddings-role-text](embeddings-role-text.md) | One vector per role; comp, location and priority left out of the text | Chosen |
 | [embeddings-recruiter-profile](embeddings-recruiter-profile.md) | A recruiter is the grade-weighted mean of their past roles | Chosen |
 | [demo-compare](demo-compare.md) | Demo centers on a side-by-side compare of two rankers | Chosen |

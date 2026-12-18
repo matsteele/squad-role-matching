@@ -31,13 +31,13 @@ If the dump is already restored somewhere, set `DATABASE_URL` to that database a
 
 ### Without an OpenAI key
 
-The app still runs. The hybrid ranker compares roles by shared words (TF-IDF) instead of embeddings, so its order and scores differ from the results below. The "Semantic only" ranker returns an error. Everything else works the same. To add embeddings later, set the key in `.env`, run `npm run setup` again and restart the app.
+The app still runs. The hybrid ranker compares roles by shared words (TF-IDF) instead of embeddings, so its order and scores differ from the results below. `npm run eval` needs the embeddings, so run `npm run eval -- --only hybrid,popularity,random` instead. To add embeddings later, set the key in `.env`, run `npm run setup` again and restart the app.
 
 With a key, setup sends the text of 537 roles (title, company, skills, requirements, description) to OpenAI's `text-embedding-3-small`. No candidate or recruiter data is sent. That is about 470,000 tokens, roughly one US cent, and took about 10 seconds.
 
 ## What to look at
 
-1. **The app (Part 1).** It opens on "Recommended for you": open roles ranked for one recruiter, with how well each one matches and why. You can save a role, mark it "Not for me" with a reason, and say whether each match fact is right. The "How it performs" button opens the model details and test results. From there you can compare two rankers side by side (also at `/?tab=compare`).
+1. **The app (Part 1).** It opens on "Recommended for you": a line that places each open role from weaker to stronger match for one recruiter, then the role cards with the reasons. You can save a role, mark it "Not for me" with a reason, and say whether each match fact is right. The "All roles" table below is there for context. The "How it performs" button opens the model details and test results.
 2. **[The next version (Part 2)](docs/next-version.md).** What to build next, what data Squad would need to log, and how to tell whether it works.
 3. **[The design](docs/design.md).** What the data holds, the pipeline and the full evaluation.
 4. **[Decision records](docs/decisions/README.md).** One short record per choice, with the alternatives. It includes ideas that were tested and not adopted.

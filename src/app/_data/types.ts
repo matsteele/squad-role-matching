@@ -1,5 +1,6 @@
 // Response shapes for the demo UI's API routes. The seam between the data layer
 // (src/app/_data, src/app/api) and the page (src/app/page.tsx, src/components).
+import type { EvalReport } from '@/matching/eval/report';
 import type { Reason } from '@/matching/types';
 
 export type { Reason };
@@ -85,4 +86,13 @@ export interface RankerInfo {
 /** Body of every non-2xx API response. Unknown ranker -> 400, unknown recruiter -> 404. */
 export interface ApiError {
   error: string;
+}
+
+export interface PerformanceResponse {
+  /** One eval run on the headline table (see src/matching/eval/report.ts). */
+  report: EvalReport;
+  /** recruiterId -> name. An id with no row is absent: show a fallback. */
+  recruiters: Record<string, string>;
+  /** roleId -> title and company. An id with no row is absent: show a fallback. */
+  roles: Record<string, { title: string; company: string }>;
 }

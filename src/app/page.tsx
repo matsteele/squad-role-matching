@@ -6,7 +6,7 @@ import Button from '@mui/material/Button';
 import type { ApiError, Pin, PinOptionsResponse, PerformanceResponse, RankResponse, RecruiterDetail, RecruiterSummary } from '@/app/_data/types';
 import type { BrowseResponse } from '@/app/api/browse/route';
 import AboutDrawer from '@/components/AboutDrawer';
-import RecommendedTab, { POOL, type RecommendedState } from '@/components/recommended/RecommendedTab';
+import RecommendedTab, { type RecommendedState } from '@/components/recommended/RecommendedTab';
 import AllRoles, { type BrowseState } from '@/components/squad-shell/AllRoles';
 import { useFeedback } from '@/components/recommended/useFeedback';
 import { useAlerts } from '@/components/alerts/useAlerts';
@@ -152,7 +152,7 @@ function Matcher() {
   const ranked = selected && rec.recruiterId === selected.id ? rec.data : null;
   const all = useMemo(() => ranked?.results ?? [], [ranked]);
   const list = useMemo(
-    () => (ranked && selected ? { ranker: 'hybrid', asOf: ranked.asOf, roles: all.slice(0, POOL).map((r) => ({ roleId: r.roleId, position: r.rank })) } : null),
+    () => (ranked && selected ? { ranker: 'hybrid', asOf: ranked.asOf, roles: all.map((r) => ({ roleId: r.roleId, position: r.rank })) } : null),
     [ranked, selected, all],
   );
   const fb = useFeedback(selected?.id ?? null, list);

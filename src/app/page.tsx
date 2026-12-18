@@ -19,6 +19,7 @@ import type {
 } from '@/app/_data/types';
 import EmptyPrompt from '@/components/EmptyPrompt';
 import RankedList, { type Column } from '@/components/RankedList';
+import InfoOutlinedIcon from '@mui/icons-material/InfoOutlined';
 import Skeleton from '@mui/material/Skeleton';
 import { CompareSelect, RankerSelect } from '@/components/RankerSelect';
 import RecruiterContext from '@/components/RecruiterContext';
@@ -232,9 +233,14 @@ function Matcher() {
   const results = (() => {
     if (!recruiterId) return null;
     const note = coldStart && (
-      <Alert severity="info" variant="outlined" sx={{ mb: 2 }}>
-        No history or stated preferences: this list is ordered by role priority only.
-      </Alert>
+      <Box
+        sx={{ bgcolor: '#EEF1FC', color: '#24369C', borderRadius: 2, px: 1.5, py: 1, mb: 2, display: 'flex', gap: 1, alignItems: 'flex-start' }}
+      >
+        <InfoOutlinedIcon sx={{ fontSize: 16, mt: '2px', flexShrink: 0 }} />
+        <Typography variant="body2" component="span">
+          No history or stated preferences: this list is ordered by role priority only.
+        </Typography>
+      </Box>
     );
     if (columns.length === 1) {
       return (
@@ -309,30 +315,34 @@ function Matcher() {
     ) : null;
 
   return (
-    <Container maxWidth="xl" sx={{ px: { xs: 2, md: 3 }, py: 2 }}>
-      <Stack direction={{ xs: 'column', md: 'row' }} spacing={1.5} sx={{ alignItems: { md: 'center' }, mb: 2 }}>
-        <Typography variant="h6" component="h1" sx={{ display: { xs: 'none', md: 'block' }, mr: 1 }}>
-          Role recommendations
-        </Typography>
-        <RecruiterPicker
-          recruiters={recruiters}
-          value={selected}
-          loading={recruitersState.loading}
-          onChange={(r) => {
-            setCompare((c) => c);
-            setRecruiterId(r?.id ?? '');
-          }}
-        />
-        {rankers.length > 0 && (
-          <Stack direction="row" spacing={1.5}>
-            <RankerSelect rankers={rankers} value={ranker} onChange={setRanker} />
-            {canCompare && (
-              <CompareSelect rankers={rankers} primary={ranker} value={compareName} onChange={setCompare} />
-            )}
-          </Stack>
-        )}
-      </Stack>
-
+    <>
+    <Box component="header" sx={{ bgcolor: '#fff', borderBottom: '1px solid #DFE3E9', position: 'sticky', top: 0, zIndex: 10 }}>
+      <Container maxWidth="xl" sx={{ px: { xs: 2, md: 3 }, py: 1.5 }}>
+        <Stack direction={{ xs: 'column', md: 'row' }} spacing={{ xs: 1, md: 1.5 }} sx={{ alignItems: { md: 'center' } }}>
+          <Typography variant="h6" component="h1" sx={{ display: { xs: 'none', md: 'block' }, mr: 1, whiteSpace: 'nowrap' }}>
+            Role recommendations
+          </Typography>
+          <RecruiterPicker
+            recruiters={recruiters}
+            value={selected}
+            loading={recruitersState.loading}
+            onChange={(r) => {
+              setCompare((c) => c);
+              setRecruiterId(r?.id ?? '');
+            }}
+          />
+          {rankers.length > 0 && (
+            <Stack direction="row" spacing={1.5}>
+              <RankerSelect rankers={rankers} value={ranker} onChange={setRanker} />
+              {canCompare && (
+                <CompareSelect rankers={rankers} primary={ranker} value={compareName} onChange={setCompare} />
+              )}
+            </Stack>
+          )}
+        </Stack>
+      </Container>
+    </Box>
+    <Container maxWidth="xl" sx={{ px: { xs: 2, md: 3 }, pt: 3, pb: 3 }}>
       {recruitersState.error && (
         <Alert severity="error" sx={{ mb: 2 }} action={<Button size="small" onClick={() => bump('list')}>Retry</Button>}>
           {recruitersState.error}
@@ -359,6 +369,7 @@ function Matcher() {
         </Stack>
       )}
     </Container>
+    </>
   );
 }
 

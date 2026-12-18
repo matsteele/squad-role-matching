@@ -8,6 +8,7 @@ import Stack from '@mui/material/Stack';
 import Tooltip from '@mui/material/Tooltip';
 import Typography from '@mui/material/Typography';
 import type { RankResponse, RankerInfo } from '@/app/_data/types';
+import Paper from '@mui/material/Paper';
 import RoleCard from './RoleCard';
 import { formatDate } from './format';
 
@@ -15,6 +16,23 @@ export interface Column {
   data: RankResponse | null;
   loading: boolean;
   error: string | null;
+}
+
+function SkeletonCard() {
+  return (
+    <Paper variant="outlined" sx={{ p: { xs: 1.5, sm: 2 } }}>
+      <Stack direction="row" spacing={1.5}>
+        <Skeleton variant="rounded" width={28} height={24} sx={{ flexShrink: 0 }} />
+        <Box sx={{ flex: 1, minWidth: 0 }}>
+          <Skeleton variant="rounded" width="60%" height={22} />
+          <Skeleton variant="rounded" width="45%" height={20} sx={{ mt: 0.25 }} />
+          <Skeleton variant="rounded" width="80%" height={20} sx={{ mt: 1 }} />
+          <Skeleton variant="rounded" width="65%" height={16} sx={{ mt: 0.5 }} />
+          <Skeleton variant="rounded" width="55%" height={16} sx={{ mt: 0.5 }} />
+        </Box>
+      </Stack>
+    </Paper>
+  );
 }
 
 export interface Other {
@@ -95,14 +113,16 @@ export default function RankedList({
         </Alert>
       ) : !data && loading ? (
         <Stack spacing={1.5}>
-          {Array.from({ length: 5 }).map((_, i) => (
-            <Skeleton key={i} variant="rounded" height={148} />
+          {Array.from({ length: 4 }).map((_, i) => (
+            <SkeletonCard key={i} />
           ))}
         </Stack>
       ) : data && data.results.length === 0 ? (
-        <Alert severity="info" variant="outlined">
-          No open roles to rank for {recruiterName}. {data.candidates} candidates were considered.
-        </Alert>
+        <Box sx={{ border: '1px dashed #DFE3E9', borderRadius: 2, p: 3, textAlign: 'center' }}>
+          <Typography variant="body2" color="text.secondary">
+            No open roles to rank for {recruiterName}. {data.candidates} candidates were considered.
+          </Typography>
+        </Box>
       ) : data ? (
         <Stack spacing={1.5} sx={{ opacity: loading ? 0.5 : 1, transition: 'opacity 0.15s' }}>
           {data.results.map((r) => (

@@ -1,0 +1,49 @@
+# hybrid-results-and-ablation: how the hybrid ranker does, and why
+
+State: results, open for Mat. Raised 18 Dec 2026, rewritten after the leakage review (career.41.3.3).
+
+## Headline (242 roles that existed at 1 Jan; Squad's own roles excluded)
+
+R@10 / NDCG@10 on the holdout (1 Jan to 9 Mar 2026), `npm run eval`.
+
+| Ranker | Strong (dashboard submits, saves) | Any |
+| --- | --- | --- |
+| **Hybrid (shipped)** | **0.202 / 0.131** | **0.270 / 0.181** |
+| Semantic-only (embeddings thread) | 0.166 / 0.083 | 0.181 / 0.119 |
+| Popularity | 0.175 / 0.102 | 0.378 / 0.274 |
+| Random | 0.081 / 0.039 | 0.108 / 0.059 |
+
+**Plainly:** the hybrid beats semantic-only on both labels and edges popularity on the strong label, but **loses to popularity on "any"**. On the all-roles table (295, mostly roles created after 1 Jan) it leads everything: 0.160 any against popularity 0.115.
+
+## What changed since the first version
+
+- The first headline (0.521) was invalid. Three of Squad's own roles, created 29 to 31 Dec and picked by 40 to 74 recruiters each, carried it through two "freshness" features (`role_new`, `role_reach`); on the all-roles table `role_new` flagged roles that only appear inside the test window. Squad's roles are now excluded everywhere (`matching.excluded_role`) and both features are gone.
+- Semantic features come from the shared index (`src/matching/semantic`), which mean-centres role vectors. `sem_profile` is now the largest fit coefficient.
+- Training snapshots use existing roles only (`loadHoldout({ existingOnly: true })`), matching the headline table. Training on all window roles gave popularity a negative weight and scored 0.000 on existing roles.
+- Comp is dropped from the shipped model on the December check, not the holdout (below), and because `comp_missing` may track role age and current status.
+
+## Check without the holdout (train Oct and Nov 2025, test Dec 2025; `npm run train -- --validate`)
+
+| Ranker | Existing roles, R@10 any | All roles, R@10 any |
+| --- | --- | --- |
+| Hybrid (shipped, no comp) | 0.478 | 0.251 |
+| Hybrid with comp | 0.383 | 0.314 |
+| Popularity | 0.309 | 0.112 |
+| Random | 0.234 | 0.248 |
+
+In December the hybrid beats popularity on existing roles. It does not hold up in January to March.
+
+## Why popularity wins the headline
+
+- Popularity's 60-day window skips import-day events, so in the Oct and Nov training snapshots it is nearly empty and the model cannot learn its weight (coefficient +0.07). Removing it still costs the most on the headline table, so the signal is real; the training data just cannot see it.
+- Fit features (skills, company, preferences) are learned on few, import-dated recruiters. In the ablation, removing them raises holdout recall, a sign they do not transfer; that was read off the holdout, so it is not acted on.
+- `saved_before` has no weight; it only supplies a reason. Track record adds little (60-day outcome lag on import-dated history).
+- Blending in expected performance (β = 0.5, 1) changes little on existing roles and costs recall on all roles.
+
+## Next, if there were another day
+
+1. Train on later snapshots (Dec 2025 onwards, with a later holdout) so popularity has real history to learn from.
+2. Tune feature groups on a validation month, then run the holdout once with a paired bootstrap over recruiters.
+3. Consider popularity × fit: rank the popular roles by fit, rather than learning one weight for both.
+
+Raw tables: `.planning/intentions/career.41.3.3-hybrid-ranker/outputs/` (`eval-run.log`, `ablation.md`, `validate-run.log`). The ablation table predates the comp change; its "hybrid: full" row is the model with comp.

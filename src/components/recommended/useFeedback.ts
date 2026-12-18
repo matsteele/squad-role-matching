@@ -28,7 +28,8 @@ async function post(body: unknown): Promise<{ id: number }> {
  * - `events`: current signals from the server (undone ones removed), so a reload keeps them.
  * - `send`: records a signal; it joins `events` only after the server confirms, otherwise `error` is set.
  * - `undo`: reverses an earlier event by id.
- * - `shown` (impressions) is sent once per list: pass the list's roles and a stable `listKey` (e.g. the response's asOf + recruiter).
+ * - `markShown`: records roles the recruiter has seen on screen, at most once per role per list. Call it when a card comes into view,
+ *   not when the list loads, so "not interested" and "never saw it" stay apart.
  */
 export function useFeedback(
   recruiterId: string | null,
@@ -37,7 +38,7 @@ export function useFeedback(
   const [events, setEvents] = useState<FeedbackEvent[]>([]);
   const [error, setError] = useState<string | null>(null);
   const listId = useRef<{ recruiterId: string; key: string; id: string } | null>(null);
-  const shownFor = useRef<string | null>(null);
+  const seen = useRef<{ listId: string; roles: Set<string> }>({ listId: '', roles: new Set() });
 
   const load = useCallback(async (signal?: AbortSignal) => {
     if (!recruiterId) { setEvents([]); return; }
@@ -58,21 +59,27 @@ export function useFeedback(
     return () => ac.abort();
   }, [load]);
 
-  // One list id per recruiter + list contents; `shown` is sent at most once per list (a ref guard survives strict-mode double effects).
+  // One list id per recruiter + list contents.
   const key = list ? `${recruiterId}|${list.ranker}|${list.asOf}|${list.roles.map((r) => r.roleId).join(',')}` : null;
   if (recruiterId && key && listId.current?.key !== key) listId.current = { recruiterId, key, id: crypto.randomUUID() };
 
-  useEffect(() => {
-    if (!recruiterId || !list || !key || shownFor.current === key) return;
-    shownFor.current = key;
-    const id = listId.current!.id;
-    post({ kind: 'shown', recruiterId, listId: id, ranker: list.ranker, asOf: list.asOf, items: list.roles })
-      .catch((e) => {
-        shownFor.current = null;
-        setError(e instanceof Error ? e.message : 'Could not record the list');
-      });
+  const ranker = list?.ranker;
+  const asOf = list?.asOf;
+  const markShown = useCallback((items: { roleId: string; position: number }[]) => {
+    const id = listId.current?.id;
+    if (!recruiterId || !id) return;
+    if (seen.current.listId !== id) seen.current = { listId: id, roles: new Set() };
+    const roles = seen.current.roles;
+    const fresh = items.filter((i) => !roles.has(i.roleId));
+    if (fresh.length === 0) return;
+    fresh.forEach((i) => roles.add(i.roleId));
+    post({ kind: 'shown', recruiterId, listId: id, ranker, asOf, items: fresh }).catch((e) => {
+      fresh.forEach((i) => roles.delete(i.roleId));
+      setError(e instanceof Error ? e.message : 'Could not record the list');
+    });
+    // `key` is here so a re-ranked list is logged afresh.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [recruiterId, key]);
+  }, [recruiterId, ranker, asOf, key]);
 
   const send = useCallback(async (input: FeedbackInput): Promise<FeedbackEvent | null> => {
     if (!recruiterId || !listId.current) return null;
@@ -104,5 +111,5 @@ export function useFeedback(
     }
   }, [recruiterId]);
 
-  return { events, error, send, undo, reload: () => load() };
+  return { events, error, send, undo, markShown, reload: () => load() };
 }

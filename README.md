@@ -25,18 +25,19 @@ Setup checks the prerequisites and says what is missing. Then it creates the `sq
 If the dump is already restored somewhere, set `DATABASE_URL` to that database and run `npm run setup` with no path. `psql` is not needed.
 
 - Setup only reads Squad's tables. It writes to a new schema called `matching`, and enables the `vector` extension if it is off. To undo it: `DROP SCHEMA matching CASCADE`.
+- The database user needs write access, for setup and for the app: the app saves recruiters' feedback on recommendations to `matching`. A read-only user is not enough.
 - It stops if the host is not your own machine, unless you add `--allow-remote`. Use a copy, not production.
 - The app ranks as of 10 March 2026, the day after the dump. On newer data it still runs, but it ignores activity after that date.
 
 ### Without an OpenAI key
 
-The app still runs. The hybrid ranker compares roles by shared words (TF-IDF) instead of embeddings, so its order and scores differ from the results below. The "Semantic only" ranker returns an error. Everything else works the same. To add embeddings later, set the key in `.env`, run `npm run setup` again and restart the app.
+The app still runs. The hybrid ranker compares roles by shared words (TF-IDF) instead of embeddings, so its order and scores differ from the results below. `npm run eval` needs the embeddings, so run `npm run eval -- --only hybrid,popularity,random` instead. To add embeddings later, set the key in `.env`, run `npm run setup` again and restart the app.
 
 With a key, setup sends the text of 537 roles (title, company, skills, requirements, description) to OpenAI's `text-embedding-3-small`. No candidate or recruiter data is sent. That is about 470,000 tokens, roughly one US cent, and took about 10 seconds.
 
 ## What to look at
 
-1. **The app (Part 1).** Pick a recruiter to see open roles ranked for them, with reasons. Add a second ranker to compare the two side by side. The "How it performs" tab shows the offline test.
+1. **The app (Part 1).** It opens on "Recommended for you": a line that places each open role from weaker to stronger match for one recruiter, then the role cards with the reasons. You can save a role, mark it "Not for me" with a reason, and say whether each match fact is right. The "All roles" table below is there for context. The "How it performs" button opens the model details and test results.
 2. **[The next version (Part 2)](docs/next-version.md).** What to build next, what data Squad would need to log, and how to tell whether it works.
 3. **[The design](docs/design.md).** What the data holds, the pipeline and the full evaluation.
 4. **[Decision records](docs/decisions/README.md).** One short record per choice, with the alternatives. It includes ideas that were tested and not adopted.
@@ -56,7 +57,7 @@ The test: learn from activity before 1 January 2026, then rank the 242 roles tha
 - **On strong picks, the difference is too close to call.** The hybrid is ahead by 0.026, but the interval runs from -0.085 to 0.138.
 - The hybrid beats random on both.
 
-![From the app's "How it performs" tab: recall for each ranker, with intervals](docs/images/performance.png)
+![From "How it performs" in the app: recall for each ranker, with intervals](docs/images/performance.png)
 
 `npm run eval` prints these numbers from your database. Its random row, like the one in the chart, is a single seeded order that happens to score above average (0.081 and 0.108). The table with new roles and controls is in [the design](docs/design.md#evaluation).
 

@@ -39,7 +39,7 @@ With a key, setup sends the text of 537 roles (title, company, skills, requireme
 1. **The app (Part 1).** Pick a recruiter to see open roles ranked for them, with reasons. Add a second ranker to compare the two side by side. The "How it performs" tab shows the offline test.
 2. **[The next version (Part 2)](docs/next-version.md).** What to build next, what data Squad would need to log, and how to tell whether it works.
 3. **[The design](docs/design.md).** What the data holds, the pipeline and the full evaluation.
-4. **[Decision records](docs/decisions/README.md).** One short record per choice, with the alternatives, including two ideas that were tested and not adopted.
+4. **[Decision records](docs/decisions/README.md).** One short record per choice, with the alternatives. It includes ideas that were tested and not adopted.
 
 ## Results
 

@@ -59,6 +59,8 @@ export default function RecruiterPicker({
           {...params}
           label="Recruiter"
           autoFocus={autoFocus}
+          // Select the current name, so typing replaces it. Typed text added to the old name matches nobody.
+          onFocus={(e) => e.target.select()}
           placeholder="Search by name"
           slotProps={{
             ...params.slotProps,

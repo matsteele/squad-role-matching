@@ -33,12 +33,14 @@ The hard part is the role set. The dump has no history of role status. `Role.sta
 
 ## Results so far
 
-From `npm run eval -- --only preferences,random`. Popularity results follow in the PR.
+From `npm run eval` (baselines only; semantic and hybrid rows come from their threads).
 
 | Table | Ranker | R@10 strong | NDCG@10 strong | R@10 any | NDCG@10 any | Coverage |
 | --- | --- | --- | --- | --- | --- | --- |
+| All 299 roles | popularity | 0.052 | 0.037 | 0.095 | 0.088 | 1.000 |
 | All 299 roles | preferences | 0.046 | 0.037 | 0.033 | 0.031 | 0.505 |
 | All 299 roles | random | 0.045 | 0.031 | 0.062 | 0.047 | 1.000 |
+| Existing 245 roles | popularity | 0.080 | 0.052 | 0.142 | 0.118 | 1.000 |
 | Existing 245 roles | preferences | 0.047 | 0.042 | 0.040 | 0.030 | 0.539 |
 | Existing 245 roles | random | 0.075 | 0.038 | 0.067 | 0.044 | 1.000 |
 

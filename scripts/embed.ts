@@ -20,8 +20,13 @@ async function main() {
     const text = buildRoleText(s);
     return { roleId: s.roleId, text, hash: textHash(EMBEDDING_MODEL, text) };
   });
+  // Roles with no title or content at all (11 today) get no vector: an empty or near-empty
+  // text would embed to a generic point and create false "similar role" matches.
+  const empty = items.filter((i) => !i.text);
+  const embeddable = items.filter((i) => i.text);
   const stored = await loadStoredHashes(EMBEDDING_MODEL);
-  const todo = force ? items : items.filter((i) => stored.get(i.roleId) !== i.hash);
+  const todo = force ? embeddable : embeddable.filter((i) => stored.get(i.roleId) !== i.hash);
+  if (empty.length) console.log(`no content, not embedded: ${empty.length} roles (${empty.map((e) => e.roleId.slice(0, 8)).join(', ')})`);
 
   if (dryRun) {
     console.log(`total roles: ${items.length}`);
@@ -49,7 +54,7 @@ async function main() {
     done += batch.length;
     console.log(`  ${done}/${todo.length}`);
   }
-  console.log(`embedded ${done} of ${items.length} (skipped ${items.length - done} unchanged)`);
+  console.log(`embedded ${done} of ${embeddable.length} roles with content (skipped ${embeddable.length - done} unchanged, ${empty.length} with no content)`);
 }
 
 main()

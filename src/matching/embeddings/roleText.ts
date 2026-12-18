@@ -53,7 +53,7 @@ export function textHash(model: string, text: string): string {
   return createHash('sha256').update(`${model}\n${TEXT_VERSION}\n${text}`).digest('hex');
 }
 
-/** One query over all roles (none are soft-deleted today; deletedAt is still respected). */
+/** One query over all roles. deletedAt is ignored per the contract: the Jan 2026 deletions are a bulk archive, and archived roles are still history. */
 export async function loadRoleSources(): Promise<RoleSource[]> {
   const rows = await sql<
     {
@@ -87,7 +87,6 @@ export async function loadRoleSources(): Promise<RoleSource[]> {
       r."enhancedJd" as "enhancedJd"
     from public."Role" r
     left join public."Company" c on c.id = r."companyId"
-    where r."deletedAt" is null
     order by r.id
   `;
   return rows.map((r) => ({

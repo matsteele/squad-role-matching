@@ -14,6 +14,7 @@ import type { RankResponse, RecruiterDetail, RecruiterSummary } from '@/app/_dat
 import MatchLine, { type LineDot, type RangeWindow } from './MatchLine';
 import RoleRow from './RoleRow';
 import { type PinBarProps } from './PinBar';
+import type { Choices } from '@/matching/choices';
 import type { LevelProps } from './LevelLine';
 import { bookmarkedIds, sameIds, toggleBookmark, type useFeedback } from './useFeedback';
 import { DEFAULT_RANGE, MORE, clampRange, include, more, snapPlaces, type Range } from './range';
@@ -39,7 +40,7 @@ const NUMBERED = 10;
 
 /** A card only redraws when its own role, number, outline or the saved answers change, not when the window moves. */
 const Row = memo(RoleRow, (a, b) =>
-  a.role === b.role && a.order === b.order && a.flash === b.flash && a.historyRoles === b.historyRoles && a.prefsStated === b.prefsStated && a.pinGroups === b.pinGroups && a.onHover === b.onHover
+  a.role === b.role && a.order === b.order && a.flash === b.flash && a.historyRoles === b.historyRoles && a.prefsStated === b.prefsStated && a.choices === b.choices && a.onHover === b.onHover
   && a.fb.events === b.fb.events && a.fb.send === b.fb.send && a.fb.undo === b.fb.undo);
 /** A card counts as shown once this much of it is above the bottom of the window. */
 const SEEN_PX = 120;
@@ -160,7 +161,6 @@ export default function RecommendedTab({
     }, 250);
     return () => { clearTimeout(t); io?.disconnect(); };
   }, [shownKey, markShown]);
-  const firstMiss = cards.find((r) => r.pins && !r.meetsPins && !passedIds.has(r.roleId))?.roleId;
 
   // Which cards are in view: their circles on the line get a light outline.
   const cardsKey = cards.map((r) => r.roleId).join(',');
@@ -186,15 +186,13 @@ export default function RecommendedTab({
     () => all.map((r, i) => {
       const place = i + 1;
       const listed = place >= range.from && place <= range.to;
-      return { roleId: r.roleId, title: r.title, company: r.company, location: r.location, score: r.score, place, order: listed || place <= NUMBERED ? place : null, passed: passedIds.has(r.roleId), bookmarked: bookmarkedSet.has(r.roleId), missesPin: !!r.pins && !r.meetsPins };
+      return { roleId: r.roleId, title: r.title, company: r.company, location: r.location, score: r.score, place, order: listed || place <= NUMBERED ? place : null, passed: passedIds.has(r.roleId), bookmarked: bookmarkedSet.has(r.roleId) };
     }),
     [all, range, passedIds, bookmarkedSet],
   );
 
-  const pinsOn = !!all[0]?.pins;
-  const anyMiss = all.some((r) => r.pins && !r.meetsPins);
-  const pinGroups = useMemo(() => new Map((pinBar?.pinned ?? []).map((p) => [p.value, p.group] as [string, string])), [pinBar?.pinned]);
-  const cands = useMemo(() => snapPlaces(all.map((r) => r.meetsPins ?? null), pinsOn), [all, pinsOn]);
+  const choices = (data as (RankResponse & { choices?: Choices }) | null)?.choices;
+  const cands = useMemo(() => snapPlaces(all.map(() => null), false), [all]);
   const roleText = useMemo(() => (place: number) => { const r = all[place - 1]; return r ? `Place ${place}: ${r.title} at ${r.company}` : `Place ${place}`; }, [all]);
   const rangeWin: RangeWindow | null = useMemo(() => {
     if (!cards.length) return null;
@@ -303,7 +301,7 @@ export default function RecommendedTab({
       range={rangeWin}
       viewing={inView}
       level={level}
-      caption={`${vertical ? `Each dot is an open role, placed by ${history === 0 && !prefsStated && appliedGood.size === 0 ? 'how many recruiters picked it up' : "the model's score"}.` : ''}${pinsOn && anyMiss ? `${vertical ? ' ' : ''}Outlined roles miss a pin.` : ''}`}
+      caption={`${vertical ? `Each dot is an open role, placed by ${history === 0 && !prefsStated && appliedGood.size === 0 ? 'how many recruiters picked it up' : "the model's score"}.` : ''}`}
       highlight={new Set([...(selected ? [selected] : []), ...(hovered ? [hovered] : [])])}
       onSelect={select}
     />
@@ -363,14 +361,9 @@ export default function RecommendedTab({
           <>
             {cards.map((r) => (
               <Fragment key={r.roleId}>
-                {r.roleId === firstMiss && (
-                  <Box role="separator" aria-label="These miss a pin" sx={{ display: 'flex', alignItems: 'center', gap: 1.5, mt: 2, mb: 1.5, color: INK2, fontSize: 13, fontWeight: 600, '&::before, &::after': { content: '""', flex: 1, borderTop: `1px solid ${LINE}` }, '&::before': { display: 'none' } }}>
-                    <span>These miss a pin</span>
-                  </Box>
-                )}
                 <Row
                   role={r} order={placeOf.get(r.roleId) ?? 0} flash={selected === r.roleId} historyRoles={history + appliedGood.size} prefsStated={prefsStated} fb={fb}
-                  onHover={setHovered} pinGroups={pinGroups}
+                  onHover={setHovered} choices={choices}
                 />
               </Fragment>
             ))}

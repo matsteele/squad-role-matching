@@ -2,7 +2,7 @@
 
 Recommends open roles to each recruiter on Squad and says why each one was picked. Built in a day for the Squad Applied AI Engineering onsite, 18 Dec 2026.
 
-![The app: each open role placed from weaker to stronger match, then role cards with the facts behind each match. Names are replaced.](docs/images/recommended.png)
+![The app: role cards with the facts behind each match, and a rail that places every open role by score. Names are replaced.](docs/images/recommended.png)
 
 ## Quick start
 
@@ -27,7 +27,7 @@ Setup checks the prerequisites and says what is missing. Then it creates the `sq
 If the dump is already restored somewhere, set `DATABASE_URL` to that database and run `npm run setup` with no path. `psql` is not needed.
 
 - Setup only reads Squad's tables. It writes to a new schema called `matching`, and enables the `vector` extension if it is off. To undo it: `DROP SCHEMA matching CASCADE`.
-- The database user needs write access, for setup and for the app: the app saves recruiters' feedback on recommendations to `matching`. A read-only user is not enough.
+- The database user needs write access, for setup and for the app: the app saves bookmarks, settings and feedback to `matching`. A read-only user is not enough.
 - It stops if the host is not your own machine, unless you add `--allow-remote`. Use a copy, not production.
 - The app ranks as of 10 March 2026, the day after the dump. On newer data it still runs, but it ignores activity after that date.
 
@@ -39,7 +39,17 @@ With a key, setup sends the text of 537 roles (title, company, skills, requireme
 
 ## What to look at
 
-1. **The app (Part 1).** It opens on "Recommended for you": a line that places each open role from weaker to stronger match for one recruiter, then the role cards with the reasons. You can save a role, mark it "Good match" or "Not for me" with a reason, and say whether each match fact is right. Roles marked "Good match" count as part of that recruiter's history when you press "Update my list" (see [demo-good-match](docs/decisions/demo-good-match.md); untested). Other feedback is stored and not used yet. Switch recruiter from the account menu at the top right. The rest of the top bar and the "All roles" table are a static frame for context. The "How it performs" button opens the model details and test results.
+1. **The app (Part 1).** It opens on "Recommended for you": open roles ranked for one recruiter.
+   - **Role cards** show the facts behind each match: similar work, skills, track record, preferences and company. Hover, tap or tab to a fact to see the evidence and mark it right or not right.
+   - **The rail** beside the cards places every open role by the model's score, strongest at the top. Drag its line to set which matches would alert you.
+   - **The bell** shows the alerts this recruiter would have had from 8 February to 9 March 2026, replayed from real posting dates with today's scores. Nothing is sent.
+   - **Bookmark** a role, then press "Re-rank with my bookmarks" to count it as part of this recruiter's history.
+   - **The cart** holds the roles a recruiter plans to work on, in their own order. It does not affect the ranking, and nothing is submitted.
+   - **Matching Model Settings** pins a location, work setup or kind of work, and sets how much each signal counts. Roles that miss a pin stay visible, below those that meet it. One click goes back to the model's own weights.
+   - **"Not for me"** takes a reason. It is stored and not used for ranking.
+   - **"How it performs"** opens the model details and test results. The account menu at the top right switches recruiter. The rest of the top bar and the "All roles" table are a static frame.
+
+   Bookmarks, pins and signal weights change one recruiter's list only. Nothing a recruiter does here reaches training, the offline test or the stored model weights. We have not tested whether any of it leads to better picks.
 2. **[The next version (Part 2)](docs/next-version.md).** What to build next, what data Squad would need to log, and how to tell whether it works.
 3. **[The design](docs/design.md).** What the data holds, the pipeline and the full evaluation.
 4. **[Decision records](docs/decisions/README.md).** One short record per choice, with the alternatives. It includes ideas that were tested and not adopted.
@@ -84,4 +94,5 @@ The test: learn from activity before 1 January 2026, then rank the 242 roles tha
 | `Your psql is too old for this dump` | Use the `psql` from Postgres 17.6 or later. |
 | The embed step fails with a 401 or 429 | Check the OpenAI key and its quota. You can also clear the key and run setup again to go without it. |
 | The app still shows old rankings after setup | Restart `npm run dev`. It keeps the model and vectors in memory. |
+| An error about a missing column after you pull new code | Run `npm run setup` again. It updates the tables and keeps what is stored. |
 | Port 3000 is taken | `npm run dev -- -p 3001` |

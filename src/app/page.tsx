@@ -12,6 +12,7 @@ import { useFeedback } from '@/components/recommended/useFeedback';
 import { useAlerts } from '@/components/alerts/useAlerts';
 import { WINDOW_DAYS, levelForCount } from '@/matching/alerts';
 import type { LevelProps } from '@/components/recommended/LevelLine';
+import PinBar from '@/components/recommended/PinBar';
 import TopBar from '@/components/squad-shell/TopBar';
 import type { PerformanceState } from '@/components/performance/PerformanceTab';
 
@@ -196,8 +197,8 @@ function Matcher() {
     } finally { pinWork.current.delete(k); }
   }, [fb]);
   const pinBar = useMemo(
-    () => (pinOptions && pinOptions.recruiterId === selected?.id ? { options: pinOptions.groups, pinned: pins.map(({ group, value }) => ({ group, value })), onPin, onUnpin, disabled: !ranked } : undefined),
-    [pinOptions, selected?.id, pins, onPin, onUnpin, ranked],
+    () => ({ options: pinOptions && pinOptions.recruiterId === selected?.id ? pinOptions.groups : {}, pinned: pins.map(({ group, value }) => ({ group, value })), onPin, onUnpin }),
+    [pinOptions, selected?.id, pins, onPin, onUnpin],
   );
 
   // The level line on the rail, from the same alerts the bell uses.
@@ -261,6 +262,7 @@ function Matcher() {
           ranking={rec}
           fb={fb}
           pinBar={pinBar}
+          settings={<PinBar {...pinBar} />}
           level={level}
           goTo={goTo}
           onRetry={() => bump('rec')}

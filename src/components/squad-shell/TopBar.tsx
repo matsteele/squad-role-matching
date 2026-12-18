@@ -50,6 +50,8 @@ export default function TopBar({
   };
 }) {
   const [alertsOpen, setAlertsOpen] = useState(false);
+  // Which alerts were new when the window opened: opening marks them seen, the tags stay until it closes.
+  const [newAtOpen, setNewAtOpen] = useState<Set<string>>(new Set());
   const bellRef = useRef<HTMLButtonElement | null>(null);
   // Focus returns to the bell on close; a pick or "Change the level" moves on once that has happened.
   const after = (f: () => void) => { setAlertsOpen(false); setTimeout(f, 120); };
@@ -84,7 +86,7 @@ export default function TopBar({
             <Box
               component="button" type="button" ref={bellRef} aria-haspopup="dialog" aria-expanded={alertsOpen}
               aria-label={newCount > 0 ? `Alerts, ${newCount} new` : 'Alerts'}
-              onClick={() => { setAlertsOpen(true); bell.alerts.markSeen(); }}
+              onClick={() => { setNewAtOpen(new Set(bell.alerts.newIds)); setAlertsOpen(true); bell.alerts.markSeen(); }}
               sx={{ position: 'relative', width: 40, height: 40, p: 0, borderRadius: '50%', border: `1px solid ${LINE}`, bgcolor: '#fff', color: 'inherit', display: 'grid', placeItems: 'center', cursor: 'pointer', '&:hover': { bgcolor: '#F6F4FC' }, '&:focus-visible': { outline: `2px solid ${PRI}`, outlineOffset: 2 } }}
             >
               <NotificationsNoneIcon sx={{ fontSize: 22 }} />
@@ -112,7 +114,7 @@ export default function TopBar({
       {bell && (
         <AlertsWindow
           open={alertsOpen} anchorEl={bellRef.current} onClose={() => setAlertsOpen(false)}
-          alerts={bell.alerts} passedIds={bell.passedIds} personal={bell.personal} pinned={bell.pinned} anyInWindow={bell.anyInWindow}
+          alerts={bell.alerts} newIds={newAtOpen} passedIds={bell.passedIds} personal={bell.personal} pinned={bell.pinned} anyInWindow={bell.anyInWindow}
           onGoTo={(id) => after(() => bell.onGoTo(id))} onChangeLevel={() => after(bell.onChangeLevel)}
         />
       )}

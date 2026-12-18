@@ -5,7 +5,7 @@ import Drawer from '@mui/material/Drawer';
 import Popover from '@mui/material/Popover';
 import useMediaQuery from '@mui/material/useMediaQuery';
 import CloseIcon from '@mui/icons-material/Close';
-import type { useAlerts } from './useAlerts';
+import type { AlertSource, useAlerts } from './useAlerts';
 
 const INK2 = '#4E5665';
 const LINE = '#E3E6EC';
@@ -24,13 +24,24 @@ const textBtn = {
 
 type Alerts = ReturnType<typeof useAlerts>;
 
+/** Up to two strongest facts. Reasons hold only what raises the score, so a role with none still says how many recruiters picked it up. */
+function factsOf(a: AlertSource): string[] {
+  const facts = a.reasons.slice(0, 2).map((r) => r.text);
+  if (facts.length) return facts;
+  const n = a.signals?.popularity?.evidence?.recent;
+  if (typeof n !== 'number') return [];
+  return [n === 0 ? 'No recruiter has picked this up in the last 60 days' : `Picked up by ${n} ${n === 1 ? 'recruiter' : 'recruiters'} in the last 60 days`];
+}
+
 export default function AlertsWindow({
-  open, anchorEl, onClose, alerts, passedIds, personal, pinned, anyInWindow, onGoTo, onChangeLevel,
+  open, anchorEl, onClose, alerts, newIds, passedIds, personal, pinned, anyInWindow, onGoTo, onChangeLevel,
 }: {
   open: boolean;
   anchorEl: HTMLElement | null;
   onClose: () => void;
   alerts: Alerts;
+  /** Alerts that were new when the window opened. */
+  newIds: Set<string>;
   /** Roles the recruiter marked not for them. */
   passedIds: Set<string>;
   /** The recruiter has history, good matches or preferences. */
@@ -42,7 +53,7 @@ export default function AlertsWindow({
   onChangeLevel: () => void;
 }) {
   const popover = useMediaQuery('(min-width:600px)', { noSsr: true });
-  const { alerts: list, newIds, rate } = alerts;
+  const { alerts: list, rate } = alerts;
 
   const body = (
     <Box sx={{ p: 2, overflowY: 'auto', overscrollBehavior: 'contain' }}>
@@ -87,7 +98,7 @@ export default function AlertsWindow({
                   {a.company}
                   {newIds.has(a.roleId) && <Box component="span" sx={{ ml: 1, px: 0.75, borderRadius: '999px', bgcolor: PRI_L, color: PRI_D, fontSize: 12, fontWeight: 600 }}>New</Box>}
                 </Box>
-                {a.reasons.slice(0, 2).map((r) => <Box key={r.text} sx={{ fontSize: 13, mt: 0.25 }}>{r.text}</Box>)}
+                {factsOf(a).map((t) => <Box key={t} sx={{ fontSize: 13, mt: 0.25 }}>{t}</Box>)}
                 {passedIds.has(a.roleId) && <Box sx={{ fontSize: 12, color: INK2, mt: 0.25 }}>You marked this not for you</Box>}
               </Box>
             </Box>

@@ -81,6 +81,12 @@ History before 1 Jan 2026, test on 1 Jan to 9 Mar. For each recruiter, rank the 
 
 Details and the ablation: [0303](decisions/0303-hybrid-results-and-ablation.md).
 
+### What past picks cannot show
+
+On weekly lists (six weeks from 26 January, 52 recruiters, strong picks), newest first scores 0.555, popular in the last 14 days 0.502 and the hybrid 0.299. Newest first minus hybrid is 0.256 (0.096 to 0.412). In the one screenshot we have, Squad's page is sorted newest first, so past picks cannot separate "new" from "at the top". This does not show that sorting by fit is worse or better.
+
+The hybrid does better with a recruiter's own profile than with other recruiters' profiles: 0.295 against 0.206, a gap of 0.089 (0.006 to 0.179). That is a small sign of something personal. Preferences are undated, so some may have been filled in after the picks. Details: [0306](decisions/0306-page-order.md).
+
 ## Recruiter call
 
 Held on 18 Dec 2026. What it settled and what is still open: [next-version.md](next-version.md#what-the-call-settled-and-what-it-did-not). Nothing in Part 1 changed because of it.
@@ -88,5 +94,6 @@ Held on 18 Dec 2026. What it settled and what is still open: [next-version.md](n
 ## Not checked
 
 - Any window other than December 2025 and January to March 2026.
+- Whether newest first or fit is the better order. Past picks cannot say ([0306](decisions/0306-page-order.md)).
 - Why description length predicts picks on new roles. Fully written roles may simply be the ones Squad promotes.
 - Whether recruiters agree with the reasons shown. The recruiter call did not cover it.

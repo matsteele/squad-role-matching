@@ -12,6 +12,7 @@
 | [0303 hybrid-results-and-ablation](0303-hybrid-results-and-ablation.md) | How the hybrid does against the baselines and controls | Results |
 | [0304 signal-tests](0304-signal-tests.md) | Cleaner role text and candidate fit, tested against the shipped hybrid | Nothing adopted |
 | [0305 matcher-signal](0305-matcher-signal.md) | Squad's AI matches as a ranking signal, tested against the shipped hybrid | Cannot tell, nothing adopted |
+| [0306 page-order](0306-page-order.md) | Newest first against the hybrid on weekly lists, and own profile against others' | Past picks cannot tell; the model stays |
 | [embeddings-role-text](embeddings-role-text.md) | One vector per role; comp, location and priority left out of the text | Chosen |
 | [embeddings-recruiter-profile](embeddings-recruiter-profile.md) | A recruiter is the grade-weighted mean of their past roles | Chosen |
 | [demo-compare](demo-compare.md) | Demo centers on a side-by-side compare of two rankers | Replaced: one list with match facts |

@@ -69,6 +69,8 @@ The test: learn from activity before 1 January 2026, then rank the 242 roles tha
 - **On strong picks, the difference is too close to call.** The hybrid is ahead by 0.026, but the interval runs from -0.085 to 0.138.
 - The hybrid beats random on both.
 
+**What past picks cannot show.** On weekly lists (six weeks from 26 January, 52 recruiters, strong picks), listing the newest roles first scores 0.555 and the hybrid 0.299. But in the one screenshot we have, Squad's roles page is sorted newest first, so recruiters may have picked what was at the top. This does not show that sorting by fit is worse or better. There is a small sign of something personal: the hybrid scores 0.295 with a recruiter's own profile and 0.206 with someone else's (gap 0.089, 0.006 to 0.179). See [0306](docs/decisions/0306-page-order.md).
+
 ![From "How it performs" in the app: recall for each ranker, with intervals](docs/images/performance.png)
 
 `npm run eval` prints these numbers from your database. Its random row, like the one in the chart, is a single seeded order that happens to score above average (0.081 and 0.108). The table with new roles and controls is in [the design](docs/design.md#evaluation).

@@ -2,7 +2,7 @@
 
 Recommends open roles to each recruiter on Squad and says why each one was picked. Built in a day for the Squad Applied AI Engineering onsite, 18 Dec 2026.
 
-![The app: role cards with the facts behind each match, and a rail that places every open role by score. Names are replaced.](docs/images/recommended.png)
+![The app: a chart that places every open role by match, and role cards with the facts behind each one. Names are replaced.](docs/images/recommended.png)
 
 ## Quick start
 
@@ -39,15 +39,17 @@ With a key, setup sends the text of 537 roles (title, company, skills, requireme
 
 ## What to look at
 
-1. **The app (Part 1).** It opens on "Recommended for you": open roles ranked for one recruiter.
+1. **The app (Part 1).** It opens on Squad's Browse Roles page for one recruiter, with every open role ranked for them.
+   - **The match chart** on the left places every open role by the model's score, strongest at the top. Drag its window to choose which roles are listed; it opens on the top five.
    - **Role cards** show the facts behind each match: similar work, skills, track record, preferences and company. Hover, tap or tab to a fact to see the evidence and mark it right or not right.
-   - **The rail** to the left of the cards places every open role by the model's score, strongest at the top. Drag its window to choose which roles are listed; it opens on the top five. Drag its alert line to set which matches would alert you.
-   - **The bell** shows the alerts this recruiter would have had from 8 February to 9 March 2026, replayed from real posting dates with the score on 10 March. Nothing is sent.
-   - **Bookmark** a role, then press "Re-rank with my bookmarks" to count it as part of this recruiter's history.
-   - **The cart** holds the roles a recruiter plans to work on, in their own order. It does not affect the ranking, and nothing is submitted.
-   - **Matching Model Settings** pins a location, work setup or kind of work, and sets how much each signal counts. Roles that miss a pin stay visible, below those that meet it. One click goes back to the model's own weights.
+   - **"Add to cart"** collects the roles a recruiter plans to work on, in their own order. It does not affect the ranking, and nothing is submitted.
+   - **"Bookmark"** a role, then press "Re-rank with my bookmarks" to count it as part of this recruiter's history.
    - **"Not for me"** takes a reason. It is stored and not used for ranking.
-   - **"How it performs"** opens the model details and test results. The account menu at the top right switches recruiter. The rest of the top bar and the "All roles" table are a static frame.
+   - **Alerts:** drag the dashed line on the chart and press "Set alert". You can keep several, and each keeps the pins and signal weights it was set with. The bell shows the alerts this recruiter would have had from 8 February to 9 March 2026, replayed from real posting dates with the score on 10 March. Nothing is sent.
+   - **Pins** above the cards set a location, work setup or kind of work. Roles that miss a pin stay visible, below those that meet it.
+   - **"Matching Model Settings"** holds the same pins and how much each signal counts. "Back to the model's own weights" resets it. Its second part, "How it performs", shows the test results for the model as it ships, not for the recruiter's own settings.
+
+   The account menu at the top right switches recruiter. The rest of the top bar and the "All roles" table are a static frame.
 
    Bookmarks, pins and signal weights change one recruiter's list only. Nothing a recruiter does here reaches training, the offline test or the stored model weights. We have not tested whether any of it leads to better picks.
 2. **[The next version (Part 2)](docs/next-version.md).** What to build next, what data Squad would need to log, and how to tell whether it works.

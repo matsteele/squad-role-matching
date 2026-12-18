@@ -5,12 +5,17 @@ import type { FeedbackEvent } from '@/app/api/feedback/route';
 export type { FeedbackEvent };
 
 export interface FeedbackInput {
-  kind: 'save' | 'good_match' | 'pass' | 'fact';
+  kind: 'save' | 'good_match' | 'pass' | 'fact' | 'alert_level' | 'pin';
   roleId?: string;
   position?: number;
   reason?: 'wrong_kind' | 'pay' | 'client' | 'crowded' | 'no_candidates';
   factGroup?: 'semantic' | 'skills' | 'company' | 'track_record' | 'preferences' | 'popularity' | 'comp' | 'saved';
   verdict?: 'right' | 'not_right';
+  /** alert_level only: a score, or null for the suggested level. */
+  level?: number | null;
+  /** pin only. */
+  pinGroup?: 'location' | 'setup' | 'function';
+  pinValue?: string;
 }
 
 async function post(body: unknown): Promise<{ id: number }> {
@@ -22,6 +27,9 @@ async function post(body: unknown): Promise<{ id: number }> {
   }
   return res.json();
 }
+
+/** The stored alert level from the latest alert_level event: a score, null (use the suggested level), or undefined (none stored). */
+export const alertLevel = (events: FeedbackEvent[]): number | null | undefined => events.filter((e) => e.kind === 'alert_level').at(-1)?.level;
 
 /**
  * Validation signals for one recruiter's recommendations.
@@ -87,7 +95,8 @@ export function useFeedback(
       const { id } = await post({ ...input, recruiterId, listId: listId.current.id, ranker: list?.ranker, asOf: list?.asOf });
       const ev: FeedbackEvent = {
         id, at: new Date().toISOString(), listId: listId.current.id, roleId: input.roleId ?? null, kind: input.kind,
-        position: input.position ?? null, reason: input.reason ?? null, factGroup: input.factGroup ?? null, verdict: input.verdict ?? null,
+        position: input.position ?? null, reason: input.reason ?? null, factGroup: input.factGroup ?? null, verdict: input.verdict ?? null, level: input.level ?? null,
+        ...(input.kind === 'pin' ? { pinGroup: input.pinGroup ?? null, pinValue: input.pinValue ?? null } : {}),
       };
       setEvents((es) => [...es, ev]);
       setError(null);

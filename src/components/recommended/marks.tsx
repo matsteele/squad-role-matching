@@ -86,13 +86,27 @@ export function fitOf(role: RankedRole, group: FitGroup, label: string, historyR
   if (group === 'preferences') {
     const stated = (dt.stated as string[] | undefined) ?? [];
     const matched = (dt.matched as string[] | undefined) ?? [];
-    if (lvl(stated.length > 0) === null) return none('You have not told Squad your preferences.');
-    return mk(
+    const pinned = (dt.pinned as string[] | undefined) ?? [];
+    const pinMet = (dt.pinnedMatched as string[] | undefined) ?? [];
+    if (lvl(stated.length > 0 || pinned.length > 0) === null) return none('You have not told Squad your preferences.');
+    const noun = (n: number, one: string, many: string) => (n === 1 ? one : many);
+    const parts: string[] = [];
+    if (pinned.length) parts.push(`Matches ${pinMet.length} of your ${pinned.length} ${noun(pinned.length, 'pin', 'pins')}.`);
+    if (stated.length) parts.push(`Matches ${matched.filter((m) => stated.includes(m)).length} of your ${stated.length} stated ${noun(stated.length, 'preference', 'preferences')}.`);
+    const shorts: string[] = [];
+    if (pinned.length) shorts.push(`${pinMet.length} of ${pinned.length} ${noun(pinned.length, 'pin', 'pins')}`);
+    if (stated.length) shorts.push(`${matched.filter((m) => stated.includes(m)).length} of ${stated.length} stated`);
+    const fit = mk(
       lvl(true),
-      `${matched.length} of ${stated.length} match`,
-      `Matches ${matched.length} of your ${stated.length} stated ${stated.length === 1 ? 'preference' : 'preferences'}.`,
-      stated.map((name) => ({ name, on: matched.includes(name) })),
+      shorts.join(', '),
+      parts.join(' '),
+      [
+        ...pinned.map((name) => ({ name: `Pinned: ${name}`, on: pinMet.includes(name) })),
+        ...stated.map((name) => ({ name, on: matched.includes(name) })),
+      ],
     );
+    // "Is this right for you" asks about stated preferences; a pin the recruiter just set needs no verdict.
+    return stated.length === 0 ? { ...fit, stated: false } : fit;
   }
   // company
   const n = num(dt.pastRoles);

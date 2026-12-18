@@ -47,10 +47,27 @@ export interface GroupSignal {
 }
 export type RoleSignals = Partial<Record<'semantic' | 'skills' | 'company' | 'track_record' | 'preferences' | 'popularity' | 'comp' | 'saved', GroupSignal>>;
 
+export type PinGroup = 'location' | 'setup' | 'function';
+/** One value a recruiter pinned. Several values in a group mean any of them; a role must meet every pinned group. */
+export interface Pin {
+  group: PinGroup;
+  value: string;
+}
+/** Per role: pinned values met, missed (role has the fact and it differs) and unknown (role lists nothing for the group). Values of a group that is met are never listed as missed. */
+export interface PinStatus {
+  met: string[];
+  missed: string[];
+  unknown: string[];
+}
+
 export interface ScoredRole {
   roleId: RoleId;
   score: number;
   reasons: Reason[];
+  /** Hybrid ranker only, and only when the context carried pins. */
+  pins?: PinStatus;
+  /** True when every pinned group is met. Absent without pins. */
+  meetsPins?: boolean;
   /** Hybrid ranker only. Additive; does not affect score, order or reasons. */
   signals?: RoleSignals;
 }
@@ -65,6 +82,12 @@ export interface RankContext {
    * feedback themselves, and the eval and training never set it.
    */
   goodMatchRoleIds?: RoleId[];
+  /**
+   * Values this recruiter pinned for this request. Passed in by the caller (the demo's API route); rankers never read them
+   * from the database, and the eval and training never set it. They replace the stated preferences of the same group as
+   * input to the preference features, and roles meeting every pinned group are listed first.
+   */
+  pins?: Pin[];
 }
 
 export interface Ranker {

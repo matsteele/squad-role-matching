@@ -1,9 +1,9 @@
 // Response shapes for the demo UI's API routes. The seam between the data layer
 // (src/app/_data, src/app/api) and the page (src/app/page.tsx, src/components).
 import type { EvalReport } from '@/matching/eval/report';
-import type { GroupSignal, Reason, RoleSignals } from '@/matching/types';
+import type { GroupSignal, Pin, PinGroup, PinStatus, Reason, RoleSignals } from '@/matching/types';
 
-export type { GroupSignal, Reason, RoleSignals };
+export type { GroupSignal, Pin, PinGroup, PinStatus, Reason, RoleSignals };
 
 export interface RecruiterPreferences {
   /** User.rolePreferences, e.g. Tech, Non-tech. */
@@ -60,6 +60,8 @@ export interface RoleCard {
   /** Role.rolePriority. */
   priority: string | null;
   savedByRecruiter: boolean;
+  /** Role.createdAt as an ISO string in UTC, e.g. 2026-02-14T09:30:00.000Z. */
+  postedAt: string;
 }
 
 export interface RankedRole extends RoleCard {
@@ -69,6 +71,10 @@ export interface RankedRole extends RoleCard {
   reasons: Reason[];
   /** Hybrid ranker only: per feature group contribution, percentile within the candidate list, availability, raw values, evidence. */
   signals?: RoleSignals;
+  /** Hybrid ranker with pins only: which pinned values this role meets, misses, or lists nothing for. */
+  pins?: PinStatus;
+  /** True when the role meets every pinned group. Such roles come first. */
+  meetsPins?: boolean;
 }
 
 export interface RankResponse {
@@ -78,6 +84,8 @@ export interface RankResponse {
   candidates: number;
   /** Roles the recruiter marked a good match that this ranking counted as history (hybrid ranker only, when asked). */
   goodMatchRoleIds?: string[];
+  /** Pins this ranking applied (hybrid ranker only, when asked with feedback=1 and the recruiter has any). */
+  pins?: Pin[];
   results: RankedRole[];
   ms: number;
 }
@@ -94,4 +102,20 @@ export interface PerformanceResponse {
   recruiters: Record<string, string>;
   /** roleId -> title and company. An id with no row is absent: show a fallback. */
   roles: Record<string, { title: string; company: string }>;
+}
+
+export interface PinOption {
+  /** What is stored and shown, e.g. 'New York', 'Hybrid', 'Backend'. */
+  value: string;
+  /** This recruiter's open candidate roles the value matches. Always above zero. */
+  count: number;
+  /** One of the recruiter's own stated preferences (listed first). */
+  stated: boolean;
+}
+
+export interface PinOptionsResponse {
+  recruiterId: string;
+  /** Open candidate roles the counts are out of. */
+  candidates: number;
+  groups: Record<PinGroup, PinOption[]>;
 }

@@ -1,6 +1,6 @@
 'use client';
 // Static frame for context: a stand-in for Squad's own top bar. Only the account block works.
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import Box from '@mui/material/Box';
 import Popover from '@mui/material/Popover';
 import HomeOutlinedIcon from '@mui/icons-material/HomeOutlined';
@@ -11,6 +11,8 @@ import NotificationsNoneIcon from '@mui/icons-material/NotificationsNone';
 import KeyboardArrowDownIcon from '@mui/icons-material/KeyboardArrowDown';
 import type { RecruiterSummary } from '@/app/_data/types';
 import RecruiterPicker from '../RecruiterPicker';
+import AlertsWindow from '../alerts/AlertsWindow';
+import type { useAlerts } from '../alerts/useAlerts';
 import Inert from './Inert';
 
 const PRI = '#6B3BF5';
@@ -27,7 +29,7 @@ function Count({ n, active }: { n: number | null; active?: boolean }) {
 }
 
 export default function TopBar({
-  recruiters, selected, loading, onChange, browseCount, myCandidates, mySaved,
+  recruiters, selected, loading, onChange, browseCount, myCandidates, mySaved, bell,
 }: {
   recruiters: RecruiterSummary[];
   selected: RecruiterSummary | null;
@@ -36,7 +38,24 @@ export default function TopBar({
   browseCount: number | null;
   myCandidates: number | null;
   mySaved: number | null;
+  /** The alerts bell and its window; absent until a recruiter's list is ranked. */
+  bell?: {
+    alerts: ReturnType<typeof useAlerts>;
+    passedIds: Set<string>;
+    personal: boolean;
+    pinned: boolean;
+    anyInWindow: boolean;
+    onGoTo: (roleId: string) => void;
+    onChangeLevel: () => void;
+  };
 }) {
+  const [alertsOpen, setAlertsOpen] = useState(false);
+  // Which alerts were new when the window opened: opening marks them seen, the tags stay until it closes.
+  const [newAtOpen, setNewAtOpen] = useState<Set<string>>(new Set());
+  const bellRef = useRef<HTMLButtonElement | null>(null);
+  // Focus returns to the bell on close; a pick or "Change the level" moves on once that has happened.
+  const after = (f: () => void) => { setAlertsOpen(false); setTimeout(f, 120); };
+  const newCount = bell?.alerts.newIds.size ?? 0;
   const [anchor, setAnchor] = useState<HTMLElement | null>(null);
   const item = { display: 'inline-flex', alignItems: 'center', gap: 0.75, height: 36, px: 1.5, borderRadius: '999px', whiteSpace: 'nowrap', fontSize: 14, fontWeight: 500, color: '#161A22', flex: 'none' } as const;
   const name = selected?.name ?? 'Choose a recruiter';
@@ -63,7 +82,21 @@ export default function TopBar({
         </Box>
         <Box sx={{ order: { xs: 4, md: 2 }, flex: { xs: '1 0 100%', md: '0 1 auto' }, minWidth: 0 }}>{nav}</Box>
         <Box sx={{ order: 3, ml: 'auto', display: 'flex', alignItems: 'center', gap: 1.5, flex: 'none' }}>
-          <Inert label="Notifications" sx={{ width: 36, height: 36, borderRadius: '50%', border: `1px solid ${LINE}`, display: 'grid', placeItems: 'center' }}><NotificationsNoneIcon sx={{ fontSize: 20 }} /></Inert>
+          {bell ? (
+            <Box
+              component="button" type="button" ref={bellRef} aria-haspopup="dialog" aria-expanded={alertsOpen}
+              aria-label={newCount > 0 ? `Alerts, ${newCount} new` : 'Alerts'}
+              onClick={() => { setNewAtOpen(new Set(bell.alerts.newIds)); setAlertsOpen(true); bell.alerts.markSeen(); }}
+              sx={{ position: 'relative', width: 40, height: 40, p: 0, borderRadius: '50%', border: `1px solid ${LINE}`, bgcolor: '#fff', color: 'inherit', display: 'grid', placeItems: 'center', cursor: 'pointer', '&:hover': { bgcolor: '#F6F4FC' }, '&:focus-visible': { outline: `2px solid ${PRI}`, outlineOffset: 2 } }}
+            >
+              <NotificationsNoneIcon sx={{ fontSize: 22 }} />
+              {newCount > 0 && (
+                <Box component="span" aria-hidden sx={{ position: 'absolute', top: -4, right: -4, minWidth: 18, height: 18, px: 0.5, borderRadius: '999px', bgcolor: PRI, color: '#fff', fontSize: 11, lineHeight: '18px', fontWeight: 600, textAlign: 'center', boxSizing: 'border-box' }}>{newCount > 99 ? '99+' : newCount}</Box>
+              )}
+            </Box>
+          ) : (
+            <Inert label="Alerts" sx={{ width: 40, height: 40, borderRadius: '50%', border: `1px solid ${LINE}`, display: 'grid', placeItems: 'center' }}><NotificationsNoneIcon sx={{ fontSize: 22 }} /></Inert>
+          )}
           <Box
             component="button" type="button" aria-haspopup="dialog" aria-expanded={!!anchor} aria-label={`Viewing as ${name}. Change recruiter`}
             onClick={(e: React.MouseEvent<HTMLElement>) => setAnchor(e.currentTarget)}
@@ -78,6 +111,13 @@ export default function TopBar({
           </Box>
         </Box>
       </Box>
+      {bell && (
+        <AlertsWindow
+          open={alertsOpen} anchorEl={bellRef.current} onClose={() => setAlertsOpen(false)}
+          alerts={bell.alerts} newIds={newAtOpen} passedIds={bell.passedIds} personal={bell.personal} pinned={bell.pinned} anyInWindow={bell.anyInWindow}
+          onGoTo={(id) => after(() => bell.onGoTo(id))} onChangeLevel={() => after(bell.onChangeLevel)}
+        />
+      )}
       <Popover open={!!anchor} transitionDuration={0} anchorEl={anchor} onClose={() => setAnchor(null)} anchorOrigin={{ vertical: 'bottom', horizontal: 'right' }} transformOrigin={{ vertical: 'top', horizontal: 'right' }} slotProps={{ paper: { sx: { p: 1.5, mt: 1, borderRadius: '16px', width: 'min(340px, calc(100vw - 32px))' } } }}>
         <RecruiterPicker recruiters={recruiters} value={selected} loading={loading} autoFocus listBelow onChange={(r) => { onChange(r); if (r) setAnchor(null); }} />
       </Popover>

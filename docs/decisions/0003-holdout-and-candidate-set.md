@@ -1,0 +1,60 @@
+# holdout-and-candidate-set: what the offline eval ranks and how it scores
+
+State: chosen, Mat to confirm. Decider: Mat Steele. Raised 18 Dec 2026.
+
+## Context
+
+The eval hides the future and asks each ranker to predict it. That needs a cut date, a set of roles to rank, a rule for what counts as a hit, and a metric.
+
+The hard part is the role set. The dump has no history of role status. `Role.statusInternal` is today's value, and `Update` cannot rebuild it: status changes carry no from and to values, and 239 of the 299 candidate roles have no status event before 1 Jan 2026. So "roles open on 1 Jan" cannot be read from the data.
+
+## Options
+
+| Option | What it is | Makes cheap | Makes costly |
+| --- | --- | --- | --- |
+| A. Matchmaking today | Roles with `statusInternal = 'Matchmaking'`: 80 roles | Same rule as the demo | Uses today's status; misses every role that closed since |
+| B. Any activity in the window | Roles with any activity in the window, recruiter activity included: 342 roles | Covers everything | Partly defined by the labels it is scored on |
+| C. Squad-side activity in the window | Roles with an `AI_WORKFLOW` application or a `ROLE_LIFECYCLE` update: 299 roles | Uses no recruiter labels; one list for every ranker | A "live in window" proxy: it knows a role will be live |
+| D. Rebuild status from `Update` | Replay status events to 1 Jan | The true answer, if the data allowed it | Too sparse: 1,557 lifecycle events on about 166 roles |
+
+## Choice
+
+**Cut and window.** `asOf` is 1 Jan 2026. The test window runs from 1 Jan to 9 Mar 2026, the end of the dump. One ranking per recruiter.
+
+**Candidate roles.** Option C: 299 roles. At plan time it covered all 884 test pairs. The `AI_WORKFLOW` rule alone gives 288 roles; `Task` was dropped because it adds none.
+
+**Per recruiter.** Remove roles the recruiter submitted to before `asOf`. Roles only saved before `asOf` stay in. This is the rule in `demo-candidates`, so demo and eval rank the same kind of list.
+
+**Positives.** A role is a hit if the recruiter has an event on it in the window and it is in their list. Two label sets, from decision 0002: strong and any.
+
+**Second table.** The same eval on the 245 roles that existed at `asOf` (`Role.createdAt < asOf`). Of the any-positives, 402 are on existing roles and 492 on roles created in the window.
+
+**Metrics.** Recall@10, capped: hits divided by the smaller of 10 and the recruiter's positives, so a perfect ranker scores 1. NDCG@10 with binary gains. Both are averaged over recruiters with at least one positive in that label set. A seeded random ranker is the floor.
+
+## Results so far
+
+From `npm run eval` (baselines only; semantic and hybrid rows come from their threads).
+
+| Table | Ranker | R@10 strong | NDCG@10 strong | R@10 any | NDCG@10 any | Coverage |
+| --- | --- | --- | --- | --- | --- | --- |
+| All 299 roles | popularity | 0.052 | 0.037 | 0.095 | 0.088 | 1.000 |
+| All 299 roles | preferences | 0.046 | 0.037 | 0.033 | 0.031 | 0.505 |
+| All 299 roles | random | 0.045 | 0.031 | 0.062 | 0.047 | 1.000 |
+| Existing 245 roles | popularity | 0.080 | 0.052 | 0.142 | 0.118 | 1.000 |
+| Existing 245 roles | preferences | 0.047 | 0.042 | 0.040 | 0.030 | 0.539 |
+| Existing 245 roles | random | 0.075 | 0.038 | 0.067 | 0.044 | 1.000 |
+
+Recruiters scored: 81 strong and 111 any on all roles; 66 and 102 on existing roles. Random is one seed, so read it as a floor with noise. Coverage is the share of scored recruiters the ranker separates at all: about half have a stated preference.
+
+## Why
+
+- C is the only option that is both free of labels and complete. A depends on today, B on the answer, D on data that is not there.
+- The proxy leaks one thing: that a role will be live in the window. Every ranker gets the same list, so the comparison holds. Absolute recall is higher than a 1 Jan deployment would see, and the write-up says so.
+- More than half the positives are on roles born after `asOf` (54 roles). A ranker cannot be stopped from noticing that a role has no history, so the all-roles table is mostly a cold-start test. The existing-only table shows the other case.
+- Stripping submitted roles avoids repeat hits. About half of saves never become a submission, so a save is not a reason to remove a role.
+- Capped recall is needed because one recruiter has 42 positives.
+
+## Open for Mat
+
+1. **Headline table.** All 299 live roles, which is the new-role case the brief asks about, or the 245 roles that existed on 1 Jan, which is closer to a real deployment on that day.
+2. **The proxy.** Accept "Squad-side activity in the window" as the stand-in for roles open at test time.

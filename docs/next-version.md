@@ -1,6 +1,6 @@
 # Next version: role search that learns
 
-Items marked **[recruiter call]** wait on a call that has not happened.
+Updated after a 30-minute call on 18 Dec 2026 (section 9). Items marked **[open]** were not settled by it.
 
 ## 1. The idea
 
@@ -32,35 +32,41 @@ Recall@10, strong / any, holdout 1 Jan to 9 Mar 2026, Squad's own roles excluded
 - **FR1** Log every role shown, with surface, position and ranker version.
 - **FR2** A recruiter can pass on a role with a reason.
 - **FR3** The roles page opens with a short ranked list with reasons.
-- **FR4** Each role card shows facts about the role's market.
+- **FR4** Each role card shows how recently the client moved and how many recruiters are active.
 - **FR5** A new role goes first to the recruiters it fits.
+- **FR6** A role card names the recruiter's own candidates who fit it.
 - **NFR1** No ranker orders the list without passing the offline gate.
 - **NFR2** Features use only events dated before the ranking time.
+- **NFR3** A recruiter never sees how a candidate did through another recruiter. The call described this as a legal restriction.
 
 ## 4. Role-search proposals
 
 **A. "For you" list with pass and reason.**
-- Sees: ten roles above the full list with reasons, Save and Pass. Pass asks why: wrong kind of role, pay, client, crowded, no candidates.
-- Uses today: popularity, the hybrid's fit score, saves.
+- Sees: ten roles above the full list with reasons, Save and Pass. Pass asks why: wrong kind of role, pay, client, crowded, no candidates. Each card shows days since the client last moved a candidate and recruiters active in the last 14 days.
+- Why: asked what put them off a role, the person on the call described candidates instead. Passes are the only way to learn it. They also said Squad already tells recruiters which clients are responsive, so that fact belongs on the card.
+- Uses today: popularity, the hybrid's fit score, saves, submissions (median 11.5 recruiters per open role), 2,143 dated client-stage changes in `Update`.
 - New: impressions, positions, passes.
-- Smallest: popularity order, fit as tie-break, logging on.
-- Drop if: recruiters would start fewer than 3 of 10. **[recruiter call]**
+- Smallest: popularity order, fit as tie-break, client pace on the card, logging on.
+- Drop if: recruiters would start fewer than 3 of 10 (assumption). **[open]**
 
-**B. Market facts on every card, sortable.**
-- Sees: recruiters active in the last 14 days, days since the client last moved a candidate, the fee.
-- Uses today: submissions (median 11.5 recruiters per open role); 2,143 dated client-stage changes in `Update`.
-- New: fee per role.
-- Smallest: the two facts that exist today.
-- Drop if: passes never cite crowding or client. **[recruiter call]**
+**B. Candidates you already have for this role.**
+- Sees: on each role card, up to three of the recruiter's own candidates who fit, and why: location, function, skills.
+- Why: the call described Squad as the place recruiters store candidates, and a new role as the moment they think of someone they know. Location came first, as a hard filter.
+- Uses today: candidate location (5,258 of 5,302), skills (5,180) and resume text (5,227).
+- New: titles, seniority, tenure and past companies read from the resume text. Seniority is filled for only 212 candidates.
+- Smallest: filter on location, rank on skill overlap, no resume parsing. Test offline first: does having a fitting candidate predict which roles a recruiter picks up?
+- Different from Squad's AI matching, which starts from a candidate or a new role. This ranks roles for one recruiter and uses the candidate as the reason.
+- Drop if: the offline test shows no gain over popularity. The main risk is in the data: in 754 of 957 dashboard submissions the recruiter already held candidates added more than 30 days before, and only 19 used one.
 
 **C. New-role alert to the best-fit recruiters.**
-- Sees: one message per new role, with the reason, to ten recruiters, at most 3 a week (assumption).
+- Sees: one message per new role, with the reason, to ten recruiters, at most 3 a week (assumption). Once B passes its test, the message names the candidate who fits.
+- Why: the call named a role opening as the moment a recruiter thinks of someone.
 - Uses today: role embeddings, recruiter history, `Notification` (36 new-roles digests, no recipient id).
 - New: delivery, open and pass per alert.
 - Smallest: recruiters with history only, run as the test in section 7. This is the one use of the fit score before it passes the gate.
-- Drop if: alerted recruiters pick the role up no more often than held-out ones. **[recruiter call]**
+- Drop if: alerted recruiters pick the role up no more often than held-out ones.
 
-Rejected: search from a recruiter's own candidates (892 of 957 dashboard submissions used a candidate added within 7 days); a three-question intake (stated preferences do no better than random on existing roles); capped assignment (needs crowding evidence first).
+Rejected: market facts as a proposal of its own (Squad already shares client pace, so it is a line on A's card); a three-question intake (stated preferences do no better than random on existing roles); capped assignment (needs crowding evidence first).
 
 ## 5. Signals to add
 
@@ -68,12 +74,13 @@ Ranked by value against effort.
 
 1. **Impressions with position.** New client event.
 2. **Pass with reason.** New, proposal A.
-3. **"My roles" adds.** A recruiter putting a role on their own list is the plainest interest signal. The dump has only `SavedRole` and the undated `User.priorityOpportunities_fk_Role`, so log each add with a date. How a role gets onto that page: **[recruiter call]**
-4. **Dated outcomes.** `Update` stage changes, as in proposal B. A view. Removes the 60-day lag rule in [0004](decisions/0004-as-of-history-and-leakage-rules.md).
-5. **Recruiters active per role.** `CandidateApplication`.
-6. **Role open and close history.** `Update` has 327 lifecycle events without the new status.
-7. **Client pace.** Days between client stages, from 4.
-8. **Fee.** Squad's contracts (assumed); `RateAdjustment` covers 40 recruiters.
+3. **"My roles" adds.** A recruiter putting a role on their own list is the plainest interest signal. The dump has only `SavedRole` and the undated `User.priorityOpportunities_fk_Role`, so log each add with a date. How a role gets onto that page: **[open]**
+4. **Candidate fit.** Whether the recruiter holds a candidate who matches on location and skills. In the data today, proposal B.
+5. **Dated outcomes.** `Update` stage changes, as on proposal A's card. A view. Removes the 60-day lag rule in [0004](decisions/0004-as-of-history-and-leakage-rules.md).
+6. **Recruiters active per role.** `CandidateApplication`.
+7. **Role open and close history.** `Update` has 327 lifecycle events without the new status.
+8. **Client pace.** Days between client stages, from 5.
+9. **Fee.** Squad's contracts (assumed); `RateAdjustment` covers 40 recruiters.
 
 ## 6. How the system learns
 
@@ -91,7 +98,7 @@ flowchart LR
 - **Popularity and fit:** popularity is the base score. Fit's weight grows with the recruiter's strong picks. New roles have no popularity, so fit ranks them, checked against description length.
 - **Position bias and exploration:** position is a training feature, fixed at serving. 2 of 10 slots are drawn at random from ranks 11 to 30.
 - **Cold start:** 81 of 196 recruiters have never submitted. They get popularity.
-- **Crowding:** the active-recruiter count is shown and is a feature; direction not assumed. **[recruiter call]**
+- **Crowding:** the active-recruiter count is shown and is a feature; direction not assumed. **[open]**
 
 ## 7. How Squad would know it works
 
@@ -103,7 +110,7 @@ flowchart LR
 - **Does the alert work?** Per new role, alert a random 10 of the 20 best-fit recruiters. 53 new roles in 68 days gives about 440 recruiter-role pairs in four weeks.
 - **Does the list help?** Staggered rollout in three random weekly cohorts. Directional only.
 
-**Primary metric:** credited picks: a first dashboard submission to a role within 7 days of seeing it. **[recruiter call]**
+**Primary metric:** credited picks: a first dashboard submission to a role within 7 days of seeing it. **[open]**
 
 **Guardrails:** reach-client rate of those submissions (12.4% of 957 dashboard submissions today, not counting "Application Received"), share marked Duplicate, median days from role creation to first client stage (14.7 today).
 
@@ -115,10 +122,11 @@ Days are estimates.
 
 1. **Days 1 to 2:** event log and dated-outcome view. Done when a day of traffic replays who saw which role.
 2. **Days 2 to 3:** rolling eval with controls and bootstrap. Done when the gate table prints intervals for three cutoffs.
-3. **Days 3 to 5:** list with reasons and Pass; card facts. Done when Squad staff can view it as any recruiter.
-4. **Days 5 to 6:** interleaving and exploration slots. Done when each impression carries ranker credit.
-5. **Days 6 to 8:** new-role alert with holdout. Done when one new role alerts 10 of 20, logged.
-6. **Days 8 to 10:** staggered rollout, metric report, weekly retrain. Done when the first cohort is live.
+3. **Days 3 to 5:** list with reasons and Pass; client pace on the card. Done when Squad staff can view it as any recruiter.
+4. **Days 5 to 6:** offline test of candidate fit; shown on the card only if it passes. Done when the result is in the gate table.
+5. **Days 6 to 7:** interleaving and exploration slots. Done when each impression carries ranker credit.
+6. **Days 7 to 9:** new-role alert with holdout. Done when one new role alerts 10 of 20, logged.
+7. **Days 9 to 10:** staggered rollout, metric report, weekly retrain. Done when the first cohort is live.
 
 ## 9. Decisions
 
@@ -126,17 +134,30 @@ Default, then what would reverse it.
 
 - **Base ranking:** popularity, fit as reorder. Reversed by a ranker passing the gate.
 - **Surface:** roles-page list, then alerts. A proposal; Part 1 is only the recommender.
-- **Save:** strong today ([0002](decisions/0002-interest-label-grades.md)). Next, its weight is learned once impressions exist, because only 199 of 386 saves were worked. Reversed if saves are casual bookmarks. **[recruiter call]**
-- **Performance label:** reached client, dated. Reversed if roles die after reaching the client. **[recruiter call]**
+- **Save:** strong today ([0002](decisions/0002-interest-label-grades.md)). Next, its weight is learned once impressions exist, because only 199 of 386 saves were worked. Reversed if saves are casual bookmarks. **[open]**
+- **Performance label:** reached client, dated. Reversed if roles die after reaching the client. **[open]**
 - **Untagged applications:** weak label. Reversed if recruiters own matches made for them.
-- **Crowding:** shown, direction learned. Capped if recruiters avoid busy roles. **[recruiter call]**
+- **Crowding:** shown, direction learned. Capped if recruiters avoid busy roles. **[open]**
+- **Candidate fit:** tested offline before it is shown. Reversed if it adds nothing over popularity.
+- **Location:** a hard filter between a candidate and a role, a soft input for a recruiter's own preference. Reversed if passes say otherwise.
 
-### Depends on the recruiter call
+### What the call settled, and what it did not
 
-Every decision marked above, plus: proposal A (list size, pass reasons), B (which facts lead the card, whether fee matters), C (whether a push is acted on); the "My roles" signal; the primary metric; candidate search, which returns if recruiters start from candidates they already have.
+One person, answering as a recruiter who hires software engineers. Their answers are a reason to test a signal, not to set a weight.
+
+| Heard | Data | Effect |
+| --- | --- | --- |
+| Location is the first filter on a candidate, then function, titles, seniority, target companies and tenure | Agrees on location: on 11 New York office roles, at least 152 of 195 dashboard submissions were for someone in the area | Location is the filter in proposal B |
+| A new role makes them think of someone they know | Cannot say: 892 of 957 dashboard submissions used a candidate added within 7 days, but they may have known that person longer | Proposals B and C, tested first |
+| Squad's AI already matches candidates to new roles | It does: 13,092 matches since 27 Jan 2026, 14 past "Application Received" with the client, against 119 of 957 dashboard submissions. A match is a suggestion, so the two are not like for like | Rank roles for the recruiter; do not rebuild the matcher |
+| Squad already shares which clients are responsive | Partly recorded: 31 of 80 open roles had a client decision recorded in the last 30 days of data, nearly all rejections | A line on the card, not a proposal |
+| A recruiter cannot add their own view of a candidate to a match | Not recorded | Not proposed. Worth a question to Squad |
+
+Still open: why a recruiter passes on a role, what a save means, how a role gets onto "My roles", whether a busy role attracts or repels, and whether the ten picks look right to someone who does this work.
 
 ## 10. Not checked
 
 - Whether `Update` stage events are complete; the 14.7-day median rests on them.
 - Whether reach-client rate falls as recruiters join a role.
+- Whether older candidates in Squad are still available, which decides how much proposal B can do.
 - Whether Squad can log impressions, send Slack messages (`slackUserId` is empty in the dump) or supply a role-level fee.

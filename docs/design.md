@@ -81,17 +81,12 @@ History before 1 Jan 2026, test on 1 Jan to 9 Mar. For each recruiter, rank the 
 
 Details and the ablation: [0303](decisions/0303-hybrid-results-and-ablation.md).
 
-## Questions for the recruiter call
+## Recruiter call
 
-1. When you open the role list, what makes you pick a role in the first few seconds: fee, company, location, priority, or the candidates you already know?
-2. Do you specialize by function, seniority or region, or follow whatever pays or is urgent?
-3. Why do you save a role and then never submit to it? Half of saves end that way.
-4. How much does your existing network decide what you take on?
-5. Does a Critical priority or a bonus change what you work on?
-6. What does a bad recommendation cost you: a wasted minute, or a wasted week of sourcing?
+Held on 18 Dec 2026. What it settled and what is still open: [next-version.md](next-version.md#what-the-call-settled-and-what-it-did-not). Nothing in Part 1 changed because of it.
 
 ## Not checked
 
 - Any window other than December 2025 and January to March 2026.
 - Why description length predicts picks on new roles. Fully written roles may simply be the ones Squad promotes.
-- Whether recruiters agree with the reasons shown. The recruiter call is the first test.
+- Whether recruiters agree with the reasons shown. The recruiter call did not cover it.

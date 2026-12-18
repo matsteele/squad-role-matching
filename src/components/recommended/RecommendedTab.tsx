@@ -27,6 +27,8 @@ const INK2 = '#4E5665';
 const LINE = '#E3E6EC';
 const POOL = 10;
 const FIRST = 3;
+/** A card counts as shown once this much of it is above the bottom of the window. */
+const SEEN_PX = 120;
 
 function Skeletons() {
   return (
@@ -57,7 +59,7 @@ export default function RecommendedTab({
 }) {
   const data = ranking.recruiterId === recruiter?.id ? ranking.data : null;
   const all = useMemo(() => data?.results ?? [], [data]);
-  // Impressions: the ten roles the recruiter is first offered.
+  // The list on offer. Roles are logged as shown only when their card comes into view (below).
   const list = useMemo(
     () => (data && recruiter ? { ranker: 'hybrid', asOf: data.asOf, roles: all.slice(0, POOL).map((r) => ({ roleId: r.roleId, position: r.rank })) } : null),
     [data, recruiter, all],
@@ -90,6 +92,24 @@ export default function RecommendedTab({
   const visible = pool.slice(0, shownCount);
   const lastRank = visible.length ? visible[visible.length - 1].rank : 0;
   const visibleIds = new Set(visible.map((r) => r.roleId));
+
+  const { markShown } = fb;
+  const visibleKey = visible.map((r) => `${r.roleId}:${r.rank}`).join(',');
+  useEffect(() => {
+    if (!visibleKey) return;
+    const io = new IntersectionObserver((entries) => {
+      const items = entries
+        .filter((e) => e.isIntersecting)
+        .map((e) => ({ roleId: e.target.id.slice('role-'.length), position: rankOf.get(e.target.id.slice('role-'.length))! }));
+      if (items.length) markShown(items);
+    }, { rootMargin: `0px 0px -${SEEN_PX}px 0px` });
+    const rankOf = new Map(visibleKey.split(',').map((s) => { const [id, rank] = s.split(':'); return [id, Number(rank)] as const; }));
+    for (const id of rankOf.keys()) {
+      const el = document.getElementById(`role-${id}`);
+      if (el) io.observe(el);
+    }
+    return () => io.disconnect();
+  }, [visibleKey, markShown]);
   const cards = all.filter((r) => r.rank <= lastRank && (visibleIds.has(r.roleId) || passedIds.has(r.roleId)));
 
   const dots: LineDot[] = useMemo(

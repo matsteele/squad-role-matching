@@ -6,7 +6,7 @@ create schema if not exists matching;
 create table if not exists matching.recommendation_event (
   id bigint generated always as identity primary key,
   at timestamptz not null default now(),
-  list_id uuid not null,            -- one per list shown
+  list_id uuid not null,            -- one per list offered; a role gets a 'shown' row when its card comes into view
   recruiter_id text not null,
   role_id text,                     -- null for a preferences signal
   kind text not null check (kind in ('shown', 'save', 'pass', 'fact', 'preferences', 'undo', 'good_match')),

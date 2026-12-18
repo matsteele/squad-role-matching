@@ -68,7 +68,10 @@ export function createHybridRanker(opts: HybridOptions = {}): Ranker {
     async rank(recruiterId, ctx) {
       const [model, fctx] = await Promise.all([modelFor(ctx.asOf), buildFeatureContext(ctx.asOf)]);
       const good = ctx.goodMatchRoleIds ?? [];
-      const use = good.length && fctx.withGoodMatches ? fctx.withGoodMatches(recruiterId, good) : fctx;
+      const withGood = good.length && fctx.withGoodMatches ? fctx.withGoodMatches(recruiterId, good) : fctx;
+      const pins = ctx.pins ?? [];
+      const use = pins.length && withGood.withPins ? withGood.withPins(recruiterId, pins) : withGood;
+      const pinStatus = pins.length && use.pinStatus ? use.pinStatus(recruiterId, ctx.candidateRoleIds, pins) : null;
       const rows = use.featuresFor(recruiterId, ctx.candidateRoleIds);
       const centred = centreOnList(rows.map((r) => r.x));
       const FACT_GROUPS: FeatureGroup[] = ['semantic', 'skills', 'company', 'track_record', 'preferences'];
@@ -98,7 +101,11 @@ export function createHybridRanker(opts: HybridOptions = {}): Ranker {
           byGroup[g] = (byGroup[g] ?? 0) + c[i];
         });
         byGroups.push(byGroup);
-        return { roleId: r.roleId, score, reasons: buildReasons(byGroup, r.evidence) };
+        const st = pinStatus?.get(r.roleId);
+        return {
+          roleId: r.roleId, score, reasons: buildReasons(byGroup, r.evidence),
+          ...(st ? { pins: { met: st.met, missed: st.missed, unknown: st.unknown }, meetsPins: st.meetsPins } : {}),
+        };
       });
       // Signals: percentile of each group's contribution over the whole candidate list (before any limit).
       const n = rows.length;
@@ -132,7 +139,8 @@ export function createHybridRanker(opts: HybridOptions = {}): Ranker {
           (out[j].signals ??= {} as RoleSignals)[g] = sig;
         });
       }
-      return out.sort((a, b) => b.score - a.score);
+      // Roles meeting every pinned group first, each part in model order. Nothing is hidden.
+      return out.sort((a, b) => Number(b.meetsPins === true) - Number(a.meetsPins === true) || b.score - a.score);
     },
   };
 }

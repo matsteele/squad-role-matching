@@ -234,7 +234,7 @@ function Matcher() {
     if (!recruiterId) return null;
     const note = coldStart && (
       <Box
-        sx={{ bgcolor: '#EEF1FC', color: '#24369C', borderRadius: 2, px: 1.5, py: 1, mb: 2, display: 'flex', gap: 1, alignItems: 'flex-start' }}
+        sx={{ bgcolor: '#EEF1FC', color: '#24369C', borderRadius: 1, px: 1.5, py: 1, mb: 2, display: 'flex', gap: 1, alignItems: 'flex-start' }}
       >
         <InfoOutlinedIcon sx={{ fontSize: 16, mt: '2px', flexShrink: 0 }} />
         <Typography variant="body2" component="span">
@@ -251,7 +251,7 @@ function Matcher() {
       );
     }
     const summary = (
-      <Box sx={{ bgcolor: '#fff', border: '1px solid #DFE3E9', borderRadius: 2, px: 2, py: 1, mb: 2 }}>
+      <Box sx={{ bgcolor: '#fff', border: '1px solid #DFE3E9', borderRadius: 1, px: 2, py: 1, mb: 2 }}>
         {agreement ? (
           <Typography variant="body2" color="text.secondary">
             <b style={{ fontWeight: 600, color: '#161A22' }}>{agreement.overlap10} of the top 10</b> appear in both ·{' '}

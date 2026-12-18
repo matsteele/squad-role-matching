@@ -103,7 +103,7 @@ function RoleSection({
             if (kind === 'worked') {
               if (p.submitted !== undefined) bits.push(<Outcome key="s" n={p.submitted} noun="submitted" />);
               if (p.reachedClient !== undefined) bits.push(<Outcome key="r" n={p.reachedClient} noun="reached client" highlight />);
-              if (p.interviewed !== undefined) bits.push(<Outcome key="i" n={p.interviewed} noun="interviewed" highlight />);
+              if (p.interviewed) bits.push(<Outcome key="i" n={p.interviewed} noun="interviewed" highlight />);
             }
             return (
               <Box
@@ -239,7 +239,7 @@ export default function RecruiterContext({
   const p = summary.preferences;
   const chips = [...p.roleTypes, ...p.locations, ...p.functions].slice(0, 3);
   return (
-    <Accordion disableGutters elevation={0} variant="outlined" sx={{ borderRadius: 2, borderColor: '#DFE3E9', '&::before': { display: 'none' } }}>
+    <Accordion disableGutters elevation={0} variant="outlined" sx={{ borderRadius: 1, borderColor: '#DFE3E9', '&::before': { display: 'none' } }}>
       <AccordionSummary expandIcon={<ExpandMoreIcon />}>
         <Box sx={{ minWidth: 0 }}>
           <Typography variant="subtitle2" noWrap>{summary.name}</Typography>

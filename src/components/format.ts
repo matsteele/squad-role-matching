@@ -57,7 +57,7 @@ export function formatArrangement(a: string | null): string | null {
 
 const KEY_FIELDS: Record<string, string[]> = {
   company: ['company', 'pastRoles'],
-  track_record: ['reachedClient', 'submitted'],
+  track_record: ['reachedClient', 'reached', 'submitted'],
   preference: ['matched', 'values'],
   skill_overlap: ['skills'],
   popularity: ['recent'],

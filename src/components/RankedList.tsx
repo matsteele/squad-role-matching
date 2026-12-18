@@ -111,7 +111,7 @@ export default function RankedList({
           ))}
         </Stack>
       ) : data && data.results.length === 0 ? (
-        <Box sx={{ border: '1px dashed #DFE3E9', borderRadius: 2, p: 3, textAlign: 'center' }}>
+        <Box sx={{ border: '1px dashed #DFE3E9', borderRadius: 1, p: 3, textAlign: 'center' }}>
           <Typography variant="body2" color="text.secondary">
             No open roles to rank for {recruiterName}. {data.candidates} candidates were considered.
           </Typography>

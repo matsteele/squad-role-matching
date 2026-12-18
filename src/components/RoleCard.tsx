@@ -41,9 +41,11 @@ export default function RoleCard({ role, match }: { role: RankedRole; match?: Ma
   );
   const metaParts: React.ReactNode[] = [
     comp.shortened && role.compText ? (
-      <Tooltip key="c" title={role.compText} enterTouchDelay={0}>
-        {compNode}
-      </Tooltip>
+      <span key="c">
+        <Tooltip title={role.compText} enterTouchDelay={0}>
+          {compNode}
+        </Tooltip>
+      </span>
     ) : (
       <span key="c">{compNode}</span>
     ),

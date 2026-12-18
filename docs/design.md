@@ -34,7 +34,7 @@ Counts from the 9 Mar 2026 dump, restored locally. The interest counts come from
 | First application dated 22 Sep 2025 | About half of pairs | The import day. Order and recency before it are lost. |
 | Roles | 540 total, 80 open (`statusInternal = Matchmaking`), 74 shown | Four open roles are Squad's own and two are placeholders. `isAcceptingNewSubmissions` is true on 539 of 540, so it cannot be the open filter. |
 | Role content | 537 of 540 embedded; 395 with skills, 436 with a description | Enough text to represent nearly every role. |
-| Candidate skills | 10 of 5,302 candidates | Matching a recruiter's own candidates to roles is not possible today. |
+| Candidate skills | 5,180 of 5,302 candidates (`allSkillsStructured`; `allSkills` holds 10) | Not used in Part 1. Matching a recruiter's candidates to roles is a signal to test next. |
 
 ## Decisions
 
@@ -69,7 +69,7 @@ History before 1 Jan 2026, test on 1 Jan to 9 Mar. For each recruiter, rank the 
 | Semantic only | The "semantic match" option on its own | 0.166 | 0.181 | 0.118 | 0.133 |
 | Most popular | Floor | 0.175 | 0.378 | 0.074 | 0.115 |
 | Stated preferences | What Squad could ship with no history | 0.042 | 0.032 | 0.049 | 0.034 |
-| Random | Chance | 0.081 | 0.108 | 0.041 | 0.058 |
+| Random (one seeded order; the average order scores 0.049 / 0.056 and 0.045 / 0.049) | Chance | 0.081 | 0.108 | 0.041 | 0.058 |
 | Longest description first | Control | 0.158 | 0.176 | 0.082 | 0.254 |
 
 - On "any" for existing roles, popularity beats the hybrid by 0.108 (95% interval 0.011 to 0.208, paired bootstrap over 61 recruiters).

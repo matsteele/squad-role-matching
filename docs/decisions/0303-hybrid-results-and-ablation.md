@@ -11,7 +11,7 @@ R@10 / NDCG@10 on the holdout (1 Jan to 9 Mar 2026), `npm run eval`.
 | **Hybrid (shipped)** | **0.202 / 0.131** | **0.270 / 0.181** |
 | Semantic-only | 0.166 / 0.083 | 0.181 / 0.119 |
 | Popularity | 0.175 / 0.102 | 0.378 / 0.274 |
-| Random | 0.081 / 0.039 | 0.108 / 0.059 |
+| Random (one seeded order; the average order scores 0.049 and 0.056) | 0.081 / 0.039 | 0.108 / 0.059 |
 | Control: longest description first | 0.158 / 0.093 | 0.176 / 0.116 |
 
 **Plainly:** the hybrid **loses to popularity on "any"**. Its leads over popularity on "strong" and over semantic-only on both labels are within chance. It beats random on both.

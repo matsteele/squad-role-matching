@@ -105,7 +105,7 @@ flowchart LR
 
 **Primary metric:** credited picks: a first dashboard submission to a role within 7 days of seeing it. **[recruiter call]**
 
-**Guardrails:** reach-client rate of those submissions (53.5% of 957 dashboard submissions today), share marked Duplicate, median days from role creation to first client stage (14.7 today).
+**Guardrails:** reach-client rate of those submissions (12.4% of 957 dashboard submissions today, not counting "Application Received"), share marked Duplicate, median days from role creation to first client stage (14.7 today).
 
 **Stopping rule:** stop at 200 credited picks or four weeks, whichever is first. Ship B if the recruiter-level bootstrap interval for its share excludes 50%. Otherwise keep the simpler ranker. Stop early only if a guardrail worsens two weeks running (assumption).
 

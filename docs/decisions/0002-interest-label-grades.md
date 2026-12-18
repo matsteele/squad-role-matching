@@ -11,7 +11,7 @@ The contract's first label was "any application that is not `AI_WORKFLOW`". Thre
 | Since 27 Jan 2026 | Rows | "Not yet started" | Any client stage |
 | --- | --- | --- | --- |
 | NULL origin | 7,043 | 62.3% | 6.6% |
-| DASHBOARD | 957 | 1.7% | 53.5% (20.1% without "Application Received") |
+| DASHBOARD | 957 | 1.7% | 53.5% (12.4% without "Application Received", which the label does not count) |
 
 Week by week, the change comes on 9 Feb, not 27 Jan:
 

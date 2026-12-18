@@ -22,7 +22,7 @@ Recall@10, strong / any, holdout 1 Jan to 9 Mar 2026, Squad's own roles excluded
 
 | Finding | Number | What it changes |
 | --- | --- | --- |
-| Hybrid loses to popularity on "any", leads on "strong" | 0.270 against 0.378; 0.202 against 0.175, 39 recruiters, significance untested | Popularity is the base. Fit reorders it. |
+| Hybrid loses to popularity on "any", leads on "strong" | 0.270 against 0.378, a real gap; 0.202 against 0.175, within chance (39 recruiters) | Popularity is the base. Fit reorders it. |
 | Description length beats every ranker on all roles, "any" | 0.254 against hybrid 0.160 | Controls join the gate. |
 | Another recruiter's history does about as well on existing roles | Semantic 0.166 / 0.181, shuffles 0.138 / 0.147 | Similarity beats shuffled profiles only where new roles are included. Proposal C tests it. |
 | No table records a role view | 28 public tables | Log exposure first. |
@@ -138,7 +138,6 @@ Every decision marked above, plus: proposal A (list size, pass reasons), B (whic
 
 ## 10. Not checked
 
-- Significance of any Part 1 difference.
 - Whether `Update` stage events are complete; the 14.7-day median rests on them.
 - Whether reach-client rate falls as recruiters join a role.
 - Whether Squad can log impressions, send Slack messages (`slackUserId` is empty in the dump) or supply a role-level fee.

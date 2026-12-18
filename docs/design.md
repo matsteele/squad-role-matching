@@ -72,7 +72,9 @@ History before 1 Jan 2026, test on 1 Jan to 9 Mar. For each recruiter, rank the 
 | Random | Chance | 0.081 | 0.108 | 0.041 | 0.058 |
 | Longest description first | Control | 0.158 | 0.176 | 0.082 | 0.254 |
 
-- The hybrid loses to popularity on "any" for existing roles. Its lead on "strong" rests on 39 recruiters and has not been tested for significance.
+- On "any" for existing roles, popularity beats the hybrid by 0.108 (95% interval 0.011 to 0.208, paired bootstrap over 61 recruiters).
+- On "strong" the two cannot be told apart: hybrid minus popularity is 0.026 (-0.085 to 0.138, 39 recruiters). The same holds for hybrid against semantic only, on both labels.
+- The hybrid beats random on both labels.
 - For all roles it beats popularity, and loses on "any" to a control that only sorts by description length. These numbers do not show that it is better on new roles.
 - Stated preferences do no better than chance on existing roles.
 - Some choices (dropping comp, centering the vectors, training on existing roles) were made after seeing holdout scores, so the hybrid's and semantic's numbers are optimistic until checked on a later window.
@@ -90,7 +92,6 @@ Details and the ablation: [0303](decisions/0303-hybrid-results-and-ablation.md).
 
 ## Not checked
 
-- Whether the hybrid's lead on "strong" is larger than chance. It needs a paired bootstrap over recruiters.
 - Any window other than December 2025 and January to March 2026.
 - Why description length predicts picks on new roles. Fully written roles may simply be the ones Squad promotes.
 - Whether recruiters agree with the reasons shown. The recruiter call is the first test.

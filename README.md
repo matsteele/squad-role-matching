@@ -36,7 +36,7 @@ Recall@10 on picks made 1 Jan to 9 Mar 2026, for the 242 roles that existed at 1
 | Semantic only | 0.166 | 0.181 |
 | Random | 0.081 | 0.108 |
 
-The hybrid loses to popularity on "any". Its lead on "strong" covers 39 recruiters and has not been tested for significance. The full table, with new roles and controls, is in [`docs/design.md`](docs/design.md#evaluation).
+The hybrid loses to popularity on "any" (95% interval for the gap: 0.011 to 0.208). On "strong" its lead is within chance: 0.026, from -0.085 to 0.138, over 39 recruiters. The full table, with new roles and controls, is in [`docs/design.md`](docs/design.md#evaluation).
 
 ## Layout
 

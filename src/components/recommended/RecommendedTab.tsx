@@ -219,6 +219,9 @@ export default function RecommendedTab({
     if (el) {
       scrollTo.current = null;
       el.scrollIntoView({ behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'start' });
+      // Keyboard users carry on from the card, not from the control that sent them here.
+      el.tabIndex = -1;
+      el.focus({ preventScroll: true });
     }
   });
 

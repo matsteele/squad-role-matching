@@ -22,7 +22,8 @@ create table if not exists matching.recommendation_event (
 );
 create index if not exists recommendation_event_recruiter_idx on matching.recommendation_event (recruiter_id, at);
 
--- A database that already has the table: bring the kind check up to date. Keeps every row.
+-- A database that already has the table: bring the kind check up to date. Keeps every row:
+-- `not valid` applies the check to new rows only, so rows of a kind since removed do not stop setup.
 alter table matching.recommendation_event drop constraint if exists recommendation_event_kind_check;
 alter table matching.recommendation_event add constraint recommendation_event_kind_check
-  check (kind in ('shown', 'save', 'pass', 'fact', 'undo', 'good_match'));
+  check (kind in ('shown', 'save', 'pass', 'fact', 'undo', 'good_match')) not valid;

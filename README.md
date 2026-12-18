@@ -25,6 +25,7 @@ Setup checks the prerequisites and says what is missing. Then it creates the `sq
 If the dump is already restored somewhere, set `DATABASE_URL` to that database and run `npm run setup` with no path. `psql` is not needed.
 
 - Setup only reads Squad's tables. It writes to a new schema called `matching`, and enables the `vector` extension if it is off. To undo it: `DROP SCHEMA matching CASCADE`.
+- The database user needs write access, for setup and for the app: the app saves recruiters' feedback on recommendations to `matching`. A read-only user is not enough.
 - It stops if the host is not your own machine, unless you add `--allow-remote`. Use a copy, not production.
 - The app ranks as of 10 March 2026, the day after the dump. On newer data it still runs, but it ignores activity after that date.
 

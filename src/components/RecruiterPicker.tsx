@@ -1,0 +1,70 @@
+'use client';
+import Autocomplete, { createFilterOptions } from '@mui/material/Autocomplete';
+import Box from '@mui/material/Box';
+import CircularProgress from '@mui/material/CircularProgress';
+import TextField from '@mui/material/TextField';
+import Typography from '@mui/material/Typography';
+import type { RecruiterSummary } from '@/app/_data/types';
+
+const filter = createFilterOptions<RecruiterSummary>({ limit: 50 });
+
+export default function RecruiterPicker({
+  recruiters,
+  value,
+  loading,
+  onChange,
+}: {
+  recruiters: RecruiterSummary[];
+  value: RecruiterSummary | null;
+  loading: boolean;
+  onChange: (r: RecruiterSummary | null) => void;
+}) {
+  return (
+    <Autocomplete
+      size="small"
+      autoHighlight
+      options={recruiters}
+      value={value}
+      loading={loading}
+      onChange={(_, v) => onChange(v)}
+      getOptionLabel={(o) => o.name}
+      isOptionEqualToValue={(a, b) => a.id === b.id}
+      filterOptions={filter}
+      slotProps={{ listbox: { sx: { maxHeight: 360 } } }}
+      sx={{ width: { xs: '100%', md: 280 }, flexShrink: 0 }}
+      renderOption={(props, option) => {
+        const { key, ...rest } = props as typeof props & { key: string };
+        return (
+          <li key={option.id ?? key} {...rest}>
+            <Box sx={{ display: 'flex', width: '100%', gap: 1, justifyContent: 'space-between', alignItems: 'baseline' }}>
+              <Typography variant="body2" noWrap sx={{ minWidth: 0 }}>{option.name}</Typography>
+              <Typography variant="caption" color="text.secondary" sx={{ flexShrink: 0 }}>
+                {option.historyRoles} worked · {option.savedRoles} saved
+              </Typography>
+            </Box>
+          </li>
+        );
+      }}
+      renderInput={(params) => (
+        <TextField
+          {...params}
+          label="Recruiter"
+          placeholder="Search by name"
+          slotProps={{
+            ...params.slotProps,
+            inputLabel: { ...params.slotProps?.inputLabel, shrink: true },
+            input: {
+              ...params.slotProps?.input,
+              endAdornment: (
+                <>
+                  {loading ? <CircularProgress size={16} /> : null}
+                  {params.slotProps?.input?.endAdornment}
+                </>
+              ),
+            },
+          }}
+        />
+      )}
+    />
+  );
+}

@@ -21,5 +21,6 @@
 | [demo-pins](demo-pins.md) | A recruiter pins location, work setup and kind of work; pinned roles come first | Chosen, untested |
 | [demo-settings](demo-settings.md) | A recruiter sets how much each signal counts for their own list (off, less, normal, more) | Chosen, untested |
 | [demo-reasons](demo-reasons.md) | Each reason names a concrete fact from the data | Chosen |
+| [demo-fact-answers](demo-fact-answers.md) | One plain question per match fact, answered Yes or No | Chosen, untested |
 
 Other defaults are listed in [`../design.md`](../design.md#decisions) until each needs its own record.

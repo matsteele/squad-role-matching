@@ -16,6 +16,15 @@ export const FIT_GROUPS: { key: FitGroup; label: string }[] = [
   { key: 'company', label: 'Company' },
 ];
 
+/** The one plain question the popover asks about each fact (Yes saves `right`, No saves `not_right`). Company asks only when the fact states past roles there. */
+export const QUESTIONS: Record<FitGroup, string> = {
+  semantic: 'Is this close to the work you do?',
+  skills: 'Do you recruit for these skills?',
+  track_record: 'Is this record correct?',
+  preferences: 'Are these still your preferences?',
+  company: 'Have you worked with this company?',
+};
+
 const ZERO_IS_NONE: FitGroup[] = ['skills', 'preferences', 'company'];
 
 const num = (v: unknown) => (typeof v === 'number' ? v : 0);
@@ -105,7 +114,7 @@ export function fitOf(role: RankedRole, group: FitGroup, label: string, historyR
         ...stated.map((name) => ({ name, on: matched.includes(name) })),
       ],
     );
-    // "Is this right for you" asks about stated preferences; a pin the recruiter just set needs no verdict.
+    // The question asks about stated preferences; a pin the recruiter just set needs no verdict.
     return stated.length === 0 ? { ...fit, stated: false } : fit;
   }
   // company
@@ -120,7 +129,9 @@ export function fitOf(role: RankedRole, group: FitGroup, label: string, historyR
   const parts: string[] = [];
   if (n > 0) parts.push(`${n} past ${n === 1 ? 'role' : 'roles'} at ${co}${titles.length ? `: ${titles.join(', ')}` : ''}.`);
   if (k > 0) parts.push(`You bookmarked ${k} ${k === 1 ? 'role' : 'roles'} at ${co}${mtitles.length ? `: ${mtitles.join(', ')}` : ''}.`);
-  return mk(lvl(true), n > 0 ? `${n} past ${n === 1 ? 'role' : 'roles'} here` : `${k} bookmarked here`, parts.join(' '));
+  const fit = mk(lvl(true), n > 0 ? `${n} past ${n === 1 ? 'role' : 'roles'} here` : `${k} bookmarked here`, parts.join(' '));
+  // The question speaks of past roles, so it is asked only when the fact states some (not for a bookmark alone).
+  return n > 0 ? fit : { ...fit, stated: false };
 }
 
 const EDGE = '#8A93A3';

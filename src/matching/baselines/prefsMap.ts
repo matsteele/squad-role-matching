@@ -117,7 +117,7 @@ export function techPreferenceKinds(prefs: string[]): { tech: boolean; nonTech: 
 /**
  * Location preference -> terms looked for in Role.requiredLocation (whole-word,
  * case-insensitive). Keys are normalised preference values (see normaliseKeyword).
- * "Remote" is also matched against Role.roleType (see stub.ts).
+ * "Remote" is also matched against Role.roleType.
  */
 export const LOCATION_SYNONYMS: Record<string, string[]> = {
   usa: [

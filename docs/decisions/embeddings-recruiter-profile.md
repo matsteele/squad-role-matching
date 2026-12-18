@@ -15,7 +15,7 @@ History comes from `loadHistoryBefore(asOf)`: events in `matching.interaction_ev
 | A. Grade-weighted mean | Normalized weighted mean of past role vectors. Strong (dashboard submission or save) 2, weak (untagged application) 1 | One query; same grades as the interest label (decision [0002](0002-interest-label-grades.md)) | Says nothing about how the submission went |
 | B. Outcome weights | Interview > reached client > submitted > saved | Leans the profile toward roles that went well | Outcome flags are dump-time and undated, so they would carry test-period results into the profile |
 | C. Outcome bonus with a 60-day lag | A plus a bonus for outcomes on submissions at least 60 days before `asOf` | Leak-free outcomes | A second query; profiles shift between training cutoffs for reasons unrelated to taste |
-| D. Embed free-text preferences | A vector from what the recruiter wrote | Works with no history | 25 of 196 recruiters have any text |
+| D. Embed free-text preferences | A vector from what the recruiter wrote | Works with no history | 25 of 196 recruiters have any text, and none of it describes a kind of role |
 
 ## Options: the semantic-only score
 

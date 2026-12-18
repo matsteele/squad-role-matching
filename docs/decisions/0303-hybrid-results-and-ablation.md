@@ -12,15 +12,18 @@ R@10 / NDCG@10 on the holdout (1 Jan to 9 Mar 2026), `npm run eval`.
 | Semantic-only (embeddings thread) | 0.166 / 0.083 | 0.181 / 0.119 |
 | Popularity | 0.175 / 0.102 | 0.378 / 0.274 |
 | Random | 0.081 / 0.039 | 0.108 / 0.059 |
+| Control: longest description first | 0.158 / 0.093 | 0.176 / 0.116 |
 
-**Plainly:** the hybrid beats semantic-only on both labels and edges popularity on the strong label, but **loses to popularity on "any"**. On the all-roles table (295, mostly roles created after 1 Jan) it leads everything: 0.160 any against popularity 0.115.
+**Plainly:** the hybrid beats semantic-only on both labels and edges popularity on the strong label, but **loses to popularity on "any"**. The strong lead rests on 39 recruiters and has not been tested for significance.
+
+On the all-roles table (295 roles, 483 of 742 positives on roles created after 1 Jan) it beats popularity, 0.148 strong and 0.160 any against 0.074 and 0.115. Ranking by description length alone scores 0.082 strong and 0.254 any there, so the hybrid does not lead that table on "any".
 
 ## What changed since the first version
 
 - The first headline (0.521) was invalid. Three of Squad's own roles, created 29 to 31 Dec and picked by 40 to 74 recruiters each, carried it through two "freshness" features (`role_new`, `role_reach`); on the all-roles table `role_new` flagged roles that only appear inside the test window. Squad's roles are now excluded everywhere (`matching.excluded_role`) and both features are gone.
 - Semantic features come from the shared index (`src/matching/semantic`), which mean-centres role vectors. `sem_profile` is now the largest fit coefficient.
 - Training snapshots use existing roles only (`loadHoldout({ existingOnly: true })`), matching the headline table. Training on all window roles gave popularity a negative weight and scored 0.000 on existing roles.
-- Comp is dropped from the shipped model on the December check, not the holdout (below), and because `comp_missing` may track role age and current status.
+- Comp is dropped from the shipped model, partly because `comp_missing` may track role age and current status. Its effect on the holdout had already been seen when that was decided: 0.226 any with comp, 0.270 without. The December check is mixed: dropping comp helps on existing roles (0.383 to 0.478) and hurts on all roles (0.314 to 0.251). Read 0.270 as slightly optimistic.
 
 ## Check without the holdout (train Oct and Nov 2025, test Dec 2025; `npm run train -- --validate`)
 

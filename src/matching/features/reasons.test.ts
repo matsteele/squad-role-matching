@@ -28,7 +28,7 @@ describe('buildReasons', () => {
 
   it('formats company and popularity facts and drops non-positive groups', () => {
     const r = buildReasons({ company: 0.3, popularity: 0.2, skills: 0 }, evidence);
-    expect(r.map((x) => x.text)).toEqual(['You have worked 4 roles at Circle', 'Picked up by 7 recruiters in the last 60 days']);
+    expect(r.map((x) => x.text)).toEqual(['You have worked or saved 4 roles at Circle', 'Picked up by 7 recruiters in the last 60 days']);
   });
 
   it('states no popularity reason when nobody picked the role up recently', () => {

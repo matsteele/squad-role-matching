@@ -3,8 +3,6 @@ import MenuItem from '@mui/material/MenuItem';
 import TextField from '@mui/material/TextField';
 import type { RankerInfo } from '@/app/_data/types';
 
-const label = (r: RankerInfo) => (r.stub ? `${r.label} (stub)` : r.label);
-
 export function RankerSelect({
   rankers,
   value,
@@ -24,7 +22,7 @@ export function RankerSelect({
       sx={{ width: { xs: '100%', md: 200 } }}
     >
       {rankers.map((r) => (
-        <MenuItem key={r.name} value={r.name}>{label(r)}</MenuItem>
+        <MenuItem key={r.name} value={r.name}>{r.label}</MenuItem>
       ))}
     </TextField>
   );
@@ -53,7 +51,7 @@ export function CompareSelect({
     >
       <MenuItem value="">None</MenuItem>
       {options.map((r) => (
-        <MenuItem key={r.name} value={r.name}>{label(r)}</MenuItem>
+        <MenuItem key={r.name} value={r.name}>{r.label}</MenuItem>
       ))}
     </TextField>
   );

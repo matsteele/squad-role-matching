@@ -26,7 +26,8 @@ export async function GET(req: Request) {
 
   const candidateIds = await candidateRoleIds(recruiterId, AS_OF);
   const scored = await ranker.rank(recruiterId, { asOf: AS_OF, candidateRoleIds: candidateIds });
-  const top = scored.slice(0, limit);
+  // The Ranker contract does not promise an order, so sort here, as the eval harness does.
+  const top = [...scored].sort((a, b) => b.score - a.score).slice(0, limit);
   const cards = await roleCards(top.map((s) => s.roleId), recruiterId);
 
   const results: RankedRole[] = [];

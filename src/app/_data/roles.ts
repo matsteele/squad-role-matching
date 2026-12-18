@@ -3,13 +3,15 @@ import type { RoleCard } from './types';
 
 // Open = statusInternal 'Matchmaking' (Squad's dump is a snapshot, so this is the
 // status at dump time whatever asOf is). Roles titled 'Open' are placeholders with no
-// location, so they are excluded.
+// location, so they are excluded. Squad's own roles (matching.excluded_role) are never
+// candidates: see docs/contract.md.
 
 export async function openRoleIds(_asOf?: Date): Promise<string[]> {
   const rows = await sql<{ id: string }[]>`
     select id from "Role"
     where "statusInternal" = 'Matchmaking' and "deletedAt" is null
       and coalesce(role, '') not in ('', 'Open')
+      and id not in (select role_id from matching.excluded_role)
     order by id`;
   return rows.map((r) => r.id);
 }
@@ -24,6 +26,7 @@ export async function candidateRoleIds(recruiterId: string, asOf: Date): Promise
     select r.id from "Role" r
     where r."statusInternal" = 'Matchmaking' and r."deletedAt" is null
       and coalesce(r.role, '') not in ('', 'Open')
+      and r.id not in (select role_id from matching.excluded_role)
       and not exists (
         select 1 from "CandidateApplication" ca
         join "Candidate" c on c.id = ca."candidateId"

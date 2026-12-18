@@ -25,16 +25,16 @@ function build(group: FeatureGroup, ev: Record<string, unknown> | undefined): { 
         return { kind: 'similar_past_role', text };
       }
       const s = num(ev.profileSimilarity) ?? num(ev.similarity);
-      return s === undefined ? null : { kind: 'semantic', text: `Close in content to roles you have worked on (similarity ${s.toFixed(2)})` };
+      return s === undefined ? null : { kind: 'semantic', text: `Close in content to roles you worked or saved (similarity ${s.toFixed(2)})` };
     }
     case 'skills': {
       const skills = Array.isArray(ev.skills) ? (ev.skills as unknown[]).filter((s): s is string => typeof s === 'string') : [];
-      return skills.length ? { kind: 'skill_overlap', text: `Uses skills you have recruited for: ${skills.join(', ')}` } : null;
+      return skills.length ? { kind: 'skill_overlap', text: `Uses skills from roles you worked or saved: ${skills.join(', ')}` } : null;
     }
     case 'company': {
       const company = str(ev.company);
       const count = num(ev.count);
-      return company && count ? { kind: 'company', text: `You have worked ${plural(count, 'role')} at ${company}` } : null;
+      return company && count ? { kind: 'company', text: `You have worked or saved ${plural(count, 'role')} at ${company}` } : null;
     }
     case 'track_record': {
       const reached = num(ev.reached);

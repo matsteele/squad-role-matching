@@ -1,25 +1,21 @@
 import type { Ranker } from '@/matching/types';
 import type { RankerInfo } from '../types';
 import { popularityRanker, preferencesRanker } from '@/matching/baselines';
-import { stubPreferencesRanker } from './stub';
+import { hybridRanker } from '@/matching/model/ranker';
+import { semanticRanker } from '@/matching/semantic/ranker';
 
-// Rankers are called only through this registry, by name.
-// When the sibling threads merge into career.41.3-matching, import and register them here:
-//   import { popular, preferences } from '@/matching/baselines';   // eval thread
-//   import { semantic } from '@/matching/semantic';                // embeddings thread
-//   import { hybrid } from '@/matching/model';                     // features-model thread
-// and retire 'stub-preferences' once `preferences` lands.
+// Rankers are called only through this registry, by name. The first entry is the default.
 
 interface Entry {
   ranker: Ranker;
   label: string;
-  stub: boolean;
 }
 
 const REGISTRY: Entry[] = [
-  { ranker: stubPreferencesRanker, label: 'Stub: preferences + history', stub: true },
-  { ranker: preferencesRanker, label: 'Baseline: stated preferences', stub: false },
-  { ranker: popularityRanker, label: 'Baseline: most popular', stub: false },
+  { ranker: hybridRanker, label: 'Hybrid' },
+  { ranker: semanticRanker, label: 'Semantic only' },
+  { ranker: popularityRanker, label: 'Baseline: most popular' },
+  { ranker: preferencesRanker, label: 'Baseline: stated preferences' },
 ];
 
 export function getRanker(name: string): Ranker | null {
@@ -27,7 +23,7 @@ export function getRanker(name: string): Ranker | null {
 }
 
 export function listRankers(): RankerInfo[] {
-  return REGISTRY.map((e) => ({ name: e.ranker.name, label: e.label, stub: e.stub }));
+  return REGISTRY.map((e) => ({ name: e.ranker.name, label: e.label }));
 }
 
 export const DEFAULT_RANKER = REGISTRY[0].ranker.name;

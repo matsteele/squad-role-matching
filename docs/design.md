@@ -1,6 +1,6 @@
 # Part 1 design: recruiter-to-role matching
 
-Status: draft, 18 Dec 2026. Decider: Mat Steele. Decisions live in [`decisions/`](decisions/README.md).
+Status: built, 18 Dec 2026. Decider: Mat Steele. Decisions live in [`decisions/`](decisions/README.md).
 
 ## Organizing concept
 
@@ -15,55 +15,69 @@ A recruiter's history is their profile. Describe each role by its content, descr
 | FR3 | Rank new roles with no recruiter activity, and recruiters with little history (fall back to stated preferences). |
 | NFR1 | Measured offline: a time-based holdout with recall@10 and NDCG@10, compared with simple baselines. |
 | NFR2 | No invented reasons. An LLM may phrase an explanation but never supplies a fact or a score. |
-| NFR3 | Ranking one recruiter takes under a second (80 open roles, precomputed embeddings). |
+| NFR3 | Ranking one recruiter takes under a second (74 open roles, precomputed embeddings). Measured: 20 to 39 ms per recruiter in the eval. |
 | NFR4 | Built and demoable within the onsite day. |
 
 ## What the data holds
 
-Counts from the 9 Mar 2026 dump, restored locally.
+Counts from the 9 Mar 2026 dump, restored locally. The interest counts come from `matching.interaction`, which leaves out Squad's own 6 roles.
 
 | Quantity | Value | Why it matters |
 | --- | --- | --- |
-| Recruiters | 196 (67 with role preferences, 25 with free-text preference) | Stated preferences cover a third of recruiters. |
-| Saved roles | 386 saves by 63 recruiters | Too few to train on alone. |
-| Recruiter-to-role pairs with a recruiter submission | 9,041 across 117 recruiters; median 56 roles each | The real interest signal: what recruiters chose to work. |
-| Applications created by Squad's AI workflow | 49,005 | Not a recruiter choice. Excluded from interest labels. |
-| Recruiter submissions reaching the client | 3,866 of 60,870 (6.4%); 991 reached interviews | The performance signal, by recruiter and role type. |
-| Roles | 540 total, 80 open (`statusInternal = Matchmaking`) | `isAcceptingNewSubmissions` is true on 539 of 540, so it cannot be the open filter. |
-| Role content | 395 with skills, 436 with an enhanced JD | Enough text to embed nearly every role. |
-| Candidate skills | 10 of 5,302 candidates | A "bench fit" signal from candidate skills is not available today. |
-| Saved and also worked | 199 of 386 saves | Half of saves never turn into a submission: a save is a weak signal. |
+| Recruiters | 196; 82 state any preference, 67 a role type | Stated preferences cover fewer than half. None of the 25 free-text entries describes a kind of role. |
+| Recruiter and role pairs with recruiter interest | 7,359 across 116 recruiters; median 44 roles each | The interest label: dashboard submissions, saves, and untagged applications before 27 Jan 2026. |
+| Strong pairs (dashboard submissions and saves) | 649 across 81 recruiters | The label nobody can argue with, and too few to train on alone. |
+| Pairs that reached the client, and an interview | 1,320 and 465 | The performance signal. The flags are undated. |
+| Saved roles | 386 saves by 63 recruiters; 199 were also worked | Half of saves never turn into a submission. |
+| Applications Squad's AI workflow created for recruiters' candidates | 49,005 | Not a recruiter choice. Left out of the label. |
+| Untagged applications since 27 Jan 2026 | 7,043; 62% not started, 6.6% reached the client | They behave like matcher output, so they are left out too. |
+| First application dated 22 Sep 2025 | About half of pairs | The import day. Order and recency before it are lost. |
+| Roles | 540 total, 80 open (`statusInternal = Matchmaking`), 74 shown | Four open roles are Squad's own and two are placeholders. `isAcceptingNewSubmissions` is true on 539 of 540, so it cannot be the open filter. |
+| Role content | 537 of 540 embedded; 395 with skills, 436 with a description | Enough text to represent nearly every role. |
+| Candidate skills | 10 of 5,302 candidates | Matching a recruiter's own candidates to roles is not possible today. |
 
 ## Decisions
 
 | Id | Decision | State |
 | --- | --- | --- |
-| [ranker-approach](decisions/0001-ranker-approach.md) | Supervised ranker over interpretable features, with semantic similarity as one feature | Recommended, open |
-| interest-label | Interest = recruiter submitted a candidate (not AI workflow) or saved the role | Default |
+| [ranker-approach](decisions/0001-ranker-approach.md) | Supervised ranker over interpretable features, with semantic similarity as one feature | Built, Mat to confirm |
+| [interest-label](decisions/0002-interest-label-grades.md) | Strong = dashboard submission or save; weak = untagged application before 27 Jan 2026; the rest excluded | Default, Mat to confirm |
+| [holdout](decisions/0003-holdout-and-candidate-set.md) | History before 1 Jan 2026, test to 9 Mar; headline on roles that existed at 1 Jan | Default, Mat to confirm |
+| squad-roles | Squad's own 6 roles are never candidates, labels or history | Default |
+| performance | The shipped ranking uses interest alone; blending in expected performance is measured in 0303 | Default, Mat to confirm |
 | open-role-filter | Open = `statusInternal = 'Matchmaking'` | Default |
 | explanation-source | Reasons come from each feature's contribution to the score; an LLM only rewrites them in plain sentences | Default |
-| embedding-store | OpenAI `text-embedding-3-small` vectors in pgvector, in a separate `matching` schema | Default |
+| embedding-store | OpenAI `text-embedding-3-small` vectors in pgvector, in a separate `matching` schema. Comp, location and priority are [left out of the text](decisions/embeddings-role-text.md) | Default, Mat to confirm |
 | data-access | Plain SQL through `postgres`, no ORM introspection of the 27-table schema | Default |
 
 ## Pipeline
 
-1. **Embed** each role once: title, company, skills, requirements, JD summary. Store in `matching.role_embedding`.
-2. **Profile** each recruiter: the roles they worked, weighted by outcome (interview > reached client > submitted > saved), their stated preferences, and their reach-client rate.
-3. **Filter** open roles: Matchmaking, not already worked or saved, location compatible with stated preferences when there are any.
-4. **Score** each pair on features: similarity to the recruiter's weighted history, similarity to their nearest past role, skill overlap, preference match, company worked before, their smoothed success rate on the nearest similar roles, role priority.
-5. **Rank** by a logistic model trained on the interest label, multiplied by the expected performance from the recruiter's success rate on similar roles.
-6. **Explain** with the top three feature contributions, naming the concrete fact (for example "similar to Senior Backend at Circle, where 2 of your 3 candidates reached interviews").
+1. **Embed** each role once: title, company, role type, skills, requirements, description. Store in `matching.role_embedding`.
+2. **Profile** each recruiter as the mean of the roles they worked or saved, strong picks counted twice.
+3. **Filter** to open roles the recruiter has not submitted to. Saved roles stay, marked.
+4. **Score** each pair on similarity to the profile and to the nearest past role, skill overlap, company worked before, track record on similar roles, stated preferences and recent popularity.
+5. **Rank** with a logistic model trained on October to December 2025. Expected performance can be blended in but is off by default.
+6. **Explain** with up to three of the largest feature contributions, each naming a fact: "Similar to Product Marketing Manager at Cosmos Labs, where 1 of your 6 submissions reached the client".
 
 ## Evaluation
 
-Train on activity before 1 Jan 2026 and test on January to March. For each recruiter, rank the roles open at the time and check which ones they went on to work.
+History before 1 Jan 2026, test on 1 Jan to 9 Mar. For each recruiter, rank the roles available and check which ones they went on to work. Recall@10, `npm run eval`:
 
-| Ranker | Purpose |
-| --- | --- |
-| Most popular open roles | Floor |
-| Stated preferences only | What Squad could ship with no history |
-| Semantic similarity only | The "semantic match" option on its own |
-| Full model | The recommendation |
+| Ranker | Purpose | Existing roles (242), strong | Existing, any | All roles (295), strong | All, any |
+| --- | --- | --- | --- | --- | --- |
+| Hybrid | The shipped ranker | 0.202 | 0.270 | 0.148 | 0.160 |
+| Semantic only | The "semantic match" option on its own | 0.166 | 0.181 | 0.118 | 0.133 |
+| Most popular | Floor | 0.175 | 0.378 | 0.074 | 0.115 |
+| Stated preferences | What Squad could ship with no history | 0.042 | 0.032 | 0.049 | 0.034 |
+| Random | Chance | 0.081 | 0.108 | 0.041 | 0.058 |
+| Longest description first | Control | 0.158 | 0.176 | 0.082 | 0.254 |
+
+- The hybrid loses to popularity on "any" for existing roles. Its lead on "strong" rests on 39 recruiters and has not been tested for significance.
+- For all roles it beats popularity, and loses on "any" to a control that only sorts by description length.
+- Stated preferences do no better than chance on existing roles.
+- Some choices (dropping comp, centering the vectors, training on existing roles) were made after seeing holdout scores, so the hybrid's and semantic's numbers are optimistic until checked on a later window.
+
+Details and the ablation: [0303](decisions/0303-hybrid-results-and-ablation.md).
 
 ## Questions for the recruiter call
 
@@ -76,5 +90,7 @@ Train on activity before 1 Jan 2026 and test on January to March. For each recru
 
 ## Not checked
 
-- Whether applications with no `applicationOrigin` (53,000 rows, mostly before tracking began) are all recruiter submissions. Assumed yes.
-- The `Task`, `Update` and `RateAdjustment` tables. Not read yet; fee and activity signals may be there.
+- Whether the hybrid's lead on "strong" is larger than chance. It needs a paired bootstrap over recruiters.
+- Any window other than December 2025 and January to March 2026.
+- Why description length predicts picks on new roles. Fully written roles may simply be the ones Squad promotes.
+- Whether recruiters agree with the reasons shown. The recruiter call is the first test.

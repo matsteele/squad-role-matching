@@ -19,7 +19,7 @@ The hybrid ranker is a logistic model, so it needs rows of (recruiter, role, fea
 
 ## Choice
 
-B. Each snapshot's labels end where the next snapshot's history begins, and the last one ends at the holdout cutoff, so no training label falls in the test window. Label = the holdout's `any` set (dashboard submits, saves, and untagged submits). The full-data model for the demo adds Jan and Feb 2026 snapshots and is stored with cutoff 10 Mar 2026; the ranker picks the newest model whose cutoff is on or before `asOf`, so the holdout eval can never load it.
+B. Each snapshot's labels end where the next snapshot's history begins, and the last one ends at the holdout cutoff, so no training label falls in the test window. Label = the holdout's `any` set (dashboard submits, saves, and untagged submits). Each snapshot uses only roles that already existed at its date (`loadHoldout({ existingOnly: true })`), which matches the headline table. The full-data model for the demo adds Jan and Feb 2026 snapshots and is stored with cutoff 10 Mar 2026; the ranker picks the newest model whose cutoff is on or before `asOf`, so the holdout eval can never load it.
 
 ## Why
 
@@ -29,4 +29,5 @@ B. Each snapshot's labels end where the next snapshot's history begins, and the 
 
 ## Accepted limits
 
+- Existing roles only was adopted after a holdout score was seen. Training on every role live in the window taught the model that low popularity means interest and scored 0.000 on existing roles, so the change fixes a mismatch, but the holdout is no longer untouched by it.
 - Track-record features need submissions at least 60 days old (decision 0004). Imported history is stamped 22 Sep 2025, so the Oct and Nov snapshots have almost no track record; the model learns that weight mostly from December.

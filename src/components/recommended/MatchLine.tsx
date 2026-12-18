@@ -17,6 +17,8 @@ export interface LineDot extends LineRole {
   passed: boolean;
   saved: boolean;
   good: boolean;
+  /** Pins are set and this role misses one (or lists nothing for it): drawn as an outline. */
+  missesPin?: boolean;
 }
 
 const PRI = '#6B3BF5';
@@ -305,30 +307,34 @@ export default function MatchLine({
             const c = at?.y ?? base.y;
             if (p.kind === 'dot') {
               return (
-                <circle key={p.roleId} cx={px} cy={c} r={p.d / 2} fill={GREY}
-                  onMouseEnter={() => setTip({ x: px, y: c - p.d / 2 - 6, lines: [p.title] })} onMouseLeave={() => setTip(null)} />
+                <circle key={p.roleId} cx={px} cy={c} r={p.missesPin ? p.d / 2 - 0.75 : p.d / 2} fill={p.missesPin ? '#fff' : GREY} stroke={p.missesPin ? GREY : 'none'} strokeWidth={1.5}
+                  onMouseEnter={() => setTip({ x: px, y: c - p.d / 2 - 6, lines: [p.missesPin ? `${p.title} (misses a pin)` : p.title] })} onMouseLeave={() => setTip(null)} />
               );
             }
             if (p.kind === 'hollow') {
+              const k = (p.d / 2 - 1) * 0.62;
               return (
-                <circle key={p.roleId} cx={px} cy={c} r={p.d / 2 - 1} fill="#fff" stroke={GREY} strokeWidth={1.5}
-                  onMouseEnter={() => setTip({ x: px, y: c - p.d / 2 - 6, lines: [`${p.title} (not for you)`] })} onMouseLeave={() => setTip(null)} />
+                <g key={p.roleId} onMouseEnter={() => setTip({ x: px, y: c - p.d / 2 - 6, lines: [`${p.title} (not for you)`] })} onMouseLeave={() => setTip(null)}>
+                  <circle cx={px} cy={c} r={p.d / 2 - 1} fill="#fff" stroke={GREY} strokeWidth={1.5} />
+                  {/* A short strike keeps "not for you" apart from "misses a pin". */}
+                  <line x1={px - k} y1={c + k} x2={px + k} y2={c - k} stroke={GREY} strokeWidth={1.5} strokeLinecap="round" />
+                </g>
               );
             }
             const on = highlight.has(p.roleId);
             const showNum = !(narrow && (p.order ?? 99) > 3) && p.d >= 16;
-            const show = () => setTip({ x: px, y: c - p.d / 2 - 6, lines: [p.title, p.company, ...(p.location ? [p.location] : [])] });
+            const show = () => setTip({ x: px, y: c - p.d / 2 - 6, lines: [p.title, p.company, ...(p.location ? [p.location] : []), ...(p.missesPin ? ['Misses a pin'] : [])] });
             return (
               <g
-                key={p.roleId} role="button" tabIndex={0} aria-label={`Number ${p.order}: ${p.title} at ${p.company}${p.saved ? ', saved' : ''}${p.good ? ', marked a good match' : ''}. Go to this role.`}
+                key={p.roleId} role="button" tabIndex={0} aria-label={`Number ${p.order}: ${p.title} at ${p.company}${p.saved ? ', saved' : ''}${p.good ? ', marked a good match' : ''}${p.missesPin ? ', misses a pin' : ''}. Go to this role.`}
                 style={{ cursor: 'pointer', outline: 'none' }}
                 onMouseEnter={show} onMouseLeave={() => setTip(null)} onFocus={show} onBlur={() => setTip(null)}
                 onClick={() => onSelect(p.roleId)}
                 onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onSelect(p.roleId); } }}
               >
                 {on && <circle cx={px} cy={c} r={p.d / 2 + 3} fill="none" stroke={PRI_D} strokeWidth={2} />}
-                <circle cx={px} cy={c} r={p.d / 2} fill={PRI} />
-                {showNum && <text x={px} y={c + 4} textAnchor="middle" fontSize={p.d >= 20 ? 12 : 10} fontWeight={600} fill="#fff">{p.order}</text>}
+                <circle cx={px} cy={c} r={p.missesPin ? p.d / 2 - 0.75 : p.d / 2} fill={p.missesPin ? '#fff' : PRI} stroke={p.missesPin ? PRI : 'none'} strokeWidth={1.5} />
+                {showNum && <text x={px} y={c + 4} textAnchor="middle" fontSize={p.d >= 20 ? 12 : 10} fontWeight={600} fill={p.missesPin ? PRI_D : '#fff'}>{p.order}</text>}
                 {p.saved && <path d="M0,-4.2 1.2,-1.4 4.2,-1.2 1.9,0.7 2.6,3.7 0,2 -2.6,3.7 -1.9,0.7 -4.2,-1.2 -1.2,-1.4Z" transform={`translate(${px + p.d / 2 - 1},${c - p.d / 2 + 1})`} fill="#F5B301" stroke="#fff" strokeWidth={1} />}
                 {p.good && (
                   <g transform={`translate(${px + p.d / 2 - 1},${c + p.d / 2 - 1})`}>

@@ -1,5 +1,6 @@
 import type { Ranker } from '@/matching/types';
 import type { RankerInfo } from '../types';
+import { popularityRanker, preferencesRanker } from '@/matching/baselines';
 import { stubPreferencesRanker } from './stub';
 
 // Rankers are called only through this registry, by name.
@@ -17,6 +18,8 @@ interface Entry {
 
 const REGISTRY: Entry[] = [
   { ranker: stubPreferencesRanker, label: 'Stub: preferences + history', stub: true },
+  { ranker: preferencesRanker, label: 'Baseline: stated preferences', stub: false },
+  { ranker: popularityRanker, label: 'Baseline: most popular', stub: false },
 ];
 
 export function getRanker(name: string): Ranker | null {

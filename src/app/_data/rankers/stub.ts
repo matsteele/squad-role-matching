@@ -1,6 +1,7 @@
 import { sql } from '@/matching/db';
 import type { RankContext, Ranker, Reason, RecruiterId, ScoredRole } from '@/matching/types';
-import { findTerm, isTechTitle, keywordInText, LOCATION_SYNONYMS, normaliseKeyword } from '../config';
+import { findTerm, keywordInText, LOCATION_SYNONYMS, normaliseKeyword } from '@/matching/baselines/prefsMap';
+import { isTechTitle } from '../config';
 
 // Placeholder ranker until the real ones land. Each signal that fires is one Reason
 // whose text is a fact from data. Respects asOf: only applications created before it.

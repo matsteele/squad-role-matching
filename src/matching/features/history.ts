@@ -19,8 +19,10 @@ export interface HistoryData {
   globalRate: number;
   /** Distinct non-imported recruiters per role in the 60 days before the anchor. */
   popularity: Map<string, number>;
-  /** Distinct recruiters per role at any time before asOf (import day included). */
-  reach: Map<string, number>;
+  /** First save time per recruiter per role (events before asOf). */
+  saves: Map<string, Map<string, Date>>;
+  /** Flat pair history, as the shared semantic index consumes it. */
+  rows: PairHistory[];
 }
 
 export async function loadHistory(asOf: Date): Promise<HistoryData> {
@@ -32,6 +34,19 @@ export async function loadHistory(asOf: Date): Promise<HistoryData> {
     a.push(r);
   }
 
+  const sRows = await sql<{ recruiter_id: string; role_id: string; at: Date }[]>`
+    select recruiter_id, role_id, min(at) as at
+    from matching.interaction_event
+    where kind = 'save' and at < ${asOf}
+      and role_id not in (select role_id from matching.excluded_role)
+    group by recruiter_id, role_id`;
+  const saves = new Map<string, Map<string, Date>>();
+  for (const r of sRows) {
+    let m = saves.get(r.recruiter_id);
+    if (!m) saves.set(r.recruiter_id, (m = new Map()));
+    m.set(String(r.role_id), r.at);
+  }
+
   const oRows = await sql<{ recruiter_id: string; role_id: string; submitted: number; reached: number; interviewed: number }[]>`
     select recruiter_id, role_id,
            count(*)::int as submitted,
@@ -39,6 +54,7 @@ export async function loadHistory(asOf: Date): Promise<HistoryData> {
            (count(*) filter (where interviewed))::int as interviewed
     from matching.interaction_event
     where kind = 'submit' and at < ${asOf}::timestamptz - make_interval(days => ${LAG_DAYS})
+      and role_id not in (select role_id from matching.excluded_role)
     group by recruiter_id, role_id`;
   const outcomes = new Map<string, Map<string, Outcome>>();
   let S = 0;
@@ -52,7 +68,7 @@ export async function loadHistory(asOf: Date): Promise<HistoryData> {
   }
 
   // Same definition as baselines/popularity.ts.
-  const pRows = await sql<{ role_id: string; recent: number; all_time: number }[]>`
+  const pRows = await sql<{ role_id: string; recent: number }[]>`
     with latest as (
       select least(${asOf}::timestamptz, coalesce(max(at), ${asOf}::timestamptz)) as anchor
       from matching.interaction_event where at < ${asOf}
@@ -61,17 +77,15 @@ export async function loadHistory(asOf: Date): Promise<HistoryData> {
            (count(distinct e.recruiter_id) filter (
               where not e.imported
                 and e.at >= l.anchor - make_interval(days => ${POP_WINDOW_DAYS})
-                and e.at < l.anchor))::int as recent,
-           count(distinct e.recruiter_id)::int as all_time
+                and e.at < l.anchor))::int as recent
     from matching.interaction_event e, latest l
     where e.at < ${asOf}
+      and e.role_id not in (select role_id from matching.excluded_role)
     group by e.role_id`;
   const popularity = new Map<string, number>();
-  const reach = new Map<string, number>();
   for (const r of pRows) {
     popularity.set(String(r.role_id), r.recent);
-    reach.set(String(r.role_id), r.all_time);
   }
 
-  return { interest, outcomes, globalRate: S > 0 ? R / S : 0, popularity, reach };
+  return { interest, outcomes, globalRate: S > 0 ? R / S : 0, popularity, saves, rows };
 }

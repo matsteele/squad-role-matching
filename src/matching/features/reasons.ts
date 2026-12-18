@@ -3,6 +3,7 @@ import type { FeatureGroup, GroupEvidence, ReasonBuilder } from './types';
 
 const num = (v: unknown): number | undefined => (typeof v === 'number' && Number.isFinite(v) ? v : undefined);
 const str = (v: unknown): string | undefined => (typeof v === 'string' && v ? v : undefined);
+const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 const plural = (n: number, w: string) => `${n} ${w}${n === 1 ? '' : 's'}`;
 
 function build(group: FeatureGroup, ev: Record<string, unknown> | undefined): { kind: ReasonKind; text: string } | null {
@@ -52,10 +53,13 @@ function build(group: FeatureGroup, ev: Record<string, unknown> | undefined): { 
     case 'popularity': {
       const recent = num(ev.recent);
       const days = num(ev.windowDays);
-      // The model favours roles few recruiters have worked (role_reach < 0), so lead with reach, not recent pickups.
-      const allTime = num(ev.allTime);
-      if (allTime) return { kind: 'popularity', text: `Only ${plural(allTime, 'recruiter')} ${allTime === 1 ? 'has' : 'have'} worked it so far${recent && days ? ` (${recent} in the last ${days} days)` : ''}` };
-      return ev.allTime === 0 ? { kind: 'popularity', text: 'New role: no recruiter has worked it yet' } : null;
+      return recent && days ? { kind: 'popularity', text: `Picked up by ${plural(recent, 'recruiter')} in the last ${days} days` } : null;
+    }
+    case 'saved': {
+      const at = str(ev.savedAt);
+      const d = at ? new Date(at) : null;
+      if (!d || Number.isNaN(d.getTime())) return { kind: 'preference', text: 'You saved this role' };
+      return { kind: 'preference', text: `You saved this role on ${d.getUTCDate()} ${MONTHS[d.getUTCMonth()]} ${d.getUTCFullYear()}` };
     }
     default:
       return null; // comp is never shown as a reason

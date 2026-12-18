@@ -4,12 +4,12 @@
 import type { Reason } from '../types';
 
 /** Feature groups. Each group becomes at most one Reason and one ablation row. */
-export type FeatureGroup = 'semantic' | 'skills' | 'company' | 'track_record' | 'preferences' | 'popularity' | 'comp';
+export type FeatureGroup = 'semantic' | 'skills' | 'company' | 'track_record' | 'preferences' | 'popularity' | 'comp' | 'saved';
 
 /** Feature order is the column order of the design matrix. Append only. */
 export const FEATURES = [
-  'sem_profile', // cosine to the recruiter's weighted mean past-role vector
-  'sem_nearest', // max cosine to any single past role
+  'sem_profile', // centred cosine to the recruiter's grade-weighted mean past-role vector (shared semantic index)
+  'sem_nearest', // max centred cosine to any single past role (shared semantic index)
   'skill_overlap', // share of the role's skills the recruiter has worked before
   'company_worked', // log1p(count of past roles at this company)
   'track_similar', // smoothed reach-client rate on the nearest lagged past roles
@@ -21,8 +21,8 @@ export const FEATURES = [
   'popularity', // log1p(distinct recruiters on the role in the 60 days before asOf, import day excluded)
   'comp', // log(maxCompensation), centred; 0 when missing
   'comp_missing',
-  'role_reach', // log1p(distinct recruiters on the role at any time before asOf, import day included)
-  'role_new', // 1 when no recruiter touched the role before asOf (a new role)
+  'sem_missing', // 1 when the shared semantic index has no centroid or nearest for the pair (sem_* are then 0)
+  'saved_before', // 1 when the recruiter saved this role before asOf
 ] as const;
 export type FeatureName = (typeof FEATURES)[number];
 
@@ -40,8 +40,8 @@ export const FEATURE_GROUP: Record<FeatureName, FeatureGroup> = {
   popularity: 'popularity',
   comp: 'comp',
   comp_missing: 'comp',
-  role_reach: 'popularity',
-  role_new: 'popularity',
+  sem_missing: 'semantic',
+  saved_before: 'saved',
 };
 
 /** Facts behind each group's reason text. Keys are free-form but must be facts from the data. */

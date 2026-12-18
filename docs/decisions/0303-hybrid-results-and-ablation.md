@@ -1,64 +1,49 @@
-# hybrid-results-and-ablation: what the hybrid ranker's signal is
+# hybrid-results-and-ablation: how the hybrid ranker does, and why
 
-State: results, open for Mat. Raised 18 Dec 2026 (career.41.3.3).
+State: results, open for Mat. Raised 18 Dec 2026, rewritten after the leakage review (career.41.3.3).
 
-## Context
+## Headline (242 roles that existed at 1 Jan; Squad's own roles excluded)
 
-The hybrid logistic ranker (decisions 0301, 0302) is trained on Oct, Nov and Dec 2025 snapshots and tested on 1 Jan to 9 Mar 2026 through `npm run eval`. Reproduce the ablation with `npm run train -- --ablation`.
+R@10 / NDCG@10 on the holdout (1 Jan to 9 Mar 2026), `npm run eval`.
 
-## Two fixes found while measuring
-
-1. **Centre features on each recruiter's list.** The first fit pooled raw features across recruiters and learned between-recruiter differences: `sem_profile` separated picks well within a recruiter (AUC 0.65 to 0.78) yet took a negative coefficient. Subtracting the list mean from every feature, in training and at rank time, fixed the signs. R@10 any on all roles went from 0.064 to 0.139.
-2. **Tell new roles from unpopular ones.** Most positives are roles nobody had worked yet, and those always had popularity 0, so the model learned "unpopular is good". Two features fix this, both from events before `asOf`: `role_new` (no recruiter has touched the role) and `role_reach` (distinct recruiters ever). R@10 any went from 0.139 to 0.290.
-
-## Results (R@10 / NDCG@10, "any" label; "strong" in the eval output)
-
-| Ranker | All 299 live roles | 245 roles that existed at 1 Jan |
+| Ranker | Strong (dashboard submits, saves) | Any |
 | --- | --- | --- |
-| **Hybrid, full** | **0.290 / 0.221** | **0.521 / 0.385** |
-| minus semantic | 0.306 / 0.266 | 0.508 / 0.467 |
-| minus track record | 0.295 / 0.221 | 0.533 / 0.359 |
-| minus preferences | 0.280 / 0.216 | 0.539 / 0.389 |
-| minus skills + company | 0.234 / 0.165 | 0.523 / 0.369 |
-| minus comp | 0.251 / 0.177 | 0.467 / 0.329 |
-| minus popularity group (recent, reach, new) | 0.138 / 0.106 | 0.118 / 0.058 |
-| minus freshness (`role_new`, `role_reach`) | 0.139 / 0.110 | 0.082 / 0.045 |
-| freshness only | 0.126 / 0.084 | 0.509 / 0.307 |
-| semantic features only | 0.043 / 0.035 | 0.038 / 0.019 |
-| Hybrid, β = 0.5 (performance blended in) | 0.253 / 0.188 | 0.399 / 0.292 |
-| Hybrid, β = 1 | 0.212 / 0.163 | 0.315 / 0.235 |
-| Popularity baseline | 0.095 / 0.088 | 0.142 / 0.118 |
-| Preferences baseline | 0.033 / 0.031 | 0.040 / 0.030 |
-| Random | 0.062 / 0.047 | 0.067 / 0.044 |
+| **Hybrid (shipped)** | **0.202 / 0.131** | **0.270 / 0.181** |
+| Semantic-only (embeddings thread) | 0.166 / 0.083 | 0.181 / 0.119 |
+| Popularity | 0.175 / 0.102 | 0.378 / 0.274 |
+| Random | 0.081 / 0.039 | 0.108 / 0.059 |
 
-## What it says
+**Plainly:** the hybrid beats semantic-only on both labels and edges popularity on the strong label, but **loses to popularity on "any"**. On the all-roles table (295, mostly roles created after 1 Jan) it leads everything: 0.160 any against popularity 0.115.
 
-- The hybrid beats every baseline and the semantic-only model on both tables. The embeddings thread's own semantic-only ranker had not merged at the time of writing; "semantic features only" is the same embeddings put through this model.
-- **Freshness carries most of the lift.** Recruiters pick roles few others have worked. On existing roles, freshness alone reaches 0.509 of the full model's 0.521. Content and fit add on top for new roles (all-roles table: 0.126 alone, 0.290 combined).
-- **Semantic similarity is weak on its own here** (below random at the top of the list), and removing it slightly raises recall while lowering the NDCG of strong labels. Track record adds little because of the 60-day outcome lag and import-dated history. Skills and company matter most among the fit features.
-- **Blending in expected performance costs interest recall** (β = 1 loses about a quarter). That is the price of ranking for "will do well", which this eval does not reward.
+## What changed since the first version
 
-## Check without the holdout
+- The first headline (0.521) was invalid. Three of Squad's own roles, created 29 to 31 Dec and picked by 40 to 74 recruiters each, carried it through two "freshness" features (`role_new`, `role_reach`); on the all-roles table `role_new` flagged roles that only appear inside the test window. Squad's roles are now excluded everywhere (`matching.excluded_role`) and both features are gone.
+- Semantic features come from the shared index (`src/matching/semantic`), which mean-centres role vectors. `sem_profile` is now the largest fit coefficient.
+- Training snapshots use existing roles only (`loadHoldout({ existingOnly: true })`), matching the headline table. Training on all window roles gave popularity a negative weight and scored 0.000 on existing roles.
+- Comp is dropped from the shipped model on the December check, not the holdout (below), and because `comp_missing` may track role age and current status.
 
-The two fixes above were chosen after seeing holdout numbers, so the design was re-checked on data the holdout never touches: train on Oct and Nov 2025, test on Dec 2025 (`npm run train -- --validate`). R@10 any:
+## Check without the holdout (train Oct and Nov 2025, test Dec 2025; `npm run train -- --validate`)
 
-| Ranker | All 115 live roles | 89 existing roles |
+| Ranker | Existing roles, R@10 any | All roles, R@10 any |
 | --- | --- | --- |
-| Hybrid, full | 0.550 | 0.478 |
-| minus freshness | 0.521 | 0.464 |
-| minus semantic | 0.547 | 0.345 |
-| minus comp | 0.501 | 0.502 |
-| Popularity | 0.111 | 0.309 |
-| Random | 0.230 | 0.230 |
+| Hybrid (shipped, no comp) | 0.478 | 0.251 |
+| Hybrid with comp | 0.383 | 0.314 |
+| Popularity | 0.309 | 0.112 |
+| Random | 0.234 | 0.248 |
 
-The hybrid beats both baselines in December as well. Freshness helps less there and semantic similarity helps more, so the holdout's freshness effect is real but probably inflated. `comp` is mixed (it helps on all roles and hurts a little on existing ones). It stays for now: the plan reviewer noted that `comp_missing` may track role age and current status, and dropping it is the conservative option. No significance test was run; the December pool is small (58 to 81 recruiters).
+In December the hybrid beats popularity on existing roles. It does not hold up in January to March.
 
-## Caveats Mat should weigh
+## Why popularity wins the headline
 
-- **Freshness may be partly Squad's own matcher.** New roles get pushed to recruiters by the AI workflow, and the "any" label includes untagged submissions before 27 Jan, which may be AI-driven. The strong-label column (dashboard submits and saves only) shows the same pattern (0.498 against popularity's 0.080 on existing roles), so the effect is not only that.
-- **Candidate-set interaction.** A role counts as a candidate because it is live in the test window. A role with low reach that is live in the window was probably just opened, so the eval may overstate freshness compared with serving today's 80 open roles.
-- `maxCompensation` is a snapshot column (today's value), kept by default; `comp_missing` is a strong negative (roles without a comp figure get fewer picks).
+- Popularity's 60-day window skips import-day events, so in the Oct and Nov training snapshots it is nearly empty and the model cannot learn its weight (coefficient +0.07). Removing it still costs the most on the headline table, so the signal is real; the training data just cannot see it.
+- Fit features (skills, company, preferences) are learned on few, import-dated recruiters. In the ablation, removing them raises holdout recall, a sign they do not transfer; that was read off the holdout, so it is not acted on.
+- `saved_before` has no weight; it only supplies a reason. Track record adds little (60-day outcome lag on import-dated history).
+- Blending in expected performance (β = 0.5, 1) changes little on existing roles and costs recall on all roles.
 
-## Choice
+## Next, if there were another day
 
-Ship the full model for the demo with β = 0. Present freshness as the main finding, with the semantic and fit features as the reason layer that explains *which* fresh roles suit a recruiter.
+1. Train on later snapshots (Dec 2025 onwards, with a later holdout) so popularity has real history to learn from.
+2. Tune feature groups on a validation month, then run the holdout once with a paired bootstrap over recruiters.
+3. Consider popularity × fit: rank the popular roles by fit, rather than learning one weight for both.
+
+Raw tables: `.planning/intentions/career.41.3.3-hybrid-ranker/outputs/` (`eval-run.log`, `ablation.md`, `validate-run.log`). The ablation table predates the comp change; its "hybrid: full" row is the model with comp.

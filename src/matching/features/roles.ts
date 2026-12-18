@@ -43,6 +43,8 @@ export interface UserPrefs {
 export interface RoleData {
   roles: Map<string, RoleInfo>;
   prefs: Map<string, UserPrefs>;
+  /** matching.excluded_role (Squad's own roles): they get no evidence. */
+  squadRoleIds: Set<string>;
 }
 
 export function parseComp(s: string | null): number | null {
@@ -115,7 +117,8 @@ export async function loadRoleData(): Promise<RoleData> {
       nonTech: tech.nonTech,
     });
   }
-  return { roles, prefs };
+  const ex = await sql<{ role_id: string }[]>`select role_id from matching.excluded_role`;
+  return { roles, prefs, squadRoleIds: new Set(ex.map((e) => String(e.role_id))) };
 }
 
 export function locationMatch(rule: LocationRule, a: RoleInfo): boolean {

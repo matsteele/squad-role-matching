@@ -46,7 +46,7 @@ async function buildDataset(snaps: [Date, Date][]): Promise<Dataset> {
   const y: number[] = [];
   const snapshots: Dataset['snapshots'] = [];
   for (const [asOf, end] of snaps) {
-    const h = await loadHoldout({ asOf, end });
+    const h = await loadHoldout({ asOf, end, existingOnly: true });
     const f = await buildFeatureContext(asOf);
     let rows = 0, pos = 0, recs = 0;
     for (const [rid, rec] of h.recruiters) {
@@ -82,6 +82,11 @@ function describe(m: LogisticModel): string {
 const withoutGroups = (...gs: FeatureGroup[]) => FEATURES.filter((f) => !gs.includes(FEATURE_GROUP[f]));
 const onlyGroups = (...gs: FeatureGroup[]) => FEATURES.filter((f) => gs.includes(FEATURE_GROUP[f]));
 
+// Shipped feature set: everything except comp. Dropped on the December validation (train Oct-Nov, test Dec 2025:
+// R@10 any on existing roles 0.478 without comp vs 0.383 with it), not on the holdout, and because comp_missing
+// may track role age and current status (plan review). See docs/decisions/0303.
+const SHIPPED = withoutGroups('comp');
+
 function evalSummary(rows: EvalRow[]) {
   return rows.map((r) => ({ name: r.name, recallAny: r.recallAny, ndcgAny: r.ndcgAny, recallStrong: r.recallStrong, ndcgStrong: r.ndcgStrong }));
 }
@@ -89,7 +94,7 @@ function evalSummary(rows: EvalRow[]) {
 async function train() {
   const ds = await buildDataset(HOLDOUT_SNAPSHOTS);
   console.log('training snapshots', ds.snapshots);
-  const model = fitOn(ds, FEATURES);
+  const model = fitOn(ds, SHIPPED);
   console.log(`holdout model (cutoff ${HOLDOUT_CUTOFF.toISOString().slice(0, 10)})\n${describe(model)}`);
 
   const h = await loadHoldout();
@@ -99,7 +104,7 @@ async function train() {
 
   // Full-data model for the demo (ranks today's open roles). Saved after the holdout model.
   const full = await buildDataset(FULL_SNAPSHOTS);
-  const fullModel = fitOn(full, FEATURES);
+  const fullModel = fitOn(full, SHIPPED);
   console.log(`full model (cutoff ${FULL_CUTOFF.toISOString().slice(0, 10)})\n${describe(fullModel)}`);
   await saveModel(MODEL_NAME, FULL_CUTOFF, fullModel, { snapshots: full.snapshots });
 }
@@ -107,16 +112,15 @@ async function train() {
 async function ablation(out?: string) {
   const ds = await buildDataset(HOLDOUT_SNAPSHOTS);
   const variants: [string, readonly string[]][] = [
-    ['hybrid: full', FEATURES],
+    ['hybrid: full', SHIPPED],
+    ['plus comp', FEATURES],
     ['minus semantic', withoutGroups('semantic')],
     ['minus track record', withoutGroups('track_record')],
     ['minus preferences', withoutGroups('preferences')],
     ['minus skills + company', withoutGroups('skills', 'company')],
     ['minus popularity', withoutGroups('popularity')],
-    ['minus comp', withoutGroups('comp')],
+    ['minus saved_before', FEATURES.filter((f) => f !== 'saved_before')],
     ['semantic features only', onlyGroups('semantic')],
-    ['minus freshness (role_new, role_reach)', FEATURES.filter((f) => f !== 'role_new' && f !== 'role_reach')],
-    ['freshness only (role_new, role_reach)', ['role_new', 'role_reach']],
   ];
   const models = new Map<string, LogisticModel>();
   const rankers: Ranker[] = [];
@@ -147,13 +151,12 @@ async function ablation(out?: string) {
 }
 
 // Validation without the holdout: train on Oct and Nov 2025, test on December 2025.
-// Used to confirm design choices (list centring, freshness, comp) were not tuned on the holdout.
+// Used to confirm design choices (list centring, comp) were not tuned on the holdout.
 async function validate() {
   const ds = await buildDataset(HOLDOUT_SNAPSHOTS.slice(0, 2));
   const variants: [string, readonly string[]][] = [
-    ['hybrid: full', FEATURES],
-    ['minus freshness (role_new, role_reach)', FEATURES.filter((f) => f !== 'role_new' && f !== 'role_reach')],
-    ['minus comp', withoutGroups('comp')],
+    ['hybrid: full', SHIPPED],
+    ['plus comp', FEATURES],
     ['minus semantic', withoutGroups('semantic')],
   ];
   const rankers: Ranker[] = variants.map(([name, feats]) => createHybridRanker({ name, model: fitOn(ds, feats) }));

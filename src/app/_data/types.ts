@@ -60,6 +60,8 @@ export interface RoleCard {
   /** Role.rolePriority. */
   priority: string | null;
   savedByRecruiter: boolean;
+  /** Role.createdAt as an ISO string in UTC, e.g. 2026-02-14T09:30:00.000Z. */
+  postedAt: string;
 }
 
 export interface RankedRole extends RoleCard {

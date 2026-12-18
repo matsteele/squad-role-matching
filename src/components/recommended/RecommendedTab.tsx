@@ -11,7 +11,6 @@ import MatchLine, { type LineDot, type RangeWindow } from './MatchLine';
 import RoleRow from './RoleRow';
 import PinBar, { type PinBarProps } from './PinBar';
 import type { LevelProps } from './LevelLine';
-import { Mark } from './marks';
 import type { useFeedback } from './useFeedback';
 
 export interface RecommendedState {
@@ -77,7 +76,6 @@ export default function RecommendedTab({
   const [selected, setSelected] = useState<string | null>(null);
   const selectTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [hovered, setHovered] = useState<string | null>(null);
-  const touch = useMediaQuery('(hover: none)');
   const wide = useMediaQuery(`(min-width:${RAIL_MIN}px)`);
   const railBox = useRef<HTMLDivElement | null>(null);
   const [inView, setInView] = useState<Set<string>>(new Set());
@@ -231,7 +229,7 @@ export default function RecommendedTab({
       vertical={vertical}
       range={range}
       level={level}
-      caption={`Each dot is an open role, placed by ${history === 0 && !prefsStated && appliedGood.size === 0 ? 'how many recruiters picked it up' : "the model's score"}. Close dots are nearly equal.${pinsOn && anyMiss ? ' Outlined roles miss a pin.' : ''}`}
+      caption={`${vertical ? `Each dot is an open role, placed by ${history === 0 && !prefsStated && appliedGood.size === 0 ? 'how many recruiters picked it up' : "the model's score"}.` : ''}${pinsOn && anyMiss ? `${vertical ? ' ' : ''}Outlined roles miss a pin.` : ''}`}
       highlight={new Set([...(selected ? [selected] : []), ...(hovered ? [hovered] : [])])}
       onSelect={select}
     />
@@ -278,17 +276,11 @@ export default function RecommendedTab({
       )}
       {!wide && <Box sx={{ mt: 2 }}>{line(false)}</Box>}
 
-      <Box sx={wide ? { display: 'grid', gridTemplateColumns: 'minmax(0, 1fr) 232px', columnGap: 3, alignItems: 'start', mt: 2 } : undefined}>
-        <Box sx={{ minWidth: 0 }}>
-        {(history > 0 || appliedGood.size > 0 || prefsStated) && (
-          <Box component="ul" aria-label="Key" sx={{ display: 'flex', flexWrap: 'wrap', gap: '6px 16px', m: 0, mb: 1.5, p: 0, listStyle: 'none', color: INK2, fontSize: 12 }}>
-            {([[3, 'Strong for your list'], [2, 'Typical'], [1, 'Weak'], [0, 'None'], [null, 'No data yet']] as const).map(([l, t]) => (
-              <Box component="li" key={t} sx={{ display: 'flex', alignItems: 'center', gap: 0.75 }}><Mark level={l} label={t} />{t}</Box>
-            ))}
-            <Box component="li" sx={{ fontStyle: 'italic' }}>{touch ? 'Tap a fact to see why.' : 'Point at a fact to see why.'}</Box>
-          </Box>
+      <Box sx={wide ? { display: 'grid', gridTemplateColumns: '232px minmax(0, 1fr)', columnGap: 3, alignItems: 'start', mt: 2 } : undefined}>
+        {wide && (
+          <Box ref={railBox} sx={{ position: 'sticky', top: 16, height: 'min(640px, calc(100vh - 32px))' }}>{line(true)}</Box>
         )}
-
+        <Box sx={{ minWidth: 0 }}>
         {ranking.error && ranking.recruiterId === recruiter.id ? (
           <Alert severity="error" action={<Button size="small" onClick={onRetry}>Retry</Button>}>{ranking.error}</Alert>
         ) : !data ? (
@@ -325,9 +317,6 @@ export default function RecommendedTab({
           </>
         )}
         </Box>
-        {wide && (
-          <Box ref={railBox} sx={{ position: 'sticky', top: 16, height: 'min(640px, calc(100vh - 32px))' }}>{line(true)}</Box>
-        )}
       </Box>
     </Box>
   );

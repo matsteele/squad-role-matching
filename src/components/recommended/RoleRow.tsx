@@ -66,6 +66,12 @@ const flag = {
   '&:hover': { bgcolor: '#F6F4FC' }, '&:focus-visible': { outline: `2px solid ${PRI}`, outlineOffset: 2 }, '&:disabled': { opacity: 0.6, cursor: 'default' },
 } as const;
 
+/** The strength word with what it compares with. */
+const strength = (l: Fit['level']) =>
+  l === null ? 'No data yet. There is nothing to compare this role with.'
+    : l === 0 ? 'None. Nothing in what you told us matches this role.'
+    : `${wordOf(l)} compared with your other open roles`;
+
 /** Only one fact popover is open at a time. */
 let closeOpenPopover: (() => void) | null = null;
 
@@ -260,7 +266,7 @@ function Fact({ f, ev, busy, onPress }: { f: Fit; ev: FeedbackEvent | undefined;
           onFocus={show} onClick={show}
           sx={{
             all: 'unset', boxSizing: 'border-box', display: 'flex', flexDirection: 'column', gap: '3px', minWidth: 0, width: '100%', p: '6px 8px', borderRadius: '10px', cursor: 'help',
-            '&:hover, &[aria-expanded=true]': { bgcolor: '#F6F4FC' }, '&:focus-visible': { outline: `2px solid ${PRI}`, outlineOffset: -2 },
+            '&:hover, &[aria-expanded=true]': { bgcolor: PRI_L, boxShadow: `inset 0 0 0 1px ${PRI}` }, '&:hover b, &[aria-expanded=true] b': { textDecoration: 'underline', textUnderlineOffset: '2px' }, '&:focus-visible': { outline: `2px solid ${PRI}`, outlineOffset: -2, bgcolor: PRI_L },
           }}
         >
           <Mark level={f.level} label={f.label} />
@@ -278,7 +284,7 @@ function Fact({ f, ev, busy, onPress }: { f: Fit; ev: FeedbackEvent | undefined;
         >
           <Box role="dialog" aria-label={`${f.label}: ${wordOf(f.level)}`} sx={{ width: 'min(300px, calc(100vw - 16px))', bgcolor: '#fff', border: `1px solid ${LINE}`, borderRadius: '12px', boxShadow: '0 8px 24px rgba(22,26,34,0.16)', p: 1.5, mt: '2px', fontSize: 14 }}>
             <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.75, fontSize: 12, color: INK2, mb: 0.5 }}>
-              <b style={{ color: '#161A22', fontSize: 14 }}>{f.label}</b><Mark level={f.level} label={f.label} />{wordOf(f.level)}
+              <b style={{ color: '#161A22', fontSize: 14 }}>{f.label}</b><Mark level={f.level} label={f.label} />{strength(f.level)}
             </Box>
             <p style={{ margin: 0 }}>{f.text}</p>
             {f.chips && <Chips chips={f.chips} />}

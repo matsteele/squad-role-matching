@@ -371,7 +371,7 @@ export default function MatchLine({
         )}
       </Box>
       {level && <LevelText level={level} />}
-      <Box component="p" sx={{ m: 0, mt: level ? 1 : 0.5, color: INK2, fontSize: 12, lineHeight: level ? 1.35 : undefined }}>{caption}</Box>
+      {caption && <Box component="p" sx={{ m: 0, mt: level ? 1 : 0.5, color: INK2, fontSize: 12, lineHeight: level ? 1.35 : undefined }}>{caption}</Box>}
     </Box>
   );
 }

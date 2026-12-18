@@ -140,15 +140,6 @@ export default function RecommendedTab({
   const prefParts = [p.roleTypes.join(', '), p.locations.join(', '), p.functions.join(', ')].filter(Boolean);
   const prefsStated = prefParts.length > 0;
   const history = detail?.id === recruiter.id ? detail.historyRoles : recruiter.historyRoles;
-  const prefEv = [...fb.events].reverse().find((e) => e.kind === 'preferences');
-  const answer = (verdict: 'right' | 'not_right') =>
-    void (async () => {
-      if (prefEv?.verdict === verdict) return void (await fb.undo(prefEv.id));
-      const next = await fb.send({ kind: 'preferences', verdict });
-      if (next && prefEv) await fb.undo(prefEv.id);
-    })();
-
-  const q = { font: 'inherit', fontSize: 12, lineHeight: '20px', px: 1, borderRadius: '999px', border: '1px solid transparent', bgcolor: 'transparent', color: INK2, cursor: 'pointer', '&:hover': { bgcolor: '#F6F4FC', borderColor: LINE }, '&[aria-pressed=true]': { bgcolor: '#F1ECFE', color: '#5025D0', fontWeight: 600 } } as const;
   const nOpen = data?.candidates ?? all.length;
 
   return (
@@ -174,20 +165,6 @@ export default function RecommendedTab({
       </Box>
 
       {fb.error && <Alert severity="error" sx={{ mt: 1.5 }}>Could not save that: {fb.error}</Alert>}
-
-      <Box sx={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '6px 12px', mt: 1.5, px: 2, py: 1.25, bgcolor: '#fff', border: `1px solid ${LINE}`, borderRadius: '16px' }}>
-        <Box component="p" sx={{ m: 0, flex: '1 1 260px', overflowWrap: 'anywhere' }}>
-          {prefsStated ? <><b>You told Squad:</b> {prefParts.join(' · ')}</> : 'You have not told Squad your preferences.'}
-        </Box>
-        {prefsStated && (
-          <Box component="span" role="group" aria-label="Are your preferences still right" sx={{ display: 'inline-flex', alignItems: 'center', gap: '4px', color: INK2, fontSize: 12 }}>
-            Still right?
-            <Box component="button" aria-pressed={prefEv?.verdict === 'right'} sx={q} onClick={() => answer('right')}>Yes</Box>
-            <Box component="button" aria-pressed={prefEv?.verdict === 'not_right'} sx={q} onClick={() => answer('not_right')}>No</Box>
-            {prefEv && <b style={{ fontWeight: 600 }}>Noted.</b>}
-          </Box>
-        )}
-      </Box>
 
       {(pendingGood || ranking.notice) && (
         <Box sx={{ mt: 2, display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 1.5 }}>

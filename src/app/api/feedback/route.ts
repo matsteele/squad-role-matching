@@ -7,7 +7,7 @@ export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
 
 // Append-only validation signals. Only good_match is read for ranking (by /api/rank, passed to the hybrid ranker); the rest is stored.
-const KINDS = ['shown', 'save', 'pass', 'fact', 'preferences', 'undo', 'good_match'] as const;
+const KINDS = ['shown', 'save', 'pass', 'fact', 'undo', 'good_match'] as const;
 const REASONS = ['wrong_kind', 'pay', 'client', 'crowded', 'no_candidates'] as const;
 const GROUPS = ['semantic', 'skills', 'company', 'track_record', 'preferences', 'popularity', 'comp', 'saved'] as const;
 const VERDICTS = ['right', 'not_right'] as const;
@@ -54,13 +54,12 @@ function parseOne(b: Record<string, unknown>, kind: (typeof KINDS)[number], list
     if (typeof b.asOf !== 'string' || !/^\d{4}-\d{2}-\d{2}/.test(b.asOf)) throw new Bad('Invalid asOf');
     row.asOf = b.asOf.slice(0, 10);
   }
-  if (kind !== 'preferences' && kind !== 'undo') row.roleId = str(b.roleId, 'roleId');
+  if (kind !== 'undo') row.roleId = str(b.roleId, 'roleId');
   if (kind === 'pass') row.reason = oneOf(b.reason, REASONS, 'reason');
   if (kind === 'fact') {
     row.factGroup = oneOf(b.factGroup, GROUPS, 'factGroup');
     row.verdict = oneOf(b.verdict, VERDICTS, 'verdict');
   }
-  if (kind === 'preferences') row.verdict = oneOf(b.verdict, VERDICTS, 'verdict');
   if (kind === 'undo') {
     if (typeof b.undoes !== 'number' || !Number.isInteger(b.undoes) || b.undoes < 1) throw new Bad('Invalid undoes');
     row.undoes = b.undoes;

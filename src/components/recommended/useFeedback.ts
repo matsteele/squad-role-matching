@@ -5,7 +5,7 @@ import type { FeedbackEvent } from '@/app/api/feedback/route';
 export type { FeedbackEvent };
 
 export interface FeedbackInput {
-  kind: 'save' | 'good_match' | 'pass' | 'fact' | 'preferences';
+  kind: 'save' | 'good_match' | 'pass' | 'fact';
   roleId?: string;
   position?: number;
   reason?: 'wrong_kind' | 'pay' | 'client' | 'crowded' | 'no_candidates';

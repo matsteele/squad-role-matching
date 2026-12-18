@@ -21,7 +21,7 @@ The marked role is never evidence for itself. If the closest role is one they ma
 
 - Popularity, track record and the model's weights are unchanged. A good match is not a submission, so it says nothing about reaching the client.
 - Another recruiter's list is never affected.
-- "Not for me", Right / Not right and "Still right?" are stored and not used.
+- "Not for me" and Right / Not right are stored and not used.
 - The eval, training and the other rankers never see feedback. Only the demo's `/api/rank?feedback=1` reads the stored good matches and passes them to the hybrid ranker as `RankContext.goodMatchRoleIds`. With none, the existing path runs and the order is identical to before.
 
 ## How it works

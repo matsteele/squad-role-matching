@@ -11,7 +11,9 @@ const dryRun = process.argv.includes('--dry-run');
 const force = process.argv.includes('--force');
 
 async function main() {
-  await sql.unsafe(readFileSync(join(process.cwd(), 'db/role_embedding.sql'), 'utf8'));
+  await sql.unsafe(
+    'set client_min_messages = warning;\n' + readFileSync(join(process.cwd(), 'db/role_embedding.sql'), 'utf8'),
+  );
 
   const sources = await loadRoleSources();
   const items = sources.map((s) => {

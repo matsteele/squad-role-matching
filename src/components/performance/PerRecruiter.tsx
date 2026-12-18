@@ -83,17 +83,17 @@ export default function PerRecruiter({ data }: { data: PerformanceResponse }) {
           renderInput={(params) => <TextField {...params} label="Recruiter" />}
         />
         <Button variant={r.recruiterId === report.examples.good ? 'contained' : 'outlined'} size="small" onClick={() => select(report.examples.good)}>
-          Best case
+          Where it worked
         </Button>
         <Button variant={r.recruiterId === report.examples.bad ? 'contained' : 'outlined'} size="small" onClick={() => select(report.examples.bad)}>
-          Worst case
+          Where it missed
         </Button>
       </Stack>
 
       <Stack spacing={0.5} sx={{ mb: 2 }}>
         <Typography sx={secondary}>
-          Both examples are chosen by rule, not by hand. Best case: the recruiter with the most later picks in the top {k}.
-          Worst case: the recruiter with the most later picks and none in the top {k}.
+          Both examples are chosen by rule, not by hand. Where it worked: the recruiter with the most later picks in the top {k}.
+          Where it missed: the recruiter with the most later picks and none in the top {k}.
         </Typography>
         {likeForLike && <Typography sx={secondary}>{note}</Typography>}
         <Typography sx={secondary}>{zero} of {n} recruiters had none of their later picks in the top {k}.</Typography>

@@ -117,7 +117,8 @@ export default function RoleRow({
 
   const locDetail = role.signals?.preferences?.detail;
   const locStated = (locDetail?.locationsStated as string[] | undefined) ?? [];
-  const locHit = (locDetail?.locationsMatched as string[] | undefined) ?? [];
+  // With a location pin the matched labels may be the pinned ones; "in your locations" speaks only of stated ones.
+  const locHit = ((locDetail?.locationsMatched as string[] | undefined) ?? []).filter((l) => locStated.includes(l));
   const pay = role.compText?.trim() || (role.maxComp ? formatComp(role.compText, role.maxComp).text : null);
   const arrangement = formatArrangement(role.workArrangement);
   const popEv = role.signals?.popularity?.evidence as { recent?: number; windowDays?: number } | undefined;

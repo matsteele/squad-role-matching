@@ -25,6 +25,8 @@ Squad's tables in `public` are read-only. Derived tables live in schema `matchin
 ## Defaults (any thread may propose a change to the tower)
 
 - Interest label (graded, pending Mat): strong = dashboard submissions and saves; weak = untagged applications created before 27 Jan 2026; excluded = AI workflow and untagged after 27 Jan. Eval prints both "strong" and "any" columns. Performance label: reached client or interview, smoothed.
+- Squad's own roles (Company name starting "Squad", 6 roles) are excluded from candidates, labels and history. Three created 29 to 31 Dec 2025 drew 40 to 74 recruiters each in January (Squad hiring through its own network), which no ranker should learn from.
+- Headline eval table: roles that existed at `asOf` (Squad's roles removed). The all-roles table is reported but not headlined; any claim about new roles needs a rolling `asOf`.
 - `deletedAt` is ignored: the 13 and 15 Jan 2026 deletions are a bulk archive, not withdrawals.
 - Holdout: history before 2026-01-01, test on 2026-01-01 to 2026-03-09. Candidate roles at test time = roles with Squad-side activity in the window (299); a second table uses only roles that existed at 1 Jan (245). Per recruiter, roles already submitted to before `asOf` are dropped; saved-only roles stay.
 - Open roles today: `statusInternal = 'Matchmaking'`.

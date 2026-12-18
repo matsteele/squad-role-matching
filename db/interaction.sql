@@ -3,6 +3,15 @@ begin;
 create schema if not exists matching;
 drop table if exists matching.interaction;
 drop table if exists matching.interaction_event;
+drop table if exists matching.excluded_role;
+
+-- Roles no ranker may learn from or be scored on (contract). Squad's own roles: Squad hiring
+-- through its own network drew 40 to 74 recruiters each in Jan 2026, which is not role fit.
+create table matching.excluded_role as
+select r.id as role_id, 'squad_own_role'::text as reason
+from "Role" r join "Company" co on co.id = r."companyId"
+where co.name ilike 'squad%';
+alter table matching.excluded_role add primary key (role_id);
 
 -- One row per recruiter event; rankers aggregate this as of asOf (leakage L1).
 create table matching.interaction_event as
@@ -24,10 +33,12 @@ join "User" u      on u.id = c."userId" and u."userType" = 'RECRUITER'
 where a."roleId" is not null
   and (    a."applicationOrigin" = 'DASHBOARD'
        or (a."applicationOrigin" is null and a."createdAt" < timestamp '2026-01-27'))
+  and a."roleId" not in (select role_id from matching.excluded_role)
 union all
 select s."userId", s."roleId", s."savedAt", 'save', 'strong', false, false, false, null
 from "SavedRole" s
-join "User" u on u.id = s."userId" and u."userType" = 'RECRUITER';
+join "User" u on u.id = s."userId" and u."userType" = 'RECRUITER'
+where s."roleId" not in (select role_id from matching.excluded_role);
 
 create index on matching.interaction_event (at);
 create index on matching.interaction_event (recruiter_id, role_id);

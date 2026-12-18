@@ -52,6 +52,10 @@ export interface PairFeatures {
   /** Values in FEATURES order. */
   x: number[];
   evidence: GroupEvidence;
+  /** Whether each group had data for this pair (false: the value is a default, not a finding). Absent = unknown. */
+  available?: Partial<Record<FeatureGroup, boolean>>;
+  /** Extra facts per group for UIs (not used by reasons). */
+  detail?: Partial<Record<FeatureGroup, Record<string, unknown>>>;
 }
 
 /** Everything precomputed for one asOf; built once and reused across recruiters. */

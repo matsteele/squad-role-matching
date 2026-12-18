@@ -5,7 +5,7 @@ export type Difference = EvalReport['differences'][number];
 export type Verdict = 'ahead' | 'behind' | 'chance';
 
 export const COLORS = {
-  hybrid: '#3046C5',
+  hybrid: '#6B3BF5',
   other: '#8A93A3',
   ink: '#161A22',
   muted: '#4E5665',

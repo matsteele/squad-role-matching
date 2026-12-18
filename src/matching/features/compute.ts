@@ -57,6 +57,7 @@ export function createContext(asOf: Date, rd: RoleData, hist: HistoryData, sx: S
     const p = profileOf(recruiterId);
     const prefs = rd.prefs.get(recruiterId);
     const hasPrefs = !!prefs && (prefs.locationRules.length > 0 || prefs.functionRules.length > 0 || prefs.tech || prefs.nonTech);
+    const hasSaves = (hist.saves.get(recruiterId)?.size ?? 0) > 0 || !!hist.interest.get(recruiterId)?.some((h) => h.saved);
     const out: PairFeatures[] = [];
 
     for (const roleId of roleIds) {
@@ -68,9 +69,13 @@ export function createContext(asOf: Date, rd: RoleData, hist: HistoryData, sx: S
         popularity: Math.log1p(hist.popularity.get(roleId) ?? 0), comp: 0, comp_missing: 1,
       };
       const ev: GroupEvidence = {};
+      const dt: NonNullable<PairFeatures['detail']> = {};
+      const av: NonNullable<PairFeatures['available']> = {
+        semantic: false, skills: false, company: false, track_record: false, preferences: hasPrefs, popularity: true, comp: false, saved: hasSaves,
+      };
       ev.popularity = { recent: hist.popularity.get(roleId) ?? 0, windowDays: POP_WINDOW_DAYS };
       if (!role || rd.squadRoleIds.has(roleId)) {
-        out.push({ roleId, x: FEATURES.map((k) => f[k]), evidence: ev });
+        out.push({ roleId, x: FEATURES.map((k) => f[k]), evidence: ev, available: av, detail: dt });
         continue;
       }
 
@@ -81,6 +86,7 @@ export function createContext(asOf: Date, rd: RoleData, hist: HistoryData, sx: S
         f.sem_profile = sf.centroidSim;
         f.sem_nearest = sf.nearestSim;
         f.sem_missing = 0;
+        av.semantic = true;
       }
       if (sf.nearestRoleId) {
         const br = rd.roles.get(sf.nearestRoleId);
@@ -104,12 +110,19 @@ export function createContext(asOf: Date, rd: RoleData, hist: HistoryData, sx: S
 
       // Skills.
       if (role.skillIds.length > 0 && p.pastIds.size > 0) {
+        av.skills = true;
         const hit = role.skillIds.filter((s) => (p.skillCount.get(s) ?? 0) - (wSelf ? 1 : 0) > 0);
         f.skill_overlap = hit.length / role.skillIds.length;
+        dt.skills = { matched: hit.map((s) => role.skillNames.get(s)!), unmatched: role.skillIds.filter((s) => !hit.includes(s)).map((s) => role.skillNames.get(s)!), of: role.skillIds.length };
         if (hit.length) ev.skills = { skills: hit.slice(0, 3).map((s) => role.skillNames.get(s)!), overlap: hit.length, of: role.skillIds.length };
       }
 
       // Company.
+      if (role.companyId && p.pastIds.size > 0) av.company = true;
+      if (role.companyId) {
+        const titles = [...p.pastIds].filter((id) => id !== roleId && rd.roles.get(id)?.companyId === role.companyId).map((id) => rd.roles.get(id)!.title);
+        dt.company = { company: role.company, pastRoles: titles.length, titles: titles.slice(0, 3) };
+      }
       if (role.companyId) {
         const c = (p.companyCount.get(role.companyId) ?? 0) - (wSelf ? 1 : 0);
         f.company_worked = Math.log1p(Math.max(c, 0));
@@ -126,6 +139,7 @@ export function createContext(asOf: Date, rd: RoleData, hist: HistoryData, sx: S
         let S = 0, R = 0;
         for (const { l } of near) { S += l.o.submitted; R += l.o.reached; }
         if (S > 0) {
+          av.track_record = true;
           f.track_similar = (R + A_ROLE * p.laggedRate) / (S + A_ROLE);
           f.track_n = Math.log1p(S);
           ev.track_record = { reached: R, submitted: S, roles: near.map(({ l }) => rd.roles.get(l.roleId)?.title ?? '').filter(Boolean).slice(0, 3) };
@@ -145,16 +159,26 @@ export function createContext(asOf: Date, rd: RoleData, hist: HistoryData, sx: S
           matched.push(role.engineering ? 'Tech' : 'Non-tech');
         }
         if (matched.length) ev.preferences = { matched };
+        const stated = [
+          ...new Set([
+            ...prefs.locationRules.map((r) => r.label),
+            ...prefs.functionRules.map((r) => r.label),
+            ...(prefs.tech ? ['Tech'] : []),
+            ...(prefs.nonTech ? ['Non-tech'] : []),
+          ]),
+        ];
+        dt.preferences = { stated, matched: [...new Set(matched)], locationsStated: [...new Set(prefs.locationRules.map((r) => r.label))], locationsMatched: loc };
       }
 
       // Comp.
       if (role.maxComp !== null) {
         f.comp = Math.log(role.maxComp) - COMP_CENTRE;
         f.comp_missing = 0;
+        av.comp = true;
         ev.comp = { maxComp: role.maxComp };
       }
 
-      out.push({ roleId, x: FEATURES.map((k) => f[k]), evidence: ev });
+      out.push({ roleId, x: FEATURES.map((k) => f[k]), evidence: ev, available: av, detail: dt });
     }
     return out;
   }

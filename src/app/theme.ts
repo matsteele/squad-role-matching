@@ -6,13 +6,13 @@ const floating = { border: '1px solid #DFE3E9', boxShadow: '0 4px 16px rgba(22,2
 const theme = createTheme({
   palette: {
     mode: 'light',
-    primary: { main: '#3046C5', dark: '#24369C', light: '#EEF1FC' },
+    primary: { main: '#6B3BF5', dark: '#5025D0', light: '#F1ECFE' },
     error: { main: '#B42318' },
     success: { main: '#1A7F4B' },
-    background: { default: '#F5F6F8', paper: '#FFFFFF' },
+    background: { default: '#FFFFFF', paper: '#FFFFFF' },
     text: { primary: '#161A22', secondary: '#4E5665', disabled: '#636B79' },
     divider: '#DFE3E9',
-    action: { hover: '#F1F3F6', selected: '#EEF1FC' },
+    action: { hover: '#F1F3F6', selected: '#F1ECFE' },
   },
   shape: { borderRadius: 8 },
   typography: {
@@ -28,12 +28,13 @@ const theme = createTheme({
     button: { textTransform: 'none', fontWeight: 600 },
   },
   components: {
+    MuiButton: { styleOverrides: { root: { borderRadius: 999 } } },
     // ButtonBase resets outline, which would hide the global focus ring.
-    MuiButtonBase: { styleOverrides: { root: { '&:focus-visible': { outline: '2px solid #3046C5', outlineOffset: 2 } } } },
+    MuiButtonBase: { styleOverrides: { root: { '&:focus-visible': { outline: '2px solid #6B3BF5', outlineOffset: 2 } } } },
     MuiPaper: { defaultProps: { elevation: 0 }, styleOverrides: { outlined: { borderColor: '#DFE3E9' } } },
     MuiChip: {
       styleOverrides: {
-        root: { height: 22, borderRadius: 4, fontSize: '0.75rem', fontWeight: 400, backgroundColor: '#F1F3F6', color: '#4E5665', border: 0 },
+        root: { height: 22, borderRadius: 999, fontSize: '0.75rem', fontWeight: 400, backgroundColor: '#F1F3F6', color: '#4E5665', border: 0 },
         label: { paddingLeft: 6, paddingRight: 6 },
         icon: { fontSize: 14, marginLeft: 4, marginRight: -2 },
       },
@@ -45,7 +46,7 @@ const theme = createTheme({
           fontSize: '0.875rem',
           '& .MuiOutlinedInput-notchedOutline': { borderColor: '#8A93A3' },
           '&:hover .MuiOutlinedInput-notchedOutline': { borderColor: '#161A22' },
-          '&.Mui-focused .MuiOutlinedInput-notchedOutline': { borderColor: '#3046C5', borderWidth: 2 },
+          '&.Mui-focused .MuiOutlinedInput-notchedOutline': { borderColor: '#6B3BF5', borderWidth: 2 },
         },
       },
     },
@@ -53,7 +54,7 @@ const theme = createTheme({
     MuiMenu: { styleOverrides: { paper: floating } },
     MuiAutocomplete: { styleOverrides: { paper: floating } },
     MuiMenuItem: {
-      styleOverrides: { root: { fontSize: '0.875rem', minHeight: 36, '&.Mui-selected': { backgroundColor: '#EEF1FC', fontWeight: 600 } } },
+      styleOverrides: { root: { fontSize: '0.875rem', minHeight: 36, '&.Mui-selected': { backgroundColor: '#F1ECFE', fontWeight: 600 } } },
     },
     MuiTab: { styleOverrides: { root: { textTransform: 'none', fontWeight: 600, fontSize: '0.875rem', minHeight: 40, color: '#4E5665' } } },
     MuiTabs: { styleOverrides: { root: { minHeight: 40, borderBottom: '1px solid #DFE3E9' }, indicator: { height: 2 } } },

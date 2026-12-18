@@ -1,0 +1,148 @@
+import { NextResponse } from 'next/server';
+import { sql } from '@/matching/db';
+import { getRecruiter } from '@/app/_data/recruiters';
+import type { ApiError } from '@/app/_data/types';
+
+export const runtime = 'nodejs';
+export const dynamic = 'force-dynamic';
+
+// Append-only validation signals. Nothing reads these for ranking.
+const KINDS = ['shown', 'save', 'pass', 'fact', 'preferences', 'undo', 'good_match'] as const;
+const REASONS = ['wrong_kind', 'pay', 'client', 'crowded', 'no_candidates'] as const;
+const GROUPS = ['semantic', 'skills', 'company', 'track_record', 'preferences', 'popularity', 'comp', 'saved'] as const;
+const VERDICTS = ['right', 'not_right'] as const;
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+export interface FeedbackEvent {
+  id: number;
+  at: string;
+  listId: string;
+  roleId: string | null;
+  kind: (typeof KINDS)[number];
+  position: number | null;
+  reason: string | null;
+  factGroup: string | null;
+  verdict: string | null;
+}
+
+class Bad extends Error {}
+const err = (error: string, status: number) => NextResponse.json<ApiError>({ error }, { status });
+
+const oneOf = <T extends string>(v: unknown, allowed: readonly T[], what: string): T => {
+  if (typeof v !== 'string' || !(allowed as readonly string[]).includes(v)) throw new Bad(`Invalid ${what}`);
+  return v as T;
+};
+const str = (v: unknown, what: string) => {
+  if (typeof v !== 'string' || !v || v.length > 100) throw new Bad(`Invalid ${what}`);
+  return v;
+};
+const pos = (v: unknown) => {
+  if (v === undefined || v === null) return null;
+  if (typeof v !== 'number' || !Number.isInteger(v) || v < 1 || v > 1000) throw new Bad('Invalid position');
+  return v;
+};
+
+interface Row {
+  listId: string; roleId: string | null; kind: (typeof KINDS)[number]; position: number | null; ranker: string | null;
+  asOf: string | null; reason: string | null; factGroup: string | null; verdict: string | null; undoes: number | null;
+}
+
+function parseOne(b: Record<string, unknown>, kind: (typeof KINDS)[number], listId: string): Row {
+  const row: Row = { listId, roleId: null, kind, position: pos(b.position), ranker: null, asOf: null, reason: null, factGroup: null, verdict: null, undoes: null };
+  if (b.ranker !== undefined && b.ranker !== null) row.ranker = str(b.ranker, 'ranker');
+  if (b.asOf !== undefined && b.asOf !== null) {
+    if (typeof b.asOf !== 'string' || !/^\d{4}-\d{2}-\d{2}/.test(b.asOf)) throw new Bad('Invalid asOf');
+    row.asOf = b.asOf.slice(0, 10);
+  }
+  if (kind !== 'preferences' && kind !== 'undo') row.roleId = str(b.roleId, 'roleId');
+  if (kind === 'pass') row.reason = oneOf(b.reason, REASONS, 'reason');
+  if (kind === 'fact') {
+    row.factGroup = oneOf(b.factGroup, GROUPS, 'factGroup');
+    row.verdict = oneOf(b.verdict, VERDICTS, 'verdict');
+  }
+  if (kind === 'preferences') row.verdict = oneOf(b.verdict, VERDICTS, 'verdict');
+  if (kind === 'undo') {
+    if (typeof b.undoes !== 'number' || !Number.isInteger(b.undoes) || b.undoes < 1) throw new Bad('Invalid undoes');
+    row.undoes = b.undoes;
+  }
+  return row;
+}
+
+export async function POST(req: Request) {
+  let body: unknown;
+  try {
+    body = await req.json();
+  } catch {
+    return err('Body must be JSON', 400);
+  }
+  try {
+    if (!body || typeof body !== 'object') throw new Bad('Body must be an object');
+    const b = body as Record<string, unknown>;
+    const recruiterId = str(b.recruiterId, 'recruiterId');
+    const kind = oneOf(b.kind, KINDS, 'kind');
+    if (typeof b.listId !== 'string' || !UUID.test(b.listId)) throw new Bad('Invalid listId');
+    const listId = b.listId;
+
+    let rows: Row[];
+    if (kind === 'shown') {
+      if (!Array.isArray(b.items) || b.items.length < 1 || b.items.length > 100) throw new Bad('shown needs items (1 to 100)');
+      rows = b.items.map((it) => {
+        if (!it || typeof it !== 'object') throw new Bad('Invalid item');
+        const o = it as Record<string, unknown>;
+        return parseOne({ ...o, ranker: o.ranker ?? b.ranker, asOf: o.asOf ?? b.asOf }, 'shown', listId);
+      });
+    } else {
+      rows = [parseOne(b, kind, listId)];
+    }
+
+    if (!(await getRecruiter(recruiterId))) return err(`Unknown recruiter: ${recruiterId}`, 404);
+    const roleIds = [...new Set(rows.map((r) => r.roleId).filter((x): x is string => !!x))];
+    if (roleIds.length) {
+      const found = await sql<{ id: string }[]>`select id from "Role" where id in ${sql(roleIds)}`;
+      const have = new Set(found.map((f) => f.id));
+      const missing = roleIds.find((id) => !have.has(id));
+      if (missing) throw new Bad(`Unknown role: ${missing}`);
+    }
+    const undoes = rows[0].undoes;
+    if (undoes !== null) {
+      const t = await sql`select 1 from matching.recommendation_event where id = ${undoes} and recruiter_id = ${recruiterId} and kind <> 'undo' and kind <> 'shown'`;
+      if (t.length === 0) throw new Bad('Nothing to undo');
+    }
+
+    const ids: number[] = [];
+    await sql.begin(async (tx) => {
+      for (const r of rows) {
+        const [{ id }] = await tx<{ id: string }[]>`
+          insert into matching.recommendation_event
+            (list_id, recruiter_id, role_id, kind, position, ranker, as_of, reason, fact_group, verdict, undoes)
+          values (${r.listId}, ${recruiterId}, ${r.roleId}, ${r.kind}, ${r.position}, ${r.ranker}, ${r.asOf}, ${r.reason}, ${r.factGroup}, ${r.verdict}, ${r.undoes})
+          returning id`;
+        ids.push(Number(id));
+      }
+    });
+    return NextResponse.json(kind === 'shown' ? { id: ids[0], ids } : { id: ids[0] });
+  } catch (e) {
+    if (e instanceof Bad) return err(e.message, 400);
+    throw e;
+  }
+}
+
+/** Current signals for a recruiter: everything except impressions, undo rows, and the events an undo reversed. */
+export async function GET(req: Request) {
+  const recruiterId = new URL(req.url).searchParams.get('recruiter');
+  if (!recruiterId) return err('Missing query parameter: recruiter', 400);
+  const rows = await sql<
+    { id: string; at: Date; list_id: string; role_id: string | null; kind: FeedbackEvent['kind']; position: number | null; reason: string | null; fact_group: string | null; verdict: string | null }[]
+  >`
+    select e.id, e.at, e.list_id, e.role_id, e.kind, e.position, e.reason, e.fact_group, e.verdict
+    from matching.recommendation_event e
+    where e.recruiter_id = ${recruiterId}
+      and e.kind not in ('shown', 'undo')
+      and not exists (select 1 from matching.recommendation_event u where u.undoes = e.id)
+    order by e.id`;
+  const events: FeedbackEvent[] = rows.map((r) => ({
+    id: Number(r.id), at: r.at.toISOString(), listId: r.list_id, roleId: r.role_id, kind: r.kind,
+    position: r.position, reason: r.reason, factGroup: r.fact_group, verdict: r.verdict,
+  }));
+  return NextResponse.json({ events });
+}

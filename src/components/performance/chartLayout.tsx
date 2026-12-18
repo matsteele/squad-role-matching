@@ -29,7 +29,7 @@ const HEAD = 28;
 const FOOT = 48;
 
 export function layoutPanels(W: number, rows: number, panels: number, rowDesktop: number, rowMobile: number): Layout {
-  const mobile = W < 640;
+  const mobile = W < 880; // also the width of the right-hand drawer, where two side-by-side panels collide
   const rowH = mobile ? rowMobile : rowDesktop;
   const panelH = HEAD + rows * rowH + FOOT;
   if (mobile) {

@@ -7,7 +7,7 @@ import { NUM } from './format';
 
 const chipSx = { height: 24, fontSize: '0.875rem' } as const;
 // Same look as the "agrees" chips on the recommendation cards.
-const agreeSx = { bgcolor: '#EEF1FC', color: '#24369C', fontWeight: 600 };
+const agreeSx = { bgcolor: '#F1ECFE', color: '#5025D0', fontWeight: 600 };
 
 export interface PickRowProps {
   rank: number;
@@ -34,7 +34,7 @@ export default function PickRow({ rank, title, company, note, hit, pick }: PickR
         display: 'flex',
         alignItems: 'center',
         gap: 1,
-        ...(hit ? { borderLeft: '3px solid #3046C5' } : {}),
+        ...(hit ? { borderLeft: '3px solid #6B3BF5' } : {}),
       }}
     >
       <Typography sx={{ width: 40, flexShrink: 0, fontWeight: 600, fontSize: '0.875rem', ...NUM }}>#{rank}</Typography>

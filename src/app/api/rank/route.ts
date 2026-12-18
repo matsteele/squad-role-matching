@@ -35,7 +35,7 @@ export async function GET(req: Request) {
     const card = cards.get(s.roleId);
     if (!card) return;
     const reasons = [...s.reasons].sort((a, b) => b.contribution - a.contribution).slice(0, 3);
-    results.push({ ...card, rank: i + 1, score: s.score, reasons });
+    results.push({ ...card, rank: i + 1, score: s.score, reasons, ...(s.signals ? { signals: s.signals } : {}) });
   });
 
   const body: RankResponse = {

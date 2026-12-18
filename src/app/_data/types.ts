@@ -1,9 +1,9 @@
 // Response shapes for the demo UI's API routes. The seam between the data layer
 // (src/app/_data, src/app/api) and the page (src/app/page.tsx, src/components).
 import type { EvalReport } from '@/matching/eval/report';
-import type { Reason } from '@/matching/types';
+import type { GroupSignal, Reason, RoleSignals } from '@/matching/types';
 
-export type { Reason };
+export type { GroupSignal, Reason, RoleSignals };
 
 export interface RecruiterPreferences {
   /** User.rolePreferences, e.g. Tech, Non-tech. */
@@ -67,6 +67,8 @@ export interface RankedRole extends RoleCard {
   score: number;
   /** Top three by contribution. */
   reasons: Reason[];
+  /** Hybrid ranker only: per feature group contribution, percentile within the candidate list, availability, raw values, evidence. */
+  signals?: RoleSignals;
 }
 
 export interface RankResponse {
@@ -76,11 +78,6 @@ export interface RankResponse {
   candidates: number;
   results: RankedRole[];
   ms: number;
-}
-
-export interface RankerInfo {
-  name: string;
-  label: string;
 }
 
 /** Body of every non-2xx API response. Unknown ranker -> 400, unknown recruiter -> 404. */

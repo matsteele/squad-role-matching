@@ -1,5 +1,4 @@
 import type { Ranker } from '@/matching/types';
-import type { RankerInfo } from '../types';
 import { popularityRanker, preferencesRanker } from '@/matching/baselines';
 import { hybridRanker } from '@/matching/model/ranker';
 import { semanticRanker } from '@/matching/semantic/ranker';
@@ -20,10 +19,6 @@ const REGISTRY: Entry[] = [
 
 export function getRanker(name: string): Ranker | null {
   return REGISTRY.find((e) => e.ranker.name === name)?.ranker ?? null;
-}
-
-export function listRankers(): RankerInfo[] {
-  return REGISTRY.map((e) => ({ name: e.ranker.name, label: e.label }));
 }
 
 export const DEFAULT_RANKER = REGISTRY[0].ranker.name;

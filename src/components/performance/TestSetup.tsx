@@ -40,7 +40,7 @@ export default function TestSetup({ report }: { report: Report }) {
             <Box sx={{ width: '55%', ...seg, background: 'linear-gradient(to right, #fff, #F1F3F6 30%)' }}>
               History the model could see
             </Box>
-            <Box sx={{ width: '45%', ...seg, bgcolor: '#EEF1FC', border: '1px solid #3046C5' }}>
+            <Box sx={{ width: '45%', ...seg, bgcolor: '#F1ECFE', border: '1px solid #6B3BF5' }}>
               Test window, {days} days
             </Box>
           </Box>

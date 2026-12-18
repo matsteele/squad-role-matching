@@ -13,16 +13,19 @@ export default function RecruiterPicker({
   value,
   loading,
   onChange,
+  autoFocus,
 }: {
   recruiters: RecruiterSummary[];
   value: RecruiterSummary | null;
   loading: boolean;
   onChange: (r: RecruiterSummary | null) => void;
+  autoFocus?: boolean;
 }) {
   return (
     <Autocomplete
       size="small"
       autoHighlight
+      openOnFocus={autoFocus}
       options={recruiters}
       value={value}
       loading={loading}
@@ -49,6 +52,7 @@ export default function RecruiterPicker({
         <TextField
           {...params}
           label="Recruiter"
+          autoFocus={autoFocus}
           placeholder="Search by name"
           slotProps={{
             ...params.slotProps,

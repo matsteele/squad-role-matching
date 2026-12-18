@@ -14,7 +14,7 @@ import { evaluate, type EvalRow } from '../src/matching/eval/run';
 import { renderTable } from '../src/matching/eval/table';
 import { buildFeatureContext } from '../src/matching/features';
 import { FEATURES, FEATURE_GROUP, type FeatureGroup } from '../src/matching/features/types';
-import { createHybridRanker, MODEL_NAME } from '../src/matching/model/hybrid';
+import { centreOnList, createHybridRanker, MODEL_NAME } from '../src/matching/model/hybrid';
 import { fitLogistic, type LogisticModel } from '../src/matching/model/logistic';
 import { saveModel } from '../src/matching/model/weights';
 import type { Ranker } from '../src/matching/types';
@@ -51,9 +51,11 @@ async function buildDataset(snaps: [Date, Date][]): Promise<Dataset> {
     for (const [rid, rec] of h.recruiters) {
       if (rec.any.size === 0) continue;
       recs++;
-      for (const r of f.featuresFor(rid, rec.candidates)) {
+      const feats = f.featuresFor(rid, rec.candidates);
+      const centred = centreOnList(feats.map((r) => r.x));
+      for (const [j, r] of feats.entries()) {
         const label = rec.any.has(r.roleId) ? 1 : 0;
-        X.push(r.x);
+        X.push(centred[j]);
         y.push(label);
         rows++;
         pos += label;
@@ -112,6 +114,8 @@ async function ablation(out?: string) {
     ['minus popularity', withoutGroups('popularity')],
     ['minus comp', withoutGroups('comp')],
     ['semantic features only', onlyGroups('semantic')],
+    ['minus freshness (role_new, role_reach)', FEATURES.filter((f) => f !== 'role_new' && f !== 'role_reach')],
+    ['freshness only (role_new, role_reach)', ['role_new', 'role_reach']],
   ];
   const models = new Map<string, LogisticModel>();
   const rankers: Ranker[] = [];

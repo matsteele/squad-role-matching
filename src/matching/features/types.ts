@@ -21,6 +21,8 @@ export const FEATURES = [
   'popularity', // log1p(distinct recruiters on the role in the 60 days before asOf, import day excluded)
   'comp', // log(maxCompensation), centred; 0 when missing
   'comp_missing',
+  'role_reach', // log1p(distinct recruiters on the role at any time before asOf, import day included)
+  'role_new', // 1 when no recruiter touched the role before asOf (a new role)
 ] as const;
 export type FeatureName = (typeof FEATURES)[number];
 
@@ -38,6 +40,8 @@ export const FEATURE_GROUP: Record<FeatureName, FeatureGroup> = {
   popularity: 'popularity',
   comp: 'comp',
   comp_missing: 'comp',
+  role_reach: 'popularity',
+  role_new: 'popularity',
 };
 
 /** Facts behind each group's reason text. Keys are free-form but must be facts from the data. */

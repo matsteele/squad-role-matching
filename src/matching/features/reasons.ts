@@ -15,7 +15,8 @@ function build(group: FeatureGroup, ev: Record<string, unknown> | undefined): { 
         let text = `Similar to ${title}${company ? ` at ${company}` : ''}`;
         const sub = num(ev.submitted);
         const reached = num(ev.reached);
-        if (sub !== undefined && reached !== undefined && sub > 0) {
+        // Only a positive outcome is worth stating; a zero is true but argues against the role.
+        if (sub !== undefined && reached !== undefined && sub > 0 && reached > 0) {
           text += `, where ${reached} of your ${plural(sub, 'submission')} reached the client`;
           const iv = num(ev.interviewed);
           if (iv) text += ` and ${iv} got interviews`;
@@ -37,7 +38,7 @@ function build(group: FeatureGroup, ev: Record<string, unknown> | undefined): { 
     case 'track_record': {
       const reached = num(ev.reached);
       const sub = num(ev.submitted);
-      if (reached === undefined || !sub) return null;
+      if (!reached || !sub) return null;
       const roles = Array.isArray(ev.roles) ? (ev.roles as unknown[]).filter((s): s is string => typeof s === 'string') : [];
       return {
         kind: 'track_record',
@@ -51,7 +52,10 @@ function build(group: FeatureGroup, ev: Record<string, unknown> | undefined): { 
     case 'popularity': {
       const recent = num(ev.recent);
       const days = num(ev.windowDays);
-      return recent && days ? { kind: 'popularity', text: `Picked up by ${plural(recent, 'recruiter')} in the last ${days} days` } : null;
+      if (recent && days) return { kind: 'popularity', text: `Picked up by ${plural(recent, 'recruiter')} in the last ${days} days` };
+      const allTime = num(ev.allTime);
+      if (allTime) return { kind: 'popularity', text: `Worked by ${plural(allTime, 'recruiter')} so far` };
+      return ev.allTime === 0 ? { kind: 'popularity', text: 'New role: no recruiter has worked it yet' } : null;
     }
     default:
       return null; // comp is never shown as a reason

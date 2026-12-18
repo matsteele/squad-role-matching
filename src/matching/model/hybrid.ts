@@ -24,6 +24,20 @@ export interface HybridOptions {
 const COL = new Map<string, number>(FEATURES.map((f, i) => [f, i]));
 const TRACK = COL.get('track_similar')!;
 
+/**
+ * Centre every feature on the recruiter's own candidate list (x minus the list mean).
+ * A pooled logistic fit on raw values learns differences between recruiters (how broad a history is),
+ * which cannot change the order within one list; centring makes it learn which role a recruiter picks.
+ * Training and ranking both call this, so the model sees the same transform.
+ */
+export function centreOnList(xs: number[][]): number[][] {
+  if (!xs.length) return xs;
+  const k = xs[0].length;
+  const mean = new Array(k).fill(0);
+  for (const x of xs) for (let i = 0; i < k; i++) mean[i] += x[i] / xs.length;
+  return xs.map((x) => x.map((v, i) => v - mean[i]));
+}
+
 /** Pick the model's columns out of a full FEATURES-order vector. */
 export function selectColumns(model: LogisticModel, x: number[]): number[] {
   return model.features.map((f) => x[COL.get(f)!]);
@@ -54,8 +68,9 @@ export function createHybridRanker(opts: HybridOptions = {}): Ranker {
     async rank(recruiterId, ctx) {
       const [model, fctx] = await Promise.all([modelFor(ctx.asOf), buildFeatureContext(ctx.asOf)]);
       const rows = fctx.featuresFor(recruiterId, ctx.candidateRoleIds);
-      const out: ScoredRole[] = rows.map((r) => {
-        const xs = selectColumns(model, r.x);
+      const centred = centreOnList(rows.map((r) => r.x));
+      const out: ScoredRole[] = rows.map((r, j) => {
+        const xs = selectColumns(model, centred[j]);
         const z = logit(model, xs);
         const logP = -Math.log1p(Math.exp(-z));
         const score = beta ? logP + beta * Math.log(Math.max(r.x[TRACK], 1e-4)) : z;

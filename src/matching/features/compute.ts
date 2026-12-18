@@ -75,9 +75,10 @@ export function createContext(asOf: Date, rd: RoleData, hist: HistoryData, vs: R
         sem_profile: 0, sem_nearest: 0, skill_overlap: 0, company_worked: 0, track_similar: hist.globalRate, track_n: 0,
         pref_type: 0, pref_location: 0, pref_function: 0, has_prefs: hasPrefs ? 1 : 0,
         popularity: Math.log1p(hist.popularity.get(roleId) ?? 0), comp: 0, comp_missing: 1,
+        role_reach: Math.log1p(hist.reach.get(roleId) ?? 0), role_new: hist.reach.has(roleId) ? 0 : 1,
       };
       const ev: GroupEvidence = {};
-      ev.popularity = { recent: hist.popularity.get(roleId) ?? 0, windowDays: POP_WINDOW_DAYS };
+      ev.popularity = { recent: hist.popularity.get(roleId) ?? 0, windowDays: POP_WINDOW_DAYS, allTime: hist.reach.get(roleId) ?? 0 };
       if (!role || ci === undefined) {
         out.push({ roleId, x: FEATURES.map((k) => f[k]), evidence: ev });
         continue;

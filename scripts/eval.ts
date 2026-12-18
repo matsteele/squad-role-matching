@@ -15,11 +15,12 @@ async function main() {
     console.log('no rankers found');
     return;
   }
-  const variants = existingOnly ? [true] : [false, true];
+  // Headline first: roles that existed at asOf (contract). The all-roles table is mostly new roles.
+  const variants = existingOnly ? [true] : [true, false];
   for (const eo of variants) {
     const h = await loadHoldout({ existingOnly: eo });
     const rows = await evaluate(rankers, h, 10, leaky);
-    const title = eo ? 'Roles that existed at asOf (Role.createdAt < asOf)' : 'All roles live in the window';
+    const title = eo ? 'HEADLINE: roles that existed at asOf (Role.createdAt < asOf)' : 'All roles live in the window (not headlined: mostly roles created after asOf)';
     console.log(renderTable(title, h, rows) + '\n');
   }
 }

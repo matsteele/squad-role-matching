@@ -39,9 +39,9 @@ export default function PickRow({ rank, title, company, note, hit, pick }: PickR
     >
       <Typography sx={{ width: 40, flexShrink: 0, fontWeight: 600, fontSize: '0.875rem', ...NUM }}>#{rank}</Typography>
       <Box sx={{ flex: 1, minWidth: 0 }}>
-        <Typography noWrap sx={{ fontSize: '0.875rem', fontWeight: 600 }}>{title}</Typography>
+        <Typography sx={{ fontSize: '0.875rem', fontWeight: 600, overflowWrap: 'anywhere' }}>{title}</Typography>
         {secondary && (
-          <Typography noWrap color="text.secondary" sx={{ fontSize: '0.875rem' }}>{secondary}</Typography>
+          <Typography color="text.secondary" sx={{ fontSize: '0.875rem', overflowWrap: 'anywhere' }}>{secondary}</Typography>
         )}
       </Box>
       <Box sx={{ display: 'flex', gap: 0.5, flexWrap: 'wrap', justifyContent: 'flex-end', flexShrink: 0, maxWidth: { xs: 110, sm: 'none' } }}>

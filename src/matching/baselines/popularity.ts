@@ -54,7 +54,7 @@ export const popularityRanker: Ranker = {
         reasons: [
           {
             kind: 'popularity' as const,
-            text: `Picked up by ${c.recent} recruiters in the last ${WINDOW_DAYS} days (${c.allTime} all time)`,
+            text: `Picked up by ${c.recent} recruiter${c.recent === 1 ? '' : 's'} in the last ${WINDOW_DAYS} days (${c.allTime} all time)`,
             contribution: 1,
             evidence: { recent: c.recent, allTime: c.allTime, windowDays: WINDOW_DAYS },
           },

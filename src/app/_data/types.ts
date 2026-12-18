@@ -80,7 +80,6 @@ export interface RankResponse {
 export interface RankerInfo {
   name: string;
   label: string;
-  stub: boolean;
 }
 
 /** Body of every non-2xx API response. Unknown ranker -> 400, unknown recruiter -> 404. */

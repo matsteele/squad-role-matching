@@ -2,10 +2,8 @@
 import Alert from '@mui/material/Alert';
 import Box from '@mui/material/Box';
 import Button from '@mui/material/Button';
-import Chip from '@mui/material/Chip';
 import Skeleton from '@mui/material/Skeleton';
 import Stack from '@mui/material/Stack';
-import Tooltip from '@mui/material/Tooltip';
 import Typography from '@mui/material/Typography';
 import type { RankResponse, RankerInfo } from '@/app/_data/types';
 import Paper from '@mui/material/Paper';
@@ -92,11 +90,6 @@ export default function RankedList({
         <Typography variant="subtitle2" noWrap sx={{ minWidth: 0 }}>
           {ranker.label}
         </Typography>
-        {ranker.stub && (
-          <Tooltip title="Placeholder scoring until the real rankers land. Reasons still come from data." enterTouchDelay={0}>
-            <Chip size="small" label="stub" sx={{ bgcolor: 'transparent', border: '1px solid #DFE3E9', color: 'text.disabled', flexShrink: 0 }} />
-          </Tooltip>
-        )}
       </Stack>
       <Box sx={{ minHeight: 16, mb: 1.5, mt: 0.25 }}>
         {data ? (

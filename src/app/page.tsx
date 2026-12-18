@@ -84,7 +84,7 @@ function Matcher() {
     return () => ac.abort();
   }, [nonce.list]);
 
-  // Load rankers; default to the first non-stub, else the first.
+  // Load rankers; default to the first (the registry's default).
   useEffect(() => {
     const ac = new AbortController();
     getJson<RankerInfo[]>('/api/rankers', ac.signal)
@@ -96,7 +96,7 @@ function Matcher() {
   useEffect(() => {
     if (!urlRead || rankers.length === 0) return;
     if (!rankers.some((r) => r.name === ranker)) {
-      setRanker((rankers.find((r) => !r.stub) ?? rankers[0]).name);
+      setRanker(rankers[0].name);
     }
     if (compare && (compare === ranker || !rankers.some((r) => r.name === compare))) setCompare('');
   }, [rankers, ranker, compare, urlRead]);
@@ -210,7 +210,7 @@ function Matcher() {
   if (compareName) columns.push({ info: infoB, col: colB, which: 'b', name: compareName });
 
   const renderColumn = (c: (typeof columns)[number]) => {
-    const info = c.info ?? { name: c.name, label: c.name, stub: false };
+    const info = c.info ?? { name: c.name, label: c.name };
     return (
       <RankedList
         key={c.which}
@@ -238,7 +238,7 @@ function Matcher() {
       >
         <InfoOutlinedIcon sx={{ fontSize: 16, mt: '2px', flexShrink: 0 }} />
         <Typography variant="body2" component="span">
-          No history or stated preferences: this list is ordered by role priority only.
+          No history or stated preferences, so this order is not personal to this recruiter.
         </Typography>
       </Box>
     );

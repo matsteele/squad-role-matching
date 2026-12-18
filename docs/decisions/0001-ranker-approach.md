@@ -1,6 +1,8 @@
 # ranker-approach: semantic match or a prediction model
 
-State: recommended, open. Decider: Mat Steele. Raised 18 Dec 2026.
+State: built, Mat to confirm. Decider: Mat Steele. Raised 18 Dec 2026.
+
+Two counts below were corrected after this was written. The 9,041 pairs include matcher output; the graded label has 7,359 pairs (decision [0002](0002-interest-label-grades.md)). None of the 25 free-text preferences describes a kind of role: 23 are blank lines. The eval has since run: see [0303](0303-hybrid-results-and-ablation.md).
 
 ## Context
 

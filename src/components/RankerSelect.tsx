@@ -3,14 +3,12 @@ import MenuItem from '@mui/material/MenuItem';
 import TextField from '@mui/material/TextField';
 import type { RankerInfo } from '@/app/_data/types';
 
-const label = (r: RankerInfo) => (r.stub ? `${r.label} (stub)` : r.label);
-
 const clip = { display: 'block', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' } as const;
 
 function renderOf(rankers: RankerInfo[], empty: string) {
   return (v: unknown) => {
     const r = rankers.find((x) => x.name === v);
-    return <span style={clip}>{r ? label(r) : v ? String(v) : empty}</span>;
+    return <span style={clip}>{r ? r.label : v ? String(v) : empty}</span>;
   };
 }
 
@@ -34,7 +32,7 @@ export function RankerSelect({
       sx={{ width: { xs: '50%', md: 264 } }}
     >
       {rankers.map((r) => (
-        <MenuItem key={r.name} value={r.name}>{label(r)}</MenuItem>
+        <MenuItem key={r.name} value={r.name}>{r.label}</MenuItem>
       ))}
     </TextField>
   );
@@ -64,7 +62,7 @@ export function CompareSelect({
     >
       <MenuItem value="">None</MenuItem>
       {options.map((r) => (
-        <MenuItem key={r.name} value={r.name}>{label(r)}</MenuItem>
+        <MenuItem key={r.name} value={r.name}>{r.label}</MenuItem>
       ))}
     </TextField>
   );

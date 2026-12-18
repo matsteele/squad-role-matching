@@ -47,6 +47,7 @@ export default function SortControl({ value, onChange, count, popular }: {
             <MenuItem
               key={k}
               role="menuitemradio"
+              selected={checked} // the menu opens on the current sort
               aria-checked={checked}
               onClick={() => { onChange(k); setOpen(false); }}
               sx={{ gap: 1, fontSize: 14, fontWeight: checked ? 600 : 400, [coarse]: { minHeight: 44 } }}

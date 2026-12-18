@@ -28,7 +28,7 @@ export const SIGNALS: Record<WeightGroup, { label: string; text: string }> = {
   company: { label: 'Company', text: 'On Normal, companies you know count slightly against a role.' },
   popularity: { label: 'Popularity', text: 'How many recruiters picked a role up.' },
 };
-const STEP_LABEL: Record<WeightStep, string> = { off: 'Off', less: 'Less', normal: 'Normal', more: 'More', favor: 'Favor' };
+const STEP_LABEL: Record<WeightStep, string> = { off: 'Off', less: 'Less', normal: 'Normal', more: 'More', favor: 'Favor', reverse: 'Reverse' };
 const stepOf = (w: SignalWeights, g: WeightGroup): WeightStep => w[g] ?? 'normal';
 
 export interface ModelSettingsProps {
@@ -109,7 +109,7 @@ export default function ModelSettings({ weights, onStep, onReset, notice, disabl
           <Box id={`sig-${g}`} sx={{ fontWeight: 600, fontSize: 15 }}>{SIGNALS[g].label}</Box>
           <Box sx={{ fontSize: 13, color: INK2 }}>{SIGNALS[g].text}</Box>
           {gIdle && !fitIdle && <Box sx={{ fontSize: 13, color: INK2 }}>Every role scores the same here, so this cannot move your list.</Box>}
-          {g === 'popularity' && <Box sx={{ fontSize: 13, color: INK2 }}>Off orders your list by fit alone.</Box>}
+          {g === 'popularity' && <Box sx={{ fontSize: 13, color: INK2 }}>Off orders your list by fit alone. Reverse puts roles that fewer recruiters are on first.</Box>}
         </Box>
         <Segmented
           group={g} value={stepOf(weights, g)} onChange={(s) => onStep(g, s)} disabled={disabled || gIdle}

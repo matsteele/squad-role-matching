@@ -3,7 +3,7 @@
 // The stored model weights, training and the eval never see these.
 
 export type WeightGroup = 'semantic' | 'skills' | 'track_record' | 'preferences' | 'company' | 'popularity';
-export type WeightStep = 'off' | 'less' | 'normal' | 'more' | 'favor';
+export type WeightStep = 'off' | 'less' | 'normal' | 'more' | 'favor' | 'reverse';
 /** A group left out is on normal. */
 export type SignalWeights = Partial<Record<WeightGroup, WeightStep>>;
 
@@ -16,11 +16,11 @@ export const STEPS: Record<WeightGroup, WeightStep[]> = {
   track_record: ['off', 'less', 'normal', 'more'],
   preferences: ['off', 'less', 'normal', 'more'],
   company: ['off', 'normal', 'favor'],
-  popularity: ['off', 'less', 'normal', 'more'],
+  popularity: ['off', 'less', 'normal', 'more', 'reverse'],
 };
 
 /** What a step multiplies the group's contribution by. */
-export const FACTOR: Record<WeightStep, number> = { off: 0, less: 0.5, normal: 1, more: 2, favor: -1 };
+export const FACTOR: Record<WeightStep, number> = { off: 0, less: 0.5, normal: 1, more: 2, favor: -1, reverse: -1 };
 
 /** Validate input of unknown shape. null = invalid (not an object, unknown group, or a step not allowed for that group). */
 export function parseWeights(v: unknown): SignalWeights | null {

@@ -17,10 +17,11 @@ Six groups can be set: similar work (`semantic`), skills, your record (`track_re
 | Normal | 1 | every group (the default, not stored) |
 | More | 2 | all but company |
 | Favor | -1 | company only |
+| Reverse | -1 | popularity only |
 
 The `saved` and `comp` groups are never adjusted.
 
-Popularity on Off gives the order by fit alone, so there is no separate switch for it.
+Popularity on Off gives the order by fit alone, so there is no separate switch for it. Reverse puts roles that fewer recruiters are on first.
 
 ## The Company finding
 
@@ -46,4 +47,6 @@ Offer the settings to recruiters for a few weeks. For each who changes a signal,
 
 ## Where it sits on the page
 
-One button, "Matching Model Settings", in the controls row beside the three pin lists. It turns purple and reads "Matching Model Settings: 2 changed" when a signal differs from Normal. The window holds only the signal rows and the reset; pins stay in the row. A change saves in order (one request at a time) and re-ranks at once; a newer rank request replaces an older one. The heading line that named what the list is ordered by was removed, so no line can name a signal that is off.
+One button, "Matching Model Settings", at the right end of the pin row. It turns purple and reads "Matching Model Settings (2 changed)" when a signal differs from Normal. It opens one panel: a popover about 560px wide from 600px, a full-screen sheet with "Done" below. The panel has two parts with jump links at the top: Settings (the same three pin lists, shared with the row, then the signal rows and the reset) and How it performs (the former About drawer, moved here; the old button and drawer are gone). The results are fetched when the panel first opens. `?tab=performance` opens it at the second part. A note beside the numbers says they are for the model as it ships, not for a recruiter's own settings, pins or bookmarks.
+
+A change saves in order (one request at a time) and re-ranks at once; a newer rank request replaces an older one. What a signal can still do is decided from the data (`weighable` in `signalWeights.ts`): a signal whose contribution is the same for every role while its step is not Off is disabled, and when no fit signal has anything to weigh, Popularity cannot be Off. A signal that is Off can always be turned back on. The heading line that named what the list is ordered by was removed, so no line can name a signal that is off.

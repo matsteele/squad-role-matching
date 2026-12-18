@@ -10,6 +10,8 @@ export interface LocationRule {
   remote: boolean;
   /** Label shown in reasons. */
   label: string;
+  /** Pins only: whole-word terms looked for in Role.requiredLocation (a city and its aliases). */
+  terms?: string[];
 }
 
 const MENA = ['AE', 'SA', 'QA', 'KW', 'BH', 'OM', 'JO', 'LB', 'IL', 'EG', 'MA', 'TN', 'DZ', 'LY', 'IQ', 'IR', 'SY', 'YE', 'PS', 'TR'];

@@ -1,30 +1,57 @@
 'use client';
-import { useEffect, useRef } from 'react';
+import { useRef, useState } from 'react';
 import Box from '@mui/material/Box';
 import Button from '@mui/material/Button';
+import Menu from '@mui/material/Menu';
+import MenuItem from '@mui/material/MenuItem';
+import NotificationsNoneIcon from '@mui/icons-material/NotificationsNone';
+import { spreadBells } from '@/matching/alerts';
 
 export const INK = '#161A22';
-/** Width of the gutter that holds the handle: to the right of the rail, or above the line under 1000px. */
+/** Width of the gutter that holds the bells: to the right of the rail, or above the line under 1000px. */
 export const LEVEL_GUTTER = 40;
 export const LEVEL_LABEL = 'Alert me above this line';
+/** The quiet colour of a set alert's line. */
+export const SET_LINE = '#8A93A3';
 
-export interface LevelProps {
-  /** Current level (draft while dragging). */
+/** The draft: a dashed line that stores nothing until "Set alert" (or "Save" while editing). */
+export interface DraftLevel {
   score: number;
-  /** Roles above it. */
-  above: number;
-  total: number;
   /** "9 of 70 open roles are above it." */
   aboveText: string;
   /** "About 2 a week at this level." */
   rateText: string;
-  /** True when no level is stored. */
-  suggested: boolean;
+  /** Number of the alert being edited; null for a new one. */
+  editingNo: number | null;
+  /** The draft sits at the suggested level. */
+  atSuggested: boolean;
+  /** A draft with set alerts, or an edit, can be put away. */
+  canCancel: boolean;
+  /** Set alert is allowed (the ranking is not being refreshed). */
+  ready: boolean;
+  saving: boolean;
+  total: number;
+  above: number;
   /** Level that puts the top n roles above it, settled midway between scores. */
   levelAt: (n: number) => number;
   onDraft: (score: number) => void;
-  onCommit: (score: number) => void;
-  onReset: () => void;
+  onSet: () => void;
+  onCancel: () => void;
+  onSuggested: () => void;
+}
+
+/** A set alert drawn on the chart: its own settings equal the ones the shown ranking used. */
+export interface SetLine { id: number; no: number; score: number; name: string }
+
+export interface LevelProps {
+  draft: DraftLevel | null;
+  lines: SetLine[];
+  /** How many alerts are set, and the numbers of the ones whose line is not drawn (other settings). */
+  setCount: number;
+  notDrawn: number[];
+  onNew: () => void;
+  onEdit: (id: number) => void;
+  onRemove: (id: number) => void;
 }
 
 const BELL = 'M12 22c1.1 0 2-.9 2-2h-4c0 1.1.9 2 2 2zm6-6v-5c0-3.07-1.63-5.64-4.5-6.32V4c0-.83-.67-1.5-1.5-1.5s-1.5.67-1.5 1.5v.68C7.64 5.36 6 7.92 6 11v5l-2 2v1h16v-1l-2-2z';
@@ -40,40 +67,63 @@ export function BellIcon({ size = 14, color = INK }: { size?: number; color?: st
 /** Rows of the text block above the chart. Its height is fixed so the chart never moves when the words change. */
 export const LEVEL_TEXT_H = 88;
 const ROW = 20;
+const oneLine = { m: 0, height: ROW - 2, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' } as const;
+const textBtn = { px: 0.75, py: 0.25, minHeight: 28, minWidth: 0, fontSize: 12, textTransform: 'none', color: '#5025D0', '&:hover': { bgcolor: '#F1ECFE' } } as const;
+const darkBtn = { px: 1.25, py: 0, minHeight: 28, minWidth: 0, fontSize: 12, fontWeight: 600, textTransform: 'none', bgcolor: INK, color: '#fff', borderRadius: '14px', boxShadow: 'none', flex: 'none', '&:hover': { bgcolor: '#2A303C', boxShadow: 'none' }, '&.Mui-disabled': { bgcolor: '#C9CED8', color: '#fff' } } as const;
 
-/** The words above the chart: what the line does, how many roles are above it, how often, and the way back. Three short lines and one for the button. */
+/**
+ * The words above the chart. Three short lines and one for the quiet buttons; the main button sits at the end of the first line.
+ * Draft:    "Alert me above this line" [Set alert] / "9 of 70 open roles are above it." / "About 2 a week" / [Use the suggested level] [Cancel]
+ * Editing:  "Editing Alert 2" [Save] / same / same / [Use the suggested level] [Cancel]
+ * No draft: "Your alerts" [New alert] / "2 alerts are set." / "Alert 2 has other settings: open the bell." / blank
+ */
 export function LevelText({ level }: { level: LevelProps }) {
+  const d = level.draft;
+  const title = d ? (d.editingNo ? `Editing Alert ${d.editingNo}` : LEVEL_LABEL) : 'Your alerts';
   return (
     <Box sx={{ height: LEVEL_TEXT_H, flex: 'none', mb: 0.5, fontSize: 12, lineHeight: `${ROW - 2}px`, color: '#4E5665', overflow: 'hidden' }}>
-      <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.75, height: ROW + 2, fontWeight: 600, color: INK }}>
-        <BellIcon />
-        {LEVEL_LABEL}
-      </Box>
-      <Box component="p" sx={{ m: 0, height: ROW - 2, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{level.aboveText}</Box>
-      <Box component="p" sx={{ m: 0, height: ROW - 2, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{level.rateText.replace(' at this level', '')}</Box>
-      <Box sx={{ height: 28, display: 'flex', alignItems: 'center' }}>
-        {!level.suggested && (
-          <Button
-            size="small" onClick={level.onReset}
-            sx={{ ml: -0.75, px: 0.75, py: 0.25, minHeight: 28, minWidth: 0, fontSize: 12, textTransform: 'none', color: '#5025D0', '&:hover': { bgcolor: '#F1ECFE' } }}
-          >
-            Use the suggested level
-          </Button>
+      <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 1, height: ROW + 6, fontWeight: 600, color: INK }}>
+        <Box component="span" sx={{ display: 'flex', alignItems: 'center', gap: 0.75, minWidth: 0 }}>
+          <BellIcon />
+          <Box component="span" sx={{ whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{title}</Box>
+        </Box>
+        {d ? (
+          <Button size="small" variant="contained" disabled={!d.ready || d.saving} onClick={d.onSet} sx={darkBtn}>{d.editingNo ? 'Save' : 'Set alert'}</Button>
+        ) : (
+          <Button size="small" variant="contained" onClick={level.onNew} sx={darkBtn}>New alert</Button>
         )}
       </Box>
+      {d ? (
+        <>
+          <Box component="p" sx={oneLine}>{d.aboveText}</Box>
+          <Box component="p" sx={oneLine}>{d.rateText.replace(' at this level', '')}</Box>
+          <Box sx={{ height: 28, display: 'flex', alignItems: 'center', gap: 0.5, ml: -0.75 }}>
+            {!d.atSuggested && <Button size="small" onClick={d.onSuggested} sx={textBtn}>Use the suggested level</Button>}
+            {d.canCancel && <Button size="small" onClick={d.onCancel} sx={textBtn}>Cancel</Button>}
+          </Box>
+        </>
+      ) : (
+        <>
+          <Box component="p" sx={oneLine}>{level.setCount} {level.setCount === 1 ? 'alert is' : 'alerts are'} set.</Box>
+          <Box component="p" sx={oneLine}>
+            {level.notDrawn.length > 0 ? `${level.notDrawn.map((n) => `Alert ${n}`).join(', ')} ${level.notDrawn.length === 1 ? 'has' : 'have'} other settings: open the bell.` : ''}
+          </Box>
+        </>
+      )}
     </Box>
   );
 }
 
 /**
- * The slider handle. A real element over the plot (so it can take focus, touch-action and pointer capture), 40px square,
- * with a 28px dark disc inside. `lineD` is the line's distance from the strong end of the axis; dragging reports a
- * position (also a distance from the strong end) and the level is the one that puts the dots on the stronger side above it.
+ * The draft's handle. A real element over the plot (so it can take focus, touch-action and pointer capture), 40px square,
+ * with a 28px white disc and an outlined bell. `lineD` is the line's distance from the strong end of the axis; dragging reports a
+ * position (also a distance from the strong end) and the draft level is the one that puts the dots on the stronger side above it.
+ * Nothing is stored here: only "Set alert" stores.
  */
 export function LevelHandle({
-  level, vertical, width, lineD, posMin, posMax, alongs, scores, dragging, setDrag,
+  draft, vertical, width, lineD, posMin, posMax, alongs, scores, dragging, setDrag,
 }: {
-  level: LevelProps;
+  draft: DraftLevel;
   vertical: boolean;
   width: number;
   lineD: number;
@@ -87,22 +137,12 @@ export function LevelHandle({
   setDrag: (pos: number | null) => void;
 }) {
   const grab = useRef<{ off: number; n: number; start: number } | null>(null);
-  const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const latest = useRef(level.score);
-  latest.current = level.score;
-  const cb = useRef(level);
-  cb.current = level;
+  const latest = useRef(draft.score);
+  latest.current = draft.score;
+  const cb = useRef(draft);
+  cb.current = draft;
   const data = useRef({ alongs, scores });
   data.current = { alongs, scores };
-
-  // A key press stores 500 ms after the last one; leaving the handle stores at once.
-  const flush = () => {
-    if (!timer.current) return;
-    clearTimeout(timer.current);
-    timer.current = null;
-    cb.current.onCommit(latest.current);
-  };
-  useEffect(() => () => { if (timer.current) { clearTimeout(timer.current); timer.current = null; cb.current.onCommit(latest.current); } }, []);
 
   const posOf = (e: React.PointerEvent<HTMLElement>) => {
     const r = (e.currentTarget.parentElement as HTMLElement).getBoundingClientRect();
@@ -112,9 +152,8 @@ export function LevelHandle({
 
   const onPointerDown = (e: React.PointerEvent<HTMLElement>) => {
     if (e.pointerType === 'mouse' && e.button !== 0) return;
-    flush();
     e.currentTarget.setPointerCapture(e.pointerId);
-    grab.current = { off: posOf(e) - lineD, n: -1, start: level.score };
+    grab.current = { off: posOf(e) - lineD, n: -1, start: draft.score };
     setDrag(lineD);
   };
   const onPointerMove = (e: React.PointerEvent<HTMLElement>) => {
@@ -125,17 +164,15 @@ export function LevelHandle({
     setDrag(pos);
     if (n !== g.n) { g.n = n; cb.current.onDraft(cb.current.levelAt(n)); }
   };
-  const end = (commit: boolean) => {
+  const end = (keep: boolean) => {
     const g = grab.current;
     grab.current = null;
-    if (g && g.n >= 0) {
-      if (commit) cb.current.onCommit(cb.current.levelAt(g.n));
-      else cb.current.onDraft(g.start);
-    }
+    if (g && !keep) cb.current.onDraft(g.start);
     setDrag(null);
   };
 
   const onKeyDown = (e: React.KeyboardEvent<HTMLElement>) => {
+    if (e.key === 'Escape' && cb.current.canCancel) { e.preventDefault(); cb.current.onCancel(); return; }
     const up = e.key === 'ArrowUp' || e.key === 'ArrowRight';
     const down = e.key === 'ArrowDown' || e.key === 'ArrowLeft';
     const page = e.key === 'PageUp' ? 1 : e.key === 'PageDown' ? -1 : 0;
@@ -167,33 +204,81 @@ export function LevelHandle({
     if (next === null || aboveOf(next) === cur) return;
     latest.current = next;
     L.onDraft(next);
-    if (timer.current) clearTimeout(timer.current);
-    timer.current = setTimeout(() => { timer.current = null; cb.current.onCommit(latest.current); }, 500);
   };
 
   return (
     <Box
       id="alert-level" role="slider" tabIndex={0}
       aria-orientation={vertical ? 'vertical' : 'horizontal'} aria-label={LEVEL_LABEL}
-      aria-valuemin={0} aria-valuemax={level.total} aria-valuenow={level.total - level.above}
-      aria-valuetext={`${level.aboveText} ${level.rateText}`}
+      aria-valuemin={0} aria-valuemax={draft.total} aria-valuenow={draft.total - draft.above}
+      aria-valuetext={`${draft.aboveText} ${draft.rateText}`}
       onPointerDown={onPointerDown} onPointerMove={onPointerMove}
       onPointerUp={() => end(true)} onPointerCancel={() => end(false)}
-      onKeyDown={onKeyDown} onBlur={flush}
+      onKeyDown={onKeyDown}
       sx={{
-        position: 'absolute', left: 0, top: 0, width: LEVEL_GUTTER, height: LEVEL_GUTTER, zIndex: 2,
+        position: 'absolute', left: 0, top: 0, width: LEVEL_GUTTER, height: LEVEL_GUTTER, zIndex: 3,
         transform: vertical ? `translate(${width - LEVEL_GUTTER}px, ${lineD - LEVEL_GUTTER / 2}px)` : `translate(${width - lineD - LEVEL_GUTTER / 2}px, 0px)`,
         transition: dragging ? 'none' : 'transform 150ms ease-out',
         '@media (prefers-reduced-motion: reduce)': { transition: 'none' },
         touchAction: 'none', cursor: vertical ? 'ns-resize' : 'ew-resize', outline: 'none', userSelect: 'none',
         display: 'flex', alignItems: 'center', justifyContent: 'center',
         '&:focus-visible .knob': { boxShadow: '0 0 0 2px #fff, 0 0 0 4.5px #6B3BF5' },
-        '&:hover .knob': { bgcolor: '#2A303C' },
+        '&:hover .knob': { bgcolor: '#F6F4FC' },
       }}
     >
-      <Box className="knob" sx={{ width: 28, height: 28, borderRadius: '50%', bgcolor: INK, border: '2px solid #fff', boxSizing: 'border-box', boxShadow: '0 1px 3px rgba(22,26,34,0.35)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-        <BellIcon size={14} color="#fff" />
+      <Box className="knob" sx={{ width: 28, height: 28, borderRadius: '50%', bgcolor: '#fff', border: `2px solid ${INK}`, boxSizing: 'border-box', boxShadow: '0 1px 3px rgba(22,26,34,0.25)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+        <NotificationsNoneIcon sx={{ fontSize: 16, color: INK }} />
       </Box>
     </Box>
   );
 }
+
+/**
+ * The bells of the set alerts, in the same gutter as the draft's handle. A bell is a 40px button; bells of lines that sit close are
+ * spread along the gutter (and away from the draft's handle), the line itself stays at its true level.
+ * Pressing a bell offers Edit and Remove.
+ */
+export function SetBells({
+  lines, bells, vertical, width, onEdit, onRemove,
+}: {
+  lines: SetLine[];
+  /** Where each line's bell sits along the axis. */
+  bells: number[];
+  vertical: boolean;
+  width: number;
+  onEdit: (id: number) => void;
+  onRemove: (id: number) => void;
+}) {
+  const [open, setOpen] = useState<{ id: number; el: HTMLElement } | null>(null);
+  return (
+    <>
+      {lines.map((l, i) => (
+        <Box
+          key={l.id} component="button" type="button" aria-haspopup="menu" aria-expanded={open?.id === l.id}
+          aria-label={`${l.name}. Edit or remove`}
+          onClick={(e: React.MouseEvent<HTMLElement>) => setOpen({ id: l.id, el: e.currentTarget })}
+          sx={{
+            position: 'absolute', left: 0, top: 0, width: LEVEL_GUTTER, height: LEVEL_GUTTER, p: 0, zIndex: 2, border: 0, bgcolor: 'transparent', cursor: 'pointer',
+            transform: vertical ? `translate(${width - LEVEL_GUTTER}px, ${bells[i] - LEVEL_GUTTER / 2}px)` : `translate(${width - bells[i] - LEVEL_GUTTER / 2}px, 0px)`,
+            transition: 'transform 150ms ease-out', '@media (prefers-reduced-motion: reduce)': { transition: 'none' },
+            display: 'flex', alignItems: 'center', justifyContent: 'center', outline: 'none',
+            '&:hover .bell, &[aria-expanded=true] .bell': { bgcolor: '#E3E6EC' },
+            '&:focus-visible .bell': { boxShadow: '0 0 0 2px #fff, 0 0 0 4.5px #6B3BF5' },
+          }}
+        >
+          <Box className="bell" sx={{ width: 24, height: 24, borderRadius: '50%', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+            <BellIcon size={14} color="#5C6575" />
+          </Box>
+        </Box>
+      ))}
+      <Menu open={!!open} anchorEl={open?.el} onClose={() => setOpen(null)} transitionDuration={0} slotProps={{ list: { dense: true } }}>
+        <MenuItem sx={{ minHeight: 40 }} onClick={() => { const id = open!.id; setOpen(null); onEdit(id); }}>Edit</MenuItem>
+        <MenuItem sx={{ minHeight: 40 }} onClick={() => { const id = open!.id; setOpen(null); onRemove(id); }}>Remove</MenuItem>
+      </Menu>
+    </>
+  );
+}
+
+/** Where the bells go: spread along the gutter, clear of the draft's handle. */
+export const bellPlaces = (ds: number[], len: number, draftD: number | null) =>
+  spreadBells(ds, LEVEL_GUTTER, LEVEL_GUTTER / 2, len - LEVEL_GUTTER / 2, draftD === null ? null : [draftD - LEVEL_GUTTER / 2, draftD + LEVEL_GUTTER / 2]);

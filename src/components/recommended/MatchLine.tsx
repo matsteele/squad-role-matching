@@ -2,7 +2,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import Box from '@mui/material/Box';
 import Skeleton from '@mui/material/Skeleton';
-import { INK, LEVEL_GUTTER, LevelHandle, LevelText, type LevelProps } from './LevelLine';
+import { INK, LEVEL_GUTTER, SET_LINE, LevelHandle, LevelText, SetBells, bellPlaces, type LevelProps } from './LevelLine';
 import RangeControl from './RangeControl';
 import type { Range } from './range';
 
@@ -266,8 +266,13 @@ export default function MatchLine({
 
   // The level line and its label.
   const posMin = A0 - 15, posMax = len - A0 + 15;
-  const levelAtD = level ? layout.levelD(level.score) : 0;
+  const draft = level?.draft ?? null;
+  const levelAtD = draft ? layout.levelD(draft.score) : 0;
   const lineD = dragPos ?? levelAtD;
+  // Set alerts keep their line at the true level; their bells spread along the gutter and away from the draft's handle.
+  const setLines = level?.lines ?? [];
+  const setDs = setLines.map((l) => layout.levelD(l.score));
+  const setBells = bellPlaces(setDs, len, draft ? lineD : null);
   const lx = vertical ? 0 : width - lineD;
 
   return (
@@ -299,11 +304,27 @@ export default function MatchLine({
           ))}
           {level && (
             <g aria-hidden="true" style={{ pointerEvents: 'none' }}>
-              <g className={dragPos !== null ? 'lvl drag' : 'lvl'} style={{ transform: vertical ? `translate(0px, ${lineD}px)` : `translate(${lx}px, 0px)` }}>
-                {vertical
-                  ? <line x1={0} x2={width - GUT / 2} y1={0} y2={0} stroke={INK} strokeWidth={2} />
-                  : <line x1={0} x2={0} y1={TOP / 2} y2={lineY + 4} stroke={INK} strokeWidth={2} />}
-              </g>
+              {setLines.map((l, i) => {
+                const d = setDs[i], b = setBells[i];
+                return vertical ? (
+                  <g key={l.id}>
+                    <line x1={0} x2={width - GUT} y1={d} y2={d} stroke={SET_LINE} strokeWidth={1} />
+                    {Math.abs(b - d) > 1 && <line x1={width - GUT} x2={width - GUT + 10} y1={d} y2={b} stroke={SET_LINE} strokeWidth={1} />}
+                  </g>
+                ) : (
+                  <g key={l.id}>
+                    <line x1={width - d} x2={width - d} y1={TOP} y2={lineY + 4} stroke={SET_LINE} strokeWidth={1} />
+                    {Math.abs(b - d) > 1 && <line x1={width - d} x2={width - b} y1={TOP} y2={TOP - 10} stroke={SET_LINE} strokeWidth={1} />}
+                  </g>
+                );
+              })}
+              {draft && (
+                <g className={dragPos !== null ? 'lvl drag' : 'lvl'} style={{ transform: vertical ? `translate(0px, ${lineD}px)` : `translate(${lx}px, 0px)` }}>
+                  {vertical
+                    ? <line x1={0} x2={width - GUT / 2} y1={0} y2={0} stroke={INK} strokeWidth={2} strokeDasharray="6 4" />
+                    : <line x1={0} x2={0} y1={TOP / 2} y2={lineY + 4} stroke={INK} strokeWidth={2} strokeDasharray="6 4" />}
+                </g>
+              )}
             </g>
           )}
           {[...placed.filter((p) => p.kind !== 'num'), ...nums].map((p) => {
@@ -378,9 +399,12 @@ export default function MatchLine({
             onChange={range.onChange} dragging={winDrag} setDragging={setWinDrag}
           />
         )}
-        {level && (
+        {level && setLines.length > 0 && (
+          <SetBells lines={setLines} bells={setBells} vertical={vertical} width={width} onEdit={level.onEdit} onRemove={level.onRemove} />
+        )}
+        {draft && (
           <LevelHandle
-            level={level} vertical={vertical} width={width} lineD={lineD} posMin={posMin} posMax={posMax}
+            draft={draft} vertical={vertical} width={width} lineD={lineD} posMin={posMin} posMax={posMax}
             alongs={placed.map((p) => p.along)} scores={placed.map((p) => p.score)} dragging={dragPos !== null} setDrag={setDragPos}
           />
         )}

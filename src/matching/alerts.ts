@@ -1,6 +1,6 @@
 // Alerts: which roles would have raised an alert at a chosen level. Pure TypeScript; nothing is ever sent.
 // A role is above a level when its score is greater than it. Dates are ISO strings in UTC, never local time.
-import type { PinGroup } from './types';
+import { CHOICE_KEYS, choiceText, noChoices, sameChoices, type Choices } from './choices';
 import { WEIGHT_GROUPS, type SignalWeights, type WeightGroup } from './signalWeights';
 
 export interface AlertRole {
@@ -8,8 +8,8 @@ export interface AlertRole {
   score: number;
   /** ISO string in UTC, e.g. 2026-02-14T09:30:00.000Z. */
   postedAt: string;
-  /** Set only when pins are set: the role meets them. */
-  meetsPins?: boolean;
+  /** Set only when an Only show choice is in use: the role passes every one of them. */
+  passes?: boolean;
 }
 
 export const WINDOW_DAYS = 30;
@@ -24,10 +24,10 @@ const asOfStr = (asOfIso: string) => new Date(Date.parse(asOfIso)).toISOString()
 const inWindow = (r: AlertRole, from: string, to: string) => r.postedAt >= from && r.postedAt < to;
 const newestFirst = (a: AlertRole, b: AlertRole) => (a.postedAt < b.postedAt ? 1 : a.postedAt > b.postedAt ? -1 : b.score - a.score || (a.roleId < b.roleId ? -1 : 1));
 
-/** Roles above the level, posted in the 30 days before asOf, meeting the pins when `pinned`. Newest first. */
-export function alertsAt<T extends AlertRole>(roles: T[], level: number, asOfIso: string, pinned: boolean): T[] {
+/** Roles above the level, posted in the 30 days before asOf, passing the Only show choices when `filtered`. Newest first. */
+export function alertsAt<T extends AlertRole>(roles: T[], level: number, asOfIso: string, filtered: boolean): T[] {
   const from = windowStart(asOfIso), to = asOfStr(asOfIso);
-  return roles.filter((r) => r.score > level && inWindow(r, from, to) && (!pinned || r.meetsPins === true)).sort(newestFirst);
+  return roles.filter((r) => r.score > level && inWindow(r, from, to) && (!filtered || r.passes === true)).sort(newestFirst);
 }
 
 /** Most alerts in any rolling 7 days. */
@@ -54,13 +54,13 @@ const distinct = (roles: AlertRole[]) => [...new Set(roles.map((r) => r.score))]
  * The longest top of the list, cut only between two different scores, whose alerts never exceed MAX_PER_WEEK in any 7 days.
  * Midway between the last score in and the first out. Whole list fits: below the lowest score. Not even the first score fits: above the highest.
  */
-export function suggestedLevel(roles: AlertRole[], asOfIso: string, pinned: boolean): number {
+export function suggestedLevel(roles: AlertRole[], asOfIso: string, filtered: boolean): number {
   if (roles.length === 0) return 0;
   const { hi, lo, range } = scoreRange(roles);
   const scores = distinct(roles);
   // A line just under score k keeps scores 0..k above it. Alerts only grow with k, so the first failure ends the walk.
   const under = (k: number) => (k + 1 < scores.length ? (scores[k] + scores[k + 1]) / 2 : lo - range);
-  const fits = (k: number) => busiestWeek(alertsAt(roles, under(k), asOfIso, pinned)) <= MAX_PER_WEEK;
+  const fits = (k: number) => busiestWeek(alertsAt(roles, under(k), asOfIso, filtered)) <= MAX_PER_WEEK;
   let k = -1;
   while (k + 1 < scores.length && fits(k + 1)) k++;
   if (k === scores.length - 1) return lo - range;
@@ -97,27 +97,24 @@ export function rateText(alerts: AlertRole[]): string {
 
 // ---- Several alerts: each keeps the level, pins and signal weights it was set with. ----
 
-export interface AlertPin { group: PinGroup; value: string }
-export interface AlertSettings { pins: AlertPin[] | null; weights: SignalWeights | null }
+export interface AlertSettings { choices: Choices | null; weights: SignalWeights | null }
 
-const pinKeys = (p: AlertPin[] | null | undefined) => [...new Set((p ?? []).map((x) => `${x.group}:${x.value}`))].sort();
-const weightKeys = (w: SignalWeights | null | undefined) => WEIGHT_GROUPS.filter((g) => (w?.[g] ?? 'normal') !== 'normal').map((g) => `${g}=${w![g]}`);
+const weightKey = (w: SignalWeights | null | undefined) => WEIGHT_GROUPS.filter((g) => (w?.[g] ?? 'normal') !== 'normal').map((g) => `${g}=${w![g]}`).join('|');
 
-/** A stable text for a set of settings: pin order does not matter, and default weights equal none. */
-export const settingsKey = (s: AlertSettings) => `${pinKeys(s.pins).join('|')}#${weightKeys(s.weights).join('|')}`;
-export const sameSettings = (a: AlertSettings, b: AlertSettings) => settingsKey(a) === settingsKey(b);
+/** Same list and scores: choices have the same effect (order of values does not matter) and the weights agree (default weights equal none). */
+export const sameSettings = (a: AlertSettings, b: AlertSettings) => sameChoices(a.choices, b.choices) && weightKey(a.weights) === weightKey(b.weights);
 
-/** "In-person. Popularity off." or "All roles, the model's own weights." `labelOf` gives a signal group its name on screen. */
+/** "Work setup: only In-person. Popularity off." or "All roles, the model's own weights." `labelOf` gives a signal group its name on screen. */
 export function settingsWords(s: AlertSettings, labelOf: (g: WeightGroup) => string): string {
-  const pins = pinKeys(s.pins).length ? [...new Map((s.pins ?? []).map((p) => [`${p.group}:${p.value}`, p.value])).values()].join(', ') : 'All roles';
-  const changed = WEIGHT_GROUPS.filter((g) => (s.weights?.[g] ?? 'normal') !== 'normal');
-  if (changed.length === 0) return `${pins}, the model's own weights.`;
-  return `${pins}. ${changed.map((g) => `${labelOf(g)} ${s.weights![g]}`).join(', ')}.`;
+  const parts = noChoices(s.choices) ? ['All roles'] : CHOICE_KEYS.filter((k) => s.choices![k]).map((k) => choiceText(k, s.choices![k]!, true));
+  const w = WEIGHT_GROUPS.filter((g) => (s.weights?.[g] ?? 'normal') !== 'normal').map((g) => `${labelOf(g)} ${s.weights![g]}`);
+  const lead = parts.join('. ');
+  return w.length === 0 ? `${lead}${parts.length === 1 && lead === 'All roles' ? ',' : '.'} ${lead === 'All roles' ? "the" : "The"} model's own weights.` : `${lead}. ${w.join(', ')}.`;
 }
 
-/** "9 of 70 open roles are above it." and, with pins, ", 5 meet your pins" (`whose` says whose pins). */
-export function aboveWords(above: number, total: number, meeting: number | null, whose = 'your'): string {
-  return `${above} of ${total} open ${total === 1 ? 'role is' : 'roles are'} above it${meeting === null ? '' : `, ${meeting} meet ${whose} pins`}.`;
+/** "9 of 70 open roles are above it." and, with an Only show choice, ", 5 pass your filters" (`whose`: your / its). */
+export function aboveWords(above: number, total: number, passing: number | null, whose = 'your'): string {
+  return `${above} of ${total} open ${total === 1 ? 'role is' : 'roles are'} above it${passing === null ? '' : `, ${passing} pass ${whose} filters`}.`;
 }
 
 /** "Alert 1", "Alert 1 and Alert 2", "Alert 1, Alert 2 and Alert 3". */
@@ -132,13 +129,13 @@ export interface AlertEvaluation {
   id: number;
   no: number;
   level: number;
-  pins: AlertPin[] | null;
+  choices: Choices | null;
   weights: SignalWeights | null;
   /** Open roles above the level, whatever their date. */
   above: number;
   total: number;
-  /** Of those above, how many meet the pins (equals `above` with no pins). */
-  aboveMeeting: number;
+  /** Of those above, how many pass the Only show choices (equals `above` with none). */
+  abovePassing: number;
   rate: string;
   fired: FiredRole[];
 }

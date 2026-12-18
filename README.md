@@ -37,7 +37,7 @@ With a key, setup sends the text of 537 roles (title, company, skills, requireme
 
 ## What to look at
 
-1. **The app (Part 1).** Pick a recruiter to see open roles ranked for them, with reasons. Add a second ranker to compare the two side by side. The "How it performs" tab shows the offline test.
+1. **The app (Part 1).** It opens on "Recommended for you": open roles ranked for one recruiter, with how well each one matches and why. You can save a role, mark it "Not for me" with a reason, and say whether each match fact is right. The "How it performs" button opens the model details and test results. From there you can compare two rankers side by side (also at `/?tab=compare`).
 2. **[The next version (Part 2)](docs/next-version.md).** What to build next, what data Squad would need to log, and how to tell whether it works.
 3. **[The design](docs/design.md).** What the data holds, the pipeline and the full evaluation.
 4. **[Decision records](docs/decisions/README.md).** One short record per choice, with the alternatives. It includes ideas that were tested and not adopted.
@@ -57,7 +57,7 @@ The test: learn from activity before 1 January 2026, then rank the 242 roles tha
 - **On strong picks, the difference is too close to call.** The hybrid is ahead by 0.026, but the interval runs from -0.085 to 0.138.
 - The hybrid beats random on both.
 
-![From the app's "How it performs" tab: recall for each ranker, with intervals](docs/images/performance.png)
+![From "How it performs" in the app: recall for each ranker, with intervals](docs/images/performance.png)
 
 `npm run eval` prints these numbers from your database. Its random row, like the one in the chart, is a single seeded order that happens to score above average (0.081 and 0.108). The table with new roles and controls is in [the design](docs/design.md#evaluation).
 

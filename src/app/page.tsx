@@ -110,10 +110,12 @@ function Matcher() {
     const q = new URLSearchParams();
     if (recruiterId) q.set('recruiter', recruiterId);
     if (ranker) q.set('ranker', ranker);
-    if (compareName) q.set('compare', compareName);
+    // Keep the requested compare in the URL until the ranker list has loaded and can validate it.
+    const c = rankers.length === 0 ? compare : compareName;
+    if (c) q.set('compare', c);
     const s = q.toString();
     window.history.replaceState(null, '', s ? `?${s}` : window.location.pathname);
-  }, [recruiterId, ranker, compareName, urlRead]);
+  }, [recruiterId, ranker, compare, compareName, rankers.length, urlRead]);
 
   // Recruiter detail.
   useEffect(() => {

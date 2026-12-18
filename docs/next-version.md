@@ -62,7 +62,8 @@ Recall@10, strong / any, holdout 1 Jan to 9 Mar 2026, Squad's own roles excluded
 - Sees: one message per new role, with the reason, to ten recruiters, at most 3 a week (assumption). Once B passes its test, the message names the candidate who fits.
 - Why: the call named a role opening as the moment a recruiter thinks of someone.
 - Uses today: role embeddings, recruiter history, `Notification` (36 new-roles digests, no recipient id).
-- New: delivery, open and pass per alert.
+- Sent by: email, plus a `Notification` row so it also shows in the app. 178 of 196 recruiters have an email on file. Slack can follow: no recruiter has a `slackUserId`, and 7 Slack sends are recorded, all from September 2025. Whether Squad already emails recruiters is not visible in the dump. **[open]**
+- New: an email sender if Squad has none, a recipient on each alert, and delivery, open and pass per alert.
 - Smallest: recruiters with history only, run as the test in section 7. This is the one use of the fit score before it passes the gate.
 - Drop if: alerted recruiters pick the role up no more often than held-out ones.
 

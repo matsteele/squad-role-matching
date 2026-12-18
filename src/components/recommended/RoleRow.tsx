@@ -13,7 +13,7 @@ import { formatArrangement, formatComp } from '../format';
 import { bookmarkRows, toggleBookmark, type FeedbackEvent, type FeedbackInput } from './useFeedback';
 import AddToCart from '../cart/AddToCart';
 import { announce, arriving, land } from '../cart/fly';
-import { FIT_GROUPS, Mark, fitOf, wordOf, type Fit } from './marks';
+import { FIT_GROUPS, Mark, QUESTIONS, fitOf, wordOf, type Fit } from './marks';
 
 const INK2 = '#4E5665';
 const LINE = '#E3E6EC';
@@ -258,7 +258,6 @@ function Fact({ f, ev, busy, onPress }: { f: Fit; ev: FeedbackEvent | undefined;
   }, [open]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const notRight = ev?.verdict === 'not_right';
-  const right = ev?.verdict === 'right';
   return (
     <ClickAwayListener onClickAway={() => open && close()}>
       <Box ref={wrap} sx={{ minWidth: 0, position: 'relative' }} onMouseEnter={() => later(show, 150)} onMouseLeave={() => later(close, 200)}
@@ -274,10 +273,9 @@ function Fact({ f, ev, busy, onPress }: { f: Fit; ev: FeedbackEvent | undefined;
           <Mark level={f.level} label={f.label} />
           <Box component="b" sx={{ fontSize: 12, lineHeight: 1.333, fontWeight: 600 }}>
             {f.label}
-            {right && <Box component="span" aria-label="you marked this right" role="img" sx={{ ml: 0.5, color: OK }}>✓</Box>}
-            {notRight && <Box component="span" role="img" aria-label="you marked this not right" sx={{ ml: 0.5, color: '#B3261E' }}>✕</Box>}
           </Box>
-          <Box component="span" sx={{ fontSize: 12, lineHeight: 1.333, color: INK2, display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', overflow: 'hidden', overflowWrap: 'anywhere', textDecoration: notRight ? 'line-through' : 'none' }}>{f.short}</Box>
+          {notRight && <Box component="span" sx={{ fontSize: 11, lineHeight: '14px', color: INK2 }}>Marked wrong</Box>}
+          <Box component="span" sx={{ fontSize: 12, lineHeight: 1.333, color: INK2, display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', overflow: 'hidden', overflowWrap: 'anywhere' }}>{f.short}</Box>
         </Box>
         <Popper
           open={open} anchorEl={anchor.current} placement="bottom-start" disablePortal style={{ zIndex: 5 }}
@@ -285,16 +283,29 @@ function Fact({ f, ev, busy, onPress }: { f: Fit; ev: FeedbackEvent | undefined;
           popperOptions={{ strategy: 'fixed' }}
         >
           <Box role="dialog" aria-label={`${f.label}: ${wordOf(f.level)}`} sx={{ width: 'min(300px, calc(100vw - 16px))', bgcolor: '#fff', border: `1px solid ${LINE}`, borderRadius: '12px', boxShadow: '0 8px 24px rgba(22,26,34,0.16)', p: 1.5, mt: '2px', fontSize: 14 }}>
-            <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.75, fontSize: 12, color: INK2, mb: 0.5 }}>
-              <b style={{ color: '#161A22', fontSize: 14 }}>{f.label}</b><Mark level={f.level} label={f.label} />{strength(f.level)}
+            <Box component="b" sx={{ display: 'block', fontSize: 14, color: '#161A22', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{f.label}</Box>
+            <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.75, fontSize: 12, color: INK2, mt: '2px', mb: 0.75 }}>
+              <Mark level={f.level} label={f.label} />{strength(f.level)}
             </Box>
             <p style={{ margin: 0 }}>{f.text}</p>
             {f.chips && <Chips chips={f.chips} />}
             {f.stated && (
-              <Box role="group" aria-label={`Is this right for you, ${f.label}`} sx={{ display: 'flex', alignItems: 'center', gap: '4px', mt: 1 }}>
-                <Box component="button" type="button" disabled={busy} aria-pressed={right} sx={quiet} onClick={() => onPress('right')}>✓ Right</Box>
-                <Box component="button" type="button" disabled={busy} aria-pressed={notRight} sx={quiet} onClick={() => onPress('not_right')}>✕ Not right</Box>
-                <Box component="span" aria-live="polite" sx={{ color: INK2, fontSize: 12 }}>{ev ? 'Noted' : ''}</Box>
+              <Box role="group" aria-label={QUESTIONS[f.group]} sx={{ mx: '-12px', mb: '-12px', mt: 1.5, px: '12px', py: 1, bgcolor: '#F6F7F9', borderTop: `1px solid ${LINE}`, borderRadius: '0 0 12px 12px' }}>
+                <Box sx={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: '6px 12px' }}>
+                  <Box component="span" sx={{ fontSize: 13, fontWeight: 600, color: '#161A22', flex: '1 1 140px' }}>{QUESTIONS[f.group]}</Box>
+                  <Box sx={{ display: 'flex', gap: '6px', flex: { xs: '1 1 100%', sm: 'none' } }}>
+                    {(['right', 'not_right'] as const).map((v) => {
+                      const on = ev?.verdict === v;
+                      return (
+                        <Box key={v} component="button" type="button" disabled={busy} aria-pressed={on} onClick={() => onPress(v)}
+                          sx={{ font: 'inherit', fontSize: 13, fontWeight: 600, height: 28, minWidth: 52, px: 1.5, borderRadius: '999px', cursor: 'pointer', border: `1px solid ${on ? PRI : EDGE}`, bgcolor: on ? PRI : '#fff', color: on ? '#fff' : '#161A22', flex: { xs: 1, sm: 'none' },
+                            '@media (pointer: coarse)': { height: 40 }, '&:hover': { bgcolor: on ? PRI_D : '#F1ECFE' }, '&:focus-visible': { outline: `2px solid ${PRI}`, outlineOffset: 2 }, '&:disabled': { opacity: 0.6, cursor: 'default' } }}
+                        >{v === 'right' ? 'Yes' : 'No'}</Box>
+                      );
+                    })}
+                  </Box>
+                </Box>
+                <Box component="span" aria-live="polite" sx={{ display: 'block', color: INK2, fontSize: 12, mt: ev ? 0.5 : 0 }}>{ev ? 'Saved. This does not change your list.' : ''}</Box>
               </Box>
             )}
           </Box>

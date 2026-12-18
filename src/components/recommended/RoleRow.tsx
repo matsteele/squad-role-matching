@@ -8,6 +8,8 @@ import ThumbDownOutlinedIcon from '@mui/icons-material/ThumbDownOutlined';
 import ThumbUpOutlinedIcon from '@mui/icons-material/ThumbUpOutlined';
 import StarIcon from '@mui/icons-material/Star';
 import StarBorderIcon from '@mui/icons-material/StarBorder';
+import PushPinIcon from '@mui/icons-material/PushPin';
+import PushPinOutlinedIcon from '@mui/icons-material/PushPinOutlined';
 import type { RankedRole } from '@/app/_data/types';
 import { formatArrangement, formatComp } from '../format';
 import type { FeedbackEvent, FeedbackInput } from './useFeedback';
@@ -42,12 +44,34 @@ const quiet = {
   '&[aria-pressed=true]': { bgcolor: PRI_L, color: PRI_D, fontWeight: 600 },
 } as const;
 const card = { bgcolor: '#fff', border: `1px solid ${LINE}`, borderRadius: '16px', mb: 1.5, scrollMarginTop: 16 } as const;
+const WORDS: Record<string, string> = { location: 'location', setup: 'work setup', function: 'kind of work' };
+
+/** The one line a card shows when pins are set: why it meets them, or which it misses. Null without pins. */
+function pinLine(role: RankedRole, groupOf: Map<string, string>): { meets: boolean; text: string } | null {
+  const st = role.pins;
+  if (!st) return null;
+  if (role.meetsPins) return { meets: true, text: 'Meets your pins' };
+  const bits: string[] = [];
+  if (st.missed.length) bits.push(`${st.missed.length === 1 ? 'Misses your pin' : 'Misses your pins'}: ${st.missed.join(', ')}`);
+  if (st.unknown.length) {
+    const words = [...new Set(st.unknown.map((v) => (WORDS[groupOf.get(v) ?? ''] ?? 'value')))];
+    bits.push(`Not listed: ${words.join(', ')}`);
+  }
+  return { meets: false, text: bits.join('. ') || 'Misses your pins' };
+}
+
 const flag = {
   font: 'inherit', fontSize: 13, fontWeight: 600, height: 32, minWidth: { xs: 40, sm: 0 }, px: { xs: 0, sm: 1.25 }, borderRadius: '999px', border: `1px solid ${EDGE}`, bgcolor: '#fff', color: '#161A22', cursor: 'pointer',
   display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: 0.5, flex: 'none', whiteSpace: 'nowrap',
   '@media (max-width:599px)': { height: 40 },
   '&:hover': { bgcolor: '#F6F4FC' }, '&:focus-visible': { outline: `2px solid ${PRI}`, outlineOffset: 2 }, '&:disabled': { opacity: 0.6, cursor: 'default' },
 } as const;
+
+/** The strength word with what it compares with. */
+const strength = (l: Fit['level']) =>
+  l === null ? 'No data yet. There is nothing to compare this role with.'
+    : l === 0 ? 'None. Nothing in what you told us matches this role.'
+    : `${wordOf(l)} compared with your other open roles`;
 
 /** Only one fact popover is open at a time. */
 let closeOpenPopover: (() => void) | null = null;
@@ -71,7 +95,7 @@ function Chips({ chips }: { chips: NonNullable<Fit['chips']> }) {
 }
 
 export default function RoleRow({
-  role, order, flash, onHover, historyRoles, prefsStated, fb,
+  role, order, flash, onHover, historyRoles, prefsStated, fb, pinGroups,
 }: {
   role: RankedRole;
   /** Number shown on the card: position among roles not passed. */
@@ -82,6 +106,8 @@ export default function RoleRow({
   historyRoles: number;
   prefsStated: boolean;
   fb: Feedback;
+  /** Pinned value -> its group, to word "Not listed: location". */
+  pinGroups?: Map<string, string>;
 }) {
   const [asking, setAsking] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -98,7 +124,8 @@ export default function RoleRow({
 
   const locDetail = role.signals?.preferences?.detail;
   const locStated = (locDetail?.locationsStated as string[] | undefined) ?? [];
-  const locHit = (locDetail?.locationsMatched as string[] | undefined) ?? [];
+  // With a location pin the matched labels may be the pinned ones; "in your locations" speaks only of stated ones.
+  const locHit = ((locDetail?.locationsMatched as string[] | undefined) ?? []).filter((l) => locStated.includes(l));
   const pay = role.compText?.trim() || (role.maxComp ? formatComp(role.compText, role.maxComp).text : null);
   const arrangement = formatArrangement(role.workArrangement);
   const popEv = role.signals?.popularity?.evidence as { recent?: number; windowDays?: number } | undefined;
@@ -118,6 +145,7 @@ export default function RoleRow({
     );
   }
 
+  const pl = pinLine(role, pinGroups ?? new Map());
   const showFit = historyRoles > 0 || prefsStated;
   const verdictOf = (g: Fit['group']) => [...mine].reverse().find((e) => e.kind === 'fact' && e.factGroup === g);
   const press = (f: Fit, verdict: 'right' | 'not_right') => {
@@ -129,7 +157,7 @@ export default function RoleRow({
     });
   };
   return (
-    <Box component="article" id={`role-${role.roleId}`} onMouseEnter={() => onHover(role.roleId)} onMouseLeave={() => onHover(null)} sx={{ ...card, ...(flash ? { outline: `2px solid ${PRI}`, outlineOffset: 2 } : {}) }}>
+    <Box component="article" id={`role-${role.roleId}`} onMouseEnter={() => onHover(role.roleId)} onMouseLeave={() => onHover(null)} sx={{ ...card, ...(pl && !pl.meets ? { border: `1px dashed ${EDGE}` } : {}), ...(flash ? { outline: `2px solid ${PRI}`, outlineOffset: 2 } : {}) }}>
       <Box sx={{ display: 'grid', gridTemplateColumns: '28px 1fr', gap: '0 8px', px: 2, pt: 2 }}>
         <Box component="span" sx={{ fontSize: 12, fontWeight: 600, color: INK2, pt: '3px' }}>{order}</Box>
         <Box sx={{ minWidth: 0 }}>
@@ -183,6 +211,12 @@ export default function RoleRow({
               <Box component="span" title="This also affects the order." sx={{ fontWeight: 400, fontSize: 12, color: INK2 }}> · {recent} other {recent === 1 ? 'recruiter' : 'recruiters'} in the last {windowDays} days</Box>
             )}
           </Box>
+          {pl && (
+            <Box component="p" sx={{ m: 0, mt: 0.5, display: 'flex', alignItems: 'flex-start', gap: 0.5, fontSize: 13, fontWeight: 600, color: pl.meets ? PRI_D : '#161A22' }}>
+              {pl.meets ? <PushPinIcon aria-hidden sx={{ fontSize: 15, mt: '2px', flex: 'none' }} /> : <PushPinOutlinedIcon aria-hidden sx={{ fontSize: 15, mt: '2px', flex: 'none' }} />}
+              <span>{pl.text}</span>
+            </Box>
+          )}
         </Box>
       </Box>
 
@@ -234,7 +268,7 @@ function Fact({ f, ev, busy, onPress }: { f: Fit; ev: FeedbackEvent | undefined;
           onFocus={show} onClick={show}
           sx={{
             all: 'unset', boxSizing: 'border-box', display: 'flex', flexDirection: 'column', gap: '3px', minWidth: 0, width: '100%', p: '6px 8px', borderRadius: '10px', cursor: 'help',
-            '&:hover, &[aria-expanded=true]': { bgcolor: '#F6F4FC' }, '&:focus-visible': { outline: `2px solid ${PRI}`, outlineOffset: -2 },
+            '&:hover, &[aria-expanded=true]': { bgcolor: PRI_L, boxShadow: `inset 0 0 0 1px ${PRI}` }, '&:hover b, &[aria-expanded=true] b': { textDecoration: 'underline', textUnderlineOffset: '2px' }, '&:focus-visible': { outline: `2px solid ${PRI}`, outlineOffset: -2, bgcolor: PRI_L },
           }}
         >
           <Mark level={f.level} label={f.label} />
@@ -252,7 +286,7 @@ function Fact({ f, ev, busy, onPress }: { f: Fit; ev: FeedbackEvent | undefined;
         >
           <Box role="dialog" aria-label={`${f.label}: ${wordOf(f.level)}`} sx={{ width: 'min(300px, calc(100vw - 16px))', bgcolor: '#fff', border: `1px solid ${LINE}`, borderRadius: '12px', boxShadow: '0 8px 24px rgba(22,26,34,0.16)', p: 1.5, mt: '2px', fontSize: 14 }}>
             <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.75, fontSize: 12, color: INK2, mb: 0.5 }}>
-              <b style={{ color: '#161A22', fontSize: 14 }}>{f.label}</b><Mark level={f.level} label={f.label} />{wordOf(f.level)}
+              <b style={{ color: '#161A22', fontSize: 14 }}>{f.label}</b><Mark level={f.level} label={f.label} />{strength(f.level)}
             </Box>
             <p style={{ margin: 0 }}>{f.text}</p>
             {f.chips && <Chips chips={f.chips} />}

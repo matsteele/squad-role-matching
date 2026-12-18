@@ -2,6 +2,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import Box from '@mui/material/Box';
 import Skeleton from '@mui/material/Skeleton';
+import { INK, LEVEL_GUTTER, LEVEL_LABEL, LevelHandle, LevelText, type LevelProps } from './LevelLine';
 
 export interface LineRole {
   roleId: string;
@@ -16,6 +17,8 @@ export interface LineDot extends LineRole {
   passed: boolean;
   saved: boolean;
   good: boolean;
+  /** Pins are set and this role misses one (or lists nothing for it): drawn as an outline. */
+  missesPin?: boolean;
 }
 
 const PRI = '#6B3BF5';
@@ -61,7 +64,7 @@ function useBox<T extends HTMLElement>(): [(el: T | null) => void, number, numbe
 }
 
 export default function MatchLine({
-  dots, loading, caption, highlight, onSelect, animateToken = 0, vertical = false, range = null,
+  dots, loading, caption, highlight, onSelect, animateToken = 0, vertical = false, range = null, level = null,
 }: {
   dots: LineDot[];
   loading: boolean;
@@ -75,15 +78,20 @@ export default function MatchLine({
   vertical?: boolean;
   /** The scores of the cards now in view, drawn as a band. */
   range?: RangeWindow | null;
+  /** The alert level line. Without it the rail looks exactly as before. */
+  level?: LevelProps | null;
 }) {
   const [ref, width, height] = useBox<HTMLDivElement>();
   const [tip, setTip] = useState<{ x: number; y: number; lines: string[] } | null>(null);
   const narrow = !vertical && width > 0 && width < 600;
   const len = vertical ? height : width;
   const AXIS_X = 16;
-  const A0 = vertical ? 30 : 16;
+  const GUT = level ? LEVEL_GUTTER : 0;
+  // With a level line the axis ends keep room for the line to sit just past the last dot, clear of the end texts.
+  const A0 = vertical ? (level ? 42 : 30) : (level ? 30 : 16);
   const END = vertical ? 22 : 8;
-  const maxStack = vertical ? Math.max(40, width - AXIS_X - 12) : 110;
+  const maxStack = vertical ? Math.max(40, width - AXIS_X - 12 - GUT) : 110;
+  const [dragPos, setDragPos] = useState<number | null>(null);
 
   const layout = useMemo(() => {
     if (!width || !len || dots.length === 0) return null;
@@ -120,10 +128,19 @@ export default function MatchLine({
       scale -= 0.1;
       placed = build(Math.max(16, 22 * scale), Math.max(2, 8 * scale), Math.max(0.5, 2 * scale));
     }
-    return { placed, stack: extent(placed), dOf, breakAt: m < ordered.length ? mainEnd + BREAK / 2 : null };
+    const breakAt = m < ordered.length ? mainEnd + BREAK / 2 : null;
+    /** Where a level is drawn: its place on the axis, at the break inside the gap, and just past the last dot beyond either end. */
+    const levelD = (s: number) => {
+      if (s >= hi) return A0 - 15;
+      if (s <= outLo) return len - A0 + 15;
+      if (breakAt !== null && s < mainLo && s > outHi) return breakAt;
+      return dOf(s);
+    };
+    return { placed, stack: extent(placed), dOf, levelD, breakAt };
   }, [dots, width, len, narrow, maxStack, A0]);
 
-  const lineY = (layout?.stack ?? 0) + 8; // horizontal: distance from the top of the svg to the line
+  const TOP = !vertical && level ? LEVEL_GUTTER : 0; // horizontal: the handle's gutter above the plot
+  const lineY = (layout?.stack ?? 0) + 8 + TOP; // horizontal: distance from the top of the svg to the line
   const pt = useCallback((p: Placed) => (vertical
     ? { x: AXIS_X + p.off + p.d / 2, y: p.along }
     : { x: width - p.along, y: lineY - p.off - p.d / 2 }), [vertical, width, lineY]);
@@ -207,8 +224,8 @@ export default function MatchLine({
     band = { a0, a1 };
   }
   const bandRect = band && (vertical
-    ? { x: 3, y: band.a0, w: width - 6, h: band.a1 - band.a0 }
-    : { x: width - band.a1, y: 0, w: band.a1 - band.a0, h: lineY + 8 });
+    ? { x: 3, y: band.a0, w: width - 6 - GUT, h: band.a1 - band.a0 }
+    : { x: width - band.a1, y: TOP, w: band.a1 - band.a0, h: lineY + 8 - TOP });
   // Axis line: one piece, or two with a break mark when the weakest roles sit apart.
   const seg = (d0: number, d1: number) => (vertical
     ? { x1: AXIS_X - 4, x2: AXIS_X - 4, y1: d0, y2: d1 }
@@ -218,12 +235,38 @@ export default function MatchLine({
   const axisParts = layout.breakAt === null ? [seg(END, len - END)] : [seg(END, layout.breakAt - 3), seg(layout.breakAt + 3, len - END)];
   const brk = layout.breakAt === null ? null : [cross(layout.breakAt - 3), cross(layout.breakAt + 3)];
 
+  // The level line and its label.
+  const posMin = A0 - 15, posMax = len - A0 + 15;
+  const levelAtD = level ? layout.levelD(level.score) : 0;
+  const lineD = dragPos ?? levelAtD;
+  type R = { x0: number; x1: number; y0: number; y1: number };
+  let label: { x: number; y: number; anchor: 'start' | 'end' } | null = null;
+  if (level) {
+    const LW = 152, LH = 15;
+    if (vertical) {
+      const x1 = width - GUT - 6;
+      const obst: R[] = placed.map((p) => { const c = pt(p); const r = p.d / 2 + (p.kind === 'num' ? 8 : 3); return { x0: c.x - r, x1: c.x + r, y0: c.y - r, y1: c.y + r }; });
+      obst.push({ x0: 6, x1: 108, y0: 2, y1: 19 }, { x0: 6, x1: 108, y0: H - 17, y1: H });
+      for (const dy of [-LH - 4, 4]) {
+        const r: R = { x0: x1 - LW, x1, y0: lineD + dy, y1: lineD + dy + LH };
+        if (r.y0 < 0 || r.y1 > H) continue;
+        if (!obst.some((o) => o.x0 < r.x1 && o.x1 > r.x0 && o.y0 < r.y1 && o.y1 > r.y0)) { label = { x: x1, y: r.y0 + 12, anchor: 'end' }; break; }
+      }
+    } else {
+      const hx = width - lineD;
+      label = hx - 28 - LW > 0 ? { x: hx - 24, y: 25, anchor: 'end' } : { x: hx + 24, y: 25, anchor: 'start' };
+    }
+  }
+  const lx = vertical ? 0 : width - lineD;
+
   return (
     <Box
       sx={{
         position: 'relative', mb: vertical ? 0 : 2, ...(vertical ? { height: '100%', display: 'flex', flexDirection: 'column', minHeight: 0 } : {}),
         '& .win': { transition: 'all 150ms ease-out' },
-        '@media (prefers-reduced-motion: reduce)': { '& .win': { transition: 'none' } },
+        '& .lvl': { transition: 'transform 150ms ease-out' },
+        '& .lvl.drag': { transition: 'none' },
+        '@media (prefers-reduced-motion: reduce)': { '& .win': { transition: 'none' }, '& .lvl': { transition: 'none' } },
       }}
     >
       {rangeLine}
@@ -247,6 +290,16 @@ export default function MatchLine({
               <text x={x0} y={rowY(row)} fontSize={font} fill="#161A22">{text}</text>
             </g>
           ))}
+          {level && (
+            <g aria-hidden="true" style={{ pointerEvents: 'none' }}>
+              <g className={dragPos !== null ? 'lvl drag' : 'lvl'} style={{ transform: vertical ? `translate(0px, ${lineD}px)` : `translate(${lx}px, 0px)` }}>
+                {vertical
+                  ? <line x1={0} x2={width - GUT / 2} y1={0} y2={0} stroke={INK} strokeWidth={2} />
+                  : <line x1={0} x2={0} y1={TOP / 2} y2={lineY + 4} stroke={INK} strokeWidth={2} />}
+              </g>
+              {label && <text x={label.x} y={label.y} textAnchor={label.anchor} fontSize={font} fontWeight={600} fill={INK} stroke="#fff" strokeWidth={3} paintOrder="stroke">{LEVEL_LABEL}</text>}
+            </g>
+          )}
           {[...placed.filter((p) => p.kind !== 'num'), ...nums].map((p) => {
             const base = pt(p);
             const at = active.current ? shown.current.get(p.roleId) : undefined;
@@ -254,30 +307,34 @@ export default function MatchLine({
             const c = at?.y ?? base.y;
             if (p.kind === 'dot') {
               return (
-                <circle key={p.roleId} cx={px} cy={c} r={p.d / 2} fill={GREY}
-                  onMouseEnter={() => setTip({ x: px, y: c - p.d / 2 - 6, lines: [p.title] })} onMouseLeave={() => setTip(null)} />
+                <circle key={p.roleId} cx={px} cy={c} r={p.missesPin ? p.d / 2 - 0.75 : p.d / 2} fill={p.missesPin ? '#fff' : GREY} stroke={p.missesPin ? GREY : 'none'} strokeWidth={1.5}
+                  onMouseEnter={() => setTip({ x: px, y: c - p.d / 2 - 6, lines: [p.missesPin ? `${p.title} (misses a pin)` : p.title] })} onMouseLeave={() => setTip(null)} />
               );
             }
             if (p.kind === 'hollow') {
+              const k = (p.d / 2 - 1) * 0.62;
               return (
-                <circle key={p.roleId} cx={px} cy={c} r={p.d / 2 - 1} fill="#fff" stroke={GREY} strokeWidth={1.5}
-                  onMouseEnter={() => setTip({ x: px, y: c - p.d / 2 - 6, lines: [`${p.title} (not for you)`] })} onMouseLeave={() => setTip(null)} />
+                <g key={p.roleId} onMouseEnter={() => setTip({ x: px, y: c - p.d / 2 - 6, lines: [`${p.title} (not for you)`] })} onMouseLeave={() => setTip(null)}>
+                  <circle cx={px} cy={c} r={p.d / 2 - 1} fill="#fff" stroke={GREY} strokeWidth={1.5} />
+                  {/* A short strike keeps "not for you" apart from "misses a pin". */}
+                  <line x1={px - k} y1={c + k} x2={px + k} y2={c - k} stroke={GREY} strokeWidth={1.5} strokeLinecap="round" />
+                </g>
               );
             }
             const on = highlight.has(p.roleId);
             const showNum = !(narrow && (p.order ?? 99) > 3) && p.d >= 16;
-            const show = () => setTip({ x: px, y: c - p.d / 2 - 6, lines: [p.title, p.company, ...(p.location ? [p.location] : [])] });
+            const show = () => setTip({ x: px, y: c - p.d / 2 - 6, lines: [p.title, p.company, ...(p.location ? [p.location] : []), ...(p.missesPin ? ['Misses a pin'] : [])] });
             return (
               <g
-                key={p.roleId} role="button" tabIndex={0} aria-label={`Number ${p.order}: ${p.title} at ${p.company}${p.saved ? ', saved' : ''}${p.good ? ', marked a good match' : ''}. Go to this role.`}
+                key={p.roleId} role="button" tabIndex={0} aria-label={`Number ${p.order}: ${p.title} at ${p.company}${p.saved ? ', saved' : ''}${p.good ? ', marked a good match' : ''}${p.missesPin ? ', misses a pin' : ''}. Go to this role.`}
                 style={{ cursor: 'pointer', outline: 'none' }}
                 onMouseEnter={show} onMouseLeave={() => setTip(null)} onFocus={show} onBlur={() => setTip(null)}
                 onClick={() => onSelect(p.roleId)}
                 onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onSelect(p.roleId); } }}
               >
                 {on && <circle cx={px} cy={c} r={p.d / 2 + 3} fill="none" stroke={PRI_D} strokeWidth={2} />}
-                <circle cx={px} cy={c} r={p.d / 2} fill={PRI} />
-                {showNum && <text x={px} y={c + 4} textAnchor="middle" fontSize={p.d >= 20 ? 12 : 10} fontWeight={600} fill="#fff">{p.order}</text>}
+                <circle cx={px} cy={c} r={p.missesPin ? p.d / 2 - 0.75 : p.d / 2} fill={p.missesPin ? '#fff' : PRI} stroke={p.missesPin ? PRI : 'none'} strokeWidth={1.5} />
+                {showNum && <text x={px} y={c + 4} textAnchor="middle" fontSize={p.d >= 20 ? 12 : 10} fontWeight={600} fill={p.missesPin ? PRI_D : '#fff'}>{p.order}</text>}
                 {p.saved && <path d="M0,-4.2 1.2,-1.4 4.2,-1.2 1.9,0.7 2.6,3.7 0,2 -2.6,3.7 -1.9,0.7 -4.2,-1.2 -1.2,-1.4Z" transform={`translate(${px + p.d / 2 - 1},${c - p.d / 2 + 1})`} fill="#F5B301" stroke="#fff" strokeWidth={1} />}
                 {p.good && (
                   <g transform={`translate(${px + p.d / 2 - 1},${c + p.d / 2 - 1})`}>
@@ -301,13 +358,20 @@ export default function MatchLine({
             </>
           )}
         </svg>
+        {level && (
+          <LevelHandle
+            level={level} vertical={vertical} width={width} lineD={lineD} posMin={posMin} posMax={posMax}
+            alongs={placed.map((p) => p.along)} scores={placed.map((p) => p.score)} dragging={dragPos !== null} setDrag={setDragPos}
+          />
+        )}
         {tip && (
           <Box role="tooltip" sx={{ position: 'absolute', left: Math.min(Math.max(tip.x, 70), width - 70), top: tip.y, transform: 'translate(-50%, -100%)', bgcolor: '#161A22', color: '#fff', fontSize: 12, lineHeight: 1.33, px: 1, py: 0.5, borderRadius: '6px', pointerEvents: 'none', zIndex: 3, maxWidth: 240, textAlign: 'center' }}>
             {tip.lines.map((l, i) => <div key={i} style={i === 0 ? { fontWeight: 600 } : undefined}>{l}</div>)}
           </Box>
         )}
       </Box>
-      <Box component="p" sx={{ m: 0, mt: 0.5, color: INK2, fontSize: 12 }}>{caption}</Box>
+      {level && <LevelText level={level} />}
+      {caption && <Box component="p" sx={{ m: 0, mt: level ? 1 : 0.5, color: INK2, fontSize: 12, lineHeight: level ? 1.35 : undefined }}>{caption}</Box>}
     </Box>
   );
 }

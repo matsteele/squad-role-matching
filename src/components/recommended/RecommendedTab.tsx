@@ -1,5 +1,5 @@
 'use client';
-import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { Fragment, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import Alert from '@mui/material/Alert';
 import Box from '@mui/material/Box';
 import Button from '@mui/material/Button';
@@ -9,7 +9,8 @@ import useMediaQuery from '@mui/material/useMediaQuery';
 import type { RankResponse, RecruiterDetail, RecruiterSummary } from '@/app/_data/types';
 import MatchLine, { type LineDot, type RangeWindow } from './MatchLine';
 import RoleRow from './RoleRow';
-import { Mark } from './marks';
+import { type PinBarProps } from './PinBar';
+import type { LevelProps } from './LevelLine';
 import type { useFeedback } from './useFeedback';
 
 export interface RecommendedState {
@@ -49,7 +50,7 @@ function Skeletons() {
 
 /** Recruiter-facing recommendations: hybrid ranker, how good each match is, and a way to say so. */
 export default function RecommendedTab({
-  recruiter, detail, ranking, fb, goTo, onRetry, onUpdate, actions,
+  recruiter, detail, ranking, fb, goTo, onRetry, onUpdate, actions, pinBar, settings, level,
 }: {
   recruiter: RecruiterSummary | null;
   detail: RecruiterDetail | null;
@@ -60,8 +61,14 @@ export default function RecommendedTab({
   onRetry: () => void;
   /** Re-rank with the recruiter's current good matches. */
   onUpdate: () => void;
-  /** Shown at the right of the section heading. */
+  /** Shown at the right end of the controls row. */
   actions?: ReactNode;
+  /** Pins under the heading; absent until the options are known. */
+  pinBar?: PinBarProps;
+  /** The controls at the left of the row above the cards: pin lists, then the settings button. */
+  settings?: ReactNode;
+  /** The alert level line on the match line. */
+  level?: LevelProps | null;
 }) {
   const data = ranking.recruiterId === recruiter?.id ? ranking.data : null;
   const all = useMemo(() => data?.results ?? [], [data]);
@@ -71,8 +78,8 @@ export default function RecommendedTab({
   const [selected, setSelected] = useState<string | null>(null);
   const selectTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [hovered, setHovered] = useState<string | null>(null);
-  const touch = useMediaQuery('(hover: none)');
   const wide = useMediaQuery(`(min-width:${RAIL_MIN}px)`);
+  const railBox = useRef<HTMLDivElement | null>(null);
   const [inView, setInView] = useState<Set<string>>(new Set());
   const lastWin = useRef<RangeWindow | null>(null);
   const scrollTo = useRef<string | null>(null);
@@ -84,6 +91,27 @@ export default function RecommendedTab({
     setReach(0);
     setSelected(null);
   }, [recruiter?.id, firstId]);
+  // The rail takes the room left under it: from its own top (or the 16px sticky offset, whichever is lower) to the bottom of the window less 16px.
+  const recruiterId = recruiter?.id;
+  useEffect(() => {
+    const el = railBox.current;
+    if (!wide || !el) return;
+    let raf = 0;
+    let last = -1;
+    const apply = () => {
+      raf = 0;
+      const top = Math.max(16, el.getBoundingClientRect().top);
+      const h = Math.round(Math.min(640, Math.max(360, window.innerHeight - top - 16)));
+      if (h !== last) { last = h; el.style.height = `${h}px`; }
+    };
+    const queue = () => { if (!raf) raf = requestAnimationFrame(apply); };
+    apply();
+    window.addEventListener('scroll', queue, { passive: true });
+    window.addEventListener('resize', queue);
+    const ro = new ResizeObserver(queue);
+    ro.observe(document.body);
+    return () => { window.removeEventListener('scroll', queue); window.removeEventListener('resize', queue); ro.disconnect(); if (raf) cancelAnimationFrame(raf); };
+  }, [wide, recruiterId]);
   useEffect(() => () => { if (selectTimer.current) clearTimeout(selectTimer.current); }, []);
 
   const passedIds = useMemo(() => new Set(fb.events.filter((e) => e.kind === 'pass' && e.roleId).map((e) => e.roleId as string)), [fb.events]);
@@ -118,6 +146,7 @@ export default function RecommendedTab({
     }
     return () => io.disconnect();
   }, [visibleKey, markShown]);
+  const firstMiss = all.find((r) => r.pins && !r.meetsPins && !passedIds.has(r.roleId) && visibleIds.has(r.roleId))?.roleId;
   const cards = all.filter((r) => r.rank <= lastRank && (visibleIds.has(r.roleId) || passedIds.has(r.roleId)));
 
   // Which cards are in view, by the same rule as the shown-logging above; drives the range window on the line.
@@ -141,11 +170,14 @@ export default function RecommendedTab({
   }, [cardsKey]);
 
   const dots: LineDot[] = useMemo(
-    () => all.map((r) => ({ roleId: r.roleId, title: r.title, company: r.company, location: r.location, score: r.score, order: order.get(r.roleId) ?? null, passed: passedIds.has(r.roleId), saved: savedIds.has(r.roleId), good: goodIds.has(r.roleId) })),
+    () => all.map((r) => ({ roleId: r.roleId, title: r.title, company: r.company, location: r.location, score: r.score, order: order.get(r.roleId) ?? null, passed: passedIds.has(r.roleId), saved: savedIds.has(r.roleId), good: goodIds.has(r.roleId), missesPin: !!r.pins && !r.meetsPins })),
     [all, order, passedIds, savedIds, goodIds],
   );
 
   const nOpenAll = data?.candidates ?? all.length;
+  const pinsOn = !!all[0]?.pins;
+  const anyMiss = all.some((r) => r.pins && !r.meetsPins);
+  const pinGroups = useMemo(() => new Map((pinBar?.pinned ?? []).map((p) => [p.value, p.group] as [string, string])), [pinBar?.pinned]);
   const range: RangeWindow | null = useMemo(() => {
     const seen = all.filter((r) => inView.has(r.roleId) && order.has(r.roleId));
     if (seen.length === 0) return lastWin.current;
@@ -185,11 +217,11 @@ export default function RecommendedTab({
 
   if (!recruiter) return <Typography color="text.secondary">Choose a recruiter to see recommendations.</Typography>;
 
-  const first = recruiter.name.split(' ')[0];
   const p = detail?.id === recruiter.id ? detail.preferences : recruiter.preferences;
   const prefParts = [p.roleTypes.join(', '), p.locations.join(', '), p.functions.join(', ')].filter(Boolean);
   const prefsStated = prefParts.length > 0;
   const history = detail?.id === recruiter.id ? detail.historyRoles : recruiter.historyRoles;
+  const personal = history > 0 || appliedGood.size > 0 || prefsStated;
 
   const line = (vertical: boolean) => (
     <MatchLine
@@ -198,7 +230,8 @@ export default function RecommendedTab({
       loading={!data}
       vertical={vertical}
       range={range}
-      caption={`Each dot is an open role, placed by ${history === 0 && !prefsStated && appliedGood.size === 0 ? 'how many recruiters picked it up' : "the model's score"}. Close dots are nearly equal.`}
+      level={level}
+      caption={`${vertical ? `Each dot is an open role, placed by ${history === 0 && !prefsStated && appliedGood.size === 0 ? 'how many recruiters picked it up' : "the model's score"}.` : ''}${pinsOn && anyMiss ? `${vertical ? ' ' : ''}Outlined roles miss a pin.` : ''}`}
       highlight={new Set([...(selected ? [selected] : []), ...(hovered ? [hovered] : [])])}
       onSelect={select}
     />
@@ -206,24 +239,11 @@ export default function RecommendedTab({
 
   return (
     <Box component="section" aria-labelledby="rec-h">
-      <Box sx={{ display: 'flex', flexWrap: 'wrap', alignItems: 'flex-start', justifyContent: 'space-between', gap: 1 }}>
-        <Box sx={{ minWidth: 0, flex: '1 1 320px' }}>
-          <Box component="h2" id="rec-h" tabIndex={-1} sx={{ outline: 0, fontSize: 20, lineHeight: 1.2, fontWeight: 600, m: 0, mb: 0.5 }}>Recommended for you</Box>
-          {history > 0 || appliedGood.size > 0 ? (
-            <Typography variant="body2" sx={{ color: INK2 }}>
-              {first}, ordered by {[
-                ...(history > 0 ? [`your ${history} past ${history === 1 ? 'role' : 'roles'}`] : []),
-                ...(appliedGood.size > 0 ? [`${appliedGood.size} good ${appliedGood.size === 1 ? 'match' : 'matches'}`] : []),
-                ...(prefsStated ? ['your preferences'] : []),
-              ].join(', ')} and how many recruiters picked each role up.
-            </Typography>
-          ) : (
-            <Typography variant="body2" sx={{ color: INK2 }}>
-              You have no history yet, so these are the roles other recruiters are picking up. Nothing here is personal.
-            </Typography>
-          )}
-        </Box>
-        {actions}
+      <Box component="h2" id="rec-h" tabIndex={-1} sx={{ position: 'absolute', width: '1px', height: '1px', overflow: 'hidden', clip: 'rect(0 0 0 0)', whiteSpace: 'nowrap', m: 0, outline: 0 }}>Recommended for you</Box>
+      {!personal && <Typography variant="body2" sx={{ color: INK2, mb: 1 }}>Nothing here is personal yet. Roles are ordered by what other recruiters picked.</Typography>}
+      <Box sx={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 1 }}>
+        {settings}
+        {actions && <Box sx={{ ml: 'auto', flex: 'none' }}>{actions}</Box>}
       </Box>
 
       {fb.error && <Alert severity="error" sx={{ mt: 1.5 }}>Could not save that: {fb.error}</Alert>}
@@ -243,17 +263,11 @@ export default function RecommendedTab({
       )}
       {!wide && <Box sx={{ mt: 2 }}>{line(false)}</Box>}
 
-      <Box sx={wide ? { display: 'grid', gridTemplateColumns: 'minmax(0, 1fr) 200px', columnGap: 3, alignItems: 'start', mt: 2 } : undefined}>
-        <Box sx={{ minWidth: 0 }}>
-        {(history > 0 || appliedGood.size > 0 || prefsStated) && (
-          <Box component="ul" aria-label="Key" sx={{ display: 'flex', flexWrap: 'wrap', gap: '6px 16px', m: 0, mb: 1.5, p: 0, listStyle: 'none', color: INK2, fontSize: 12 }}>
-            {([[3, 'Strong for your list'], [2, 'Typical'], [1, 'Weak'], [0, 'None'], [null, 'No data yet']] as const).map(([l, t]) => (
-              <Box component="li" key={t} sx={{ display: 'flex', alignItems: 'center', gap: 0.75 }}><Mark level={l} label={t} />{t}</Box>
-            ))}
-            <Box component="li" sx={{ fontStyle: 'italic' }}>{touch ? 'Tap a fact to see why.' : 'Point at a fact to see why.'}</Box>
-          </Box>
+      <Box sx={wide ? { display: 'grid', gridTemplateColumns: '232px minmax(0, 1fr)', columnGap: 3, alignItems: 'start', mt: 2 } : undefined}>
+        {wide && (
+          <Box ref={railBox} sx={{ position: 'sticky', top: 16, height: 'min(640px, calc(100vh - 32px))' }}>{line(true)}</Box>
         )}
-
+        <Box sx={{ minWidth: 0 }}>
         {ranking.error && ranking.recruiterId === recruiter.id ? (
           <Alert severity="error" action={<Button size="small" onClick={onRetry}>Retry</Button>}>{ranking.error}</Alert>
         ) : !data ? (
@@ -263,10 +277,17 @@ export default function RecommendedTab({
         ) : (
           <>
             {cards.map((r) => (
-              <RoleRow
-                key={r.roleId} role={r} order={order.get(r.roleId) ?? 0} flash={selected === r.roleId} historyRoles={history + appliedGood.size} prefsStated={prefsStated} fb={fb}
-                onHover={setHovered}
-              />
+              <Fragment key={r.roleId}>
+                {r.roleId === firstMiss && (
+                  <Box role="separator" aria-label="These miss a pin" sx={{ display: 'flex', alignItems: 'center', gap: 1.5, mt: 2, mb: 1.5, color: INK2, fontSize: 13, fontWeight: 600, '&::before, &::after': { content: '""', flex: 1, borderTop: `1px solid ${LINE}` }, '&::before': { display: 'none' } }}>
+                    <span>These miss a pin</span>
+                  </Box>
+                )}
+                <RoleRow
+                  role={r} order={order.get(r.roleId) ?? 0} flash={selected === r.roleId} historyRoles={history + appliedGood.size} prefsStated={prefsStated} fb={fb}
+                  onHover={setHovered} pinGroups={pinGroups}
+                />
+              </Fragment>
             ))}
             {pool.length > FIRST && (
               <Box sx={{ textAlign: 'center', mt: 1 }}>
@@ -275,7 +296,7 @@ export default function RecommendedTab({
                 </Button>
               </Box>
             )}
-            {(history > 0 || appliedGood.size > 0 || prefsStated) && (
+            {personal && (
               <Typography variant="caption" sx={{ display: 'block', color: INK2, mt: 2 }}>
                 Each mark compares a role with the other open roles on your list. It is not a chance of placing a candidate.
               </Typography>
@@ -283,9 +304,6 @@ export default function RecommendedTab({
           </>
         )}
         </Box>
-        {wide && (
-          <Box sx={{ position: 'sticky', top: 16, height: 'min(640px, calc(100vh - 32px))' }}>{line(true)}</Box>
-        )}
       </Box>
     </Box>
   );

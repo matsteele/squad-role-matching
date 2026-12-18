@@ -1,6 +1,8 @@
 // Types shared by the rankers, the eval and the demo.
 // See docs/contract.md before changing it.
 
+import type { SignalWeights } from './signalWeights';
+
 export type RecruiterId = string;
 export type RoleId = string;
 
@@ -88,6 +90,12 @@ export interface RankContext {
    * input to the preference features, and roles meeting every pinned group are listed first.
    */
   pins?: Pin[];
+  /**
+   * The recruiter's own multipliers on each group's contribution. Passed in by the caller (the demo's API route); rankers never read
+   * them from the database, and the eval and training never set it. Hybrid ranker only. The score stays the intercept plus the
+   * (adjusted) contributions; reasons, signals and order use the adjusted values. Facts do not change. Absent or all normal: unchanged.
+   */
+  signalWeights?: SignalWeights;
 }
 
 export interface Ranker {

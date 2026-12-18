@@ -1,6 +1,7 @@
 // Response shapes for the demo UI's API routes. The seam between the data layer
 // (src/app/_data, src/app/api) and the page (src/app/page.tsx, src/components).
 import type { EvalReport } from '@/matching/eval/report';
+import type { SignalWeights } from '@/matching/signalWeights';
 import type { GroupSignal, Pin, PinGroup, PinStatus, Reason, RoleSignals } from '@/matching/types';
 
 export type { GroupSignal, Pin, PinGroup, PinStatus, Reason, RoleSignals };
@@ -86,6 +87,8 @@ export interface RankResponse {
   goodMatchRoleIds?: string[];
   /** Pins this ranking applied (hybrid ranker only, when asked with feedback=1 and the recruiter has any). */
   pins?: Pin[];
+  /** The recruiter's own signal weights this ranking applied (hybrid ranker only, when asked with feedback=1 and some are set). */
+  signalWeights?: SignalWeights;
   results: RankedRole[];
   ms: number;
 }

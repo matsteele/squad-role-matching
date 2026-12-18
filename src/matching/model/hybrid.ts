@@ -5,6 +5,7 @@
 import { buildFeatureContext, buildReasons } from '../features';
 import { FEATURES, FEATURE_GROUP, type FeatureGroup, type FeatureName } from '../features/types';
 import type { GroupSignal, Ranker, RoleSignals, ScoredRole } from '../types';
+import { FACTOR, isDefault, type WeightGroup } from '../signalWeights';
 import { contributions, logit, type LogisticModel } from './logistic';
 import { loadLatestModel } from './weights';
 
@@ -72,6 +73,7 @@ export function createHybridRanker(opts: HybridOptions = {}): Ranker {
       const pins = ctx.pins ?? [];
       const use = pins.length && withGood.withPins ? withGood.withPins(recruiterId, pins) : withGood;
       const pinStatus = pins.length && use.pinStatus ? use.pinStatus(recruiterId, ctx.candidateRoleIds, pins) : null;
+      const sw = isDefault(ctx.signalWeights) ? null : ctx.signalWeights!;
       const rows = use.featuresFor(recruiterId, ctx.candidateRoleIds);
       const centred = centreOnList(rows.map((r) => r.x));
       const FACT_GROUPS: FeatureGroup[] = ['semantic', 'skills', 'company', 'track_record', 'preferences'];
@@ -92,14 +94,25 @@ export function createHybridRanker(opts: HybridOptions = {}): Ranker {
       const out: ScoredRole[] = rows.map((r, j) => {
         const xs = selectColumns(model, centred[j]);
         const z = logit(model, xs);
-        const logP = -Math.log1p(Math.exp(-z));
-        const score = beta ? logP + beta * Math.log(Math.max(r.x[TRACK], 1e-4)) : z;
         const c = contributions(model, xs);
         const byGroup: Partial<Record<FeatureGroup, number>> = {};
         model.features.forEach((f, i) => {
           const g = FEATURE_GROUP[f as FeatureName];
           byGroup[g] = (byGroup[g] ?? 0) + c[i];
         });
+        // The recruiter's own weights: each group's contribution times its factor; saved and comp are never adjusted.
+        // The score is then the intercept plus the adjusted contributions. Without weights this block is skipped.
+        let zz = z;
+        if (sw) {
+          for (const g of Object.keys(byGroup) as FeatureGroup[]) {
+            const step = sw[g as WeightGroup];
+            if (step) byGroup[g] = byGroup[g]! * FACTOR[step];
+          }
+          zz = model.intercept;
+          for (const g of Object.keys(byGroup) as FeatureGroup[]) zz += byGroup[g]!;
+        }
+        const logP = -Math.log1p(Math.exp(-zz));
+        const score = beta ? logP + beta * Math.log(Math.max(r.x[TRACK], 1e-4)) : zz;
         byGroups.push(byGroup);
         const st = pinStatus?.get(r.roleId);
         return {

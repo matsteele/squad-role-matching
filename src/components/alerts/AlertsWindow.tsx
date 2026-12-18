@@ -79,7 +79,7 @@ export default function AlertsWindow({
           <Box component="p" sx={{ m: 0, mt: 0.5, fontSize: 14, color: INK2 }}>
             {anyInWindow
               ? 'A role posted in these 30 days would show here once your line sits below its score. Lower the line to let more through.'
-              : 'None of your open roles were posted in these 30 days.'}
+              : pinned ? 'No role posted in these 30 days meets your pins.' : 'None of your open roles were posted in these 30 days.'}
           </Box>
         </Box>
       ) : (

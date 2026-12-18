@@ -4,7 +4,7 @@ Items marked **[recruiter call]** wait on a call that has not happened.
 
 ## 1. The idea
 
-The limit today is the record, not the model. Squad's data shows what recruiters worked, never what they saw and passed on. So role search becomes the instrument: each surface logs what it showed and asks why a role was passed. A ranker ships only after it beats popularity and the controls.
+The limit today is the record, not the model. Squad's data shows what recruiters worked, never what they saw and passed on. So role search becomes the instrument: each surface logs what it showed and asks why a role was passed. A ranker orders the list only after it beats popularity and the controls.
 
 ## 2. What Part 1 taught us
 
@@ -24,7 +24,7 @@ Recall@10, strong / any, holdout 1 Jan to 9 Mar 2026, Squad's own roles excluded
 | --- | --- | --- |
 | Hybrid loses to popularity on "any", leads on "strong" | 0.270 against 0.378; 0.202 against 0.175, 39 recruiters, significance untested | Popularity is the base. Fit reorders it. |
 | Description length beats every ranker on all roles, "any" | 0.254 against hybrid 0.160 | Controls join the gate. |
-| Another recruiter's history does about as well on existing roles | Semantic 0.166 / 0.181, shuffles 0.138 / 0.147 | Fit shows only where new roles are included (proposal C). |
+| Another recruiter's history does about as well on existing roles | Semantic 0.166 / 0.181, shuffles 0.138 / 0.147 | Similarity beats shuffled profiles only where new roles are included. Proposal C tests it. |
 | No table records a role view | 28 public tables | Log exposure first. |
 
 ## 3. Requirements
@@ -34,9 +34,8 @@ Recall@10, strong / any, holdout 1 Jan to 9 Mar 2026, Squad's own roles excluded
 - **FR3** The roles page opens with a short ranked list with reasons.
 - **FR4** Each role card shows facts about the role's market.
 - **FR5** A new role goes first to the recruiters it fits.
-- **NFR1** No ranker ships without passing the offline gate.
+- **NFR1** No ranker orders the list without passing the offline gate.
 - **NFR2** Features use only events dated before the ranking time.
-- **NFR3** At most 3 alerts a week per recruiter (assumption).
 
 ## 4. Role-search proposals
 
@@ -49,19 +48,19 @@ Recall@10, strong / any, holdout 1 Jan to 9 Mar 2026, Squad's own roles excluded
 
 **B. Market facts on every card, sortable.**
 - Sees: recruiters active in the last 14 days, days since the client last moved a candidate, the fee.
-- Uses today: submissions (median 11.5 recruiters per open role, maximum 75); 2,143 dated client-stage changes in `Update`.
+- Uses today: submissions (median 11.5 recruiters per open role); 2,143 dated client-stage changes in `Update`.
 - New: fee per role.
 - Smallest: the two facts that exist today.
 - Drop if: passes never cite crowding or client. **[recruiter call]**
 
 **C. New-role alert to the best-fit recruiters.**
-- Sees: one message per new role, with the reason, to ten recruiters.
+- Sees: one message per new role, with the reason, to ten recruiters, at most 3 a week (assumption).
 - Uses today: role embeddings, recruiter history, `Notification` (36 new-roles digests, no recipient id).
 - New: delivery, open and pass per alert.
-- Smallest: recruiters with history only.
+- Smallest: recruiters with history only, run as the test in section 7. This is the one use of the fit score before it passes the gate.
 - Drop if: alerted recruiters pick the role up no more often than held-out ones. **[recruiter call]**
 
-Rejected: search from a recruiter's own candidates (892 of 957 dashboard submissions used a candidate added within 7 days); a three-question intake (stated preferences rank below random); capped assignment (needs crowding evidence first).
+Rejected: search from a recruiter's own candidates (892 of 957 dashboard submissions used a candidate added within 7 days); a three-question intake (stated preferences do no better than random on existing roles); capped assignment (needs crowding evidence first).
 
 ## 5. Signals to add
 
@@ -72,27 +71,25 @@ Ranked by value against effort.
 3. **"My roles" adds.** A recruiter putting a role on their own list is the plainest interest signal. The dump has only `SavedRole` and the undated `User.priorityOpportunities_fk_Role`, so log each add with a date. How a role gets onto that page: **[recruiter call]**
 4. **Dated outcomes.** `Update` stage changes, as in proposal B. A view. Removes the 60-day lag rule in [0004](decisions/0004-as-of-history-and-leakage-rules.md).
 5. **Recruiters active per role.** `CandidateApplication`.
-6. **Role open and close history.** `Update` has 327 lifecycle events without the new status; log from and to.
+6. **Role open and close history.** `Update` has 327 lifecycle events without the new status.
 7. **Client pace.** Days between client stages, from 4.
 8. **Fee.** Squad's contracts (assumed); `RateAdjustment` covers 40 recruiters.
-9. **Search and filter use.** New; `SavedFilterView` has 0 rows.
 
 ## 6. How the system learns
 
 ```mermaid
 flowchart LR
-  serve[Serve list and alerts] --> log[Log shown, passed, saved, submitted]
-  log --> label[Label with dated outcomes]
-  label --> train[Train weekly]
-  train --> gate[Offline gate]
+  serve[Serve] --> log[Log]
+  log --> label[Label]
+  label --> train[Train]
+  train --> gate[Gate]
   gate --> serve
 ```
 
-- **Labels:** positive is a submission, save or "My roles" add after an impression; negative is a pass, or no action in 7 days (assumption).
+- **Labels:** positive is a submission, save or "My roles" add after an impression; negative is a pass or 7 days of no action (assumption).
 - **Cadence:** retrain weekly; serve only on a gate pass. February 2026 averaged 110 new strong picks a week.
 - **Popularity and fit:** popularity is the base score. Fit's weight grows with the recruiter's strong picks. New roles have no popularity, so fit ranks them, checked against description length.
-- **Position bias:** position is a training feature, fixed at serving.
-- **Exploration:** 2 of 10 slots are drawn at random from ranks 11 to 30.
+- **Position bias and exploration:** position is a training feature, fixed at serving. 2 of 10 slots are drawn at random from ranks 11 to 30.
 - **Cold start:** 81 of 196 recruiters have never submitted. They get popularity.
 - **Crowding:** the active-recruiter count is shown and is a feature; direction not assumed. **[recruiter call]**
 
@@ -100,7 +97,7 @@ flowchart LR
 
 **Offline gate.** Rolling monthly cutoffs, paired bootstrap over recruiters. A ranker passes when it beats popularity, the length control and shuffled profiles on existing and new roles, with intervals that exclude zero. Otherwise popularity serves.
 
-**Online.** A user split has little power. Of about 117 active recruiters, 60 made a strong pick in the four weeks from 2 Feb 2026. With 58 per arm, that share would need to rise from 51% to about 75% to be detected (80% power, 5% two-sided). Interleaving makes each recruiter their own control.
+**Online.** A user split has little power. Of about 117 active recruiters, 60 made a strong pick in the four weeks from 2 Feb 2026. With 58 per arm, that share must rise from 51% to about 75% to be detected (80% power, 5% two-sided). Interleaving makes each recruiter their own control.
 
 - **Is ranker B better than A?** Team-draft interleaving: a pick is credited to the ranker that placed the role. Those four weeks held 342 strong picks. 194 credited picks detect a 60/40 split and 85 detect 65/35 (sign test; picks assumed independent).
 - **Does the alert work?** Per new role, alert a random 10 of the 20 best-fit recruiters. 53 new roles in 68 days gives about 440 recruiter-role pairs in four weeks.
@@ -116,29 +113,28 @@ flowchart LR
 
 Days are estimates.
 
-1. **Days 1 to 2:** event log and dated-outcome view. Done when one day of traffic replays who saw which role, where.
-2. **Days 2 to 3:** rolling eval with controls and bootstrap. Done when the gate table prints with intervals for three cutoffs.
+1. **Days 1 to 2:** event log and dated-outcome view. Done when a day of traffic replays who saw which role.
+2. **Days 2 to 3:** rolling eval with controls and bootstrap. Done when the gate table prints intervals for three cutoffs.
 3. **Days 3 to 5:** list with reasons and Pass; card facts. Done when Squad staff can view it as any recruiter.
 4. **Days 5 to 6:** interleaving and exploration slots. Done when each impression carries ranker credit.
 5. **Days 6 to 8:** new-role alert with holdout. Done when one new role alerts 10 of 20, logged.
-6. **Days 8 to 10:** staggered rollout, metric report, weekly retrain. Done when the first cohort is live and the report runs unattended.
+6. **Days 8 to 10:** staggered rollout, metric report, weekly retrain. Done when the first cohort is live.
 
 ## 9. Decisions
 
-| Decision | Default | Reversed by |
-| --- | --- | --- |
-| Base ranking | Popularity, fit as reorder | A ranker passing the gate |
-| Surface | Roles-page list, then alerts | Recruiters start from messages **[recruiter call]** |
-| Staff priority list (519 pairs, 112 recruiters) | Shown beside the list, never a feature | Staff picks are trusted more **[recruiter call]** |
-| Save | Strong today ([0002](decisions/0002-interest-label-grades.md)). Next: its weight is learned once impressions exist, because only 199 of 386 saves were worked | Saves are casual bookmarks **[recruiter call]** |
-| Performance label | Reached client, dated | Roles die after reaching the client **[recruiter call]** |
-| Untagged applications | Weak label | Recruiters own matches made for them **[recruiter call]** |
-| Crowding | Shown, direction learned | Recruiters avoid busy roles; then cap **[recruiter call]** |
-| Fee | Shown when supplied | Pay never drives a pass **[recruiter call]** |
+Default, then what would reverse it.
+
+- **Base ranking:** popularity, fit as reorder. Reversed by a ranker passing the gate.
+- **Surface:** roles-page list, then alerts. Reversed if recruiters start from messages. **[recruiter call]**
+- **Staff priority list** (519 pairs, 112 recruiters): shown beside the list, never a feature. Reversed if staff picks are trusted more. **[recruiter call]**
+- **Save:** strong today ([0002](decisions/0002-interest-label-grades.md)). Next, its weight is learned once impressions exist, because only 199 of 386 saves were worked. Reversed if saves are casual bookmarks. **[recruiter call]**
+- **Performance label:** reached client, dated. Reversed if roles die after reaching the client. **[recruiter call]**
+- **Untagged applications:** weak label. Reversed if recruiters own matches made for them. **[recruiter call]**
+- **Crowding:** shown, direction learned. Capped if recruiters avoid busy roles. **[recruiter call]**
 
 ### Depends on the recruiter call
 
-Every row marked above, plus: proposal A (list size, pass reasons), B (which facts lead the card), C (whether a push is acted on); the "My roles" signal; the primary metric; candidate search, which returns if recruiters start from candidates they already have.
+Every decision marked above, plus: proposal A (list size, pass reasons), B (which facts lead the card, whether fee matters), C (whether a push is acted on); the "My roles" signal; the primary metric; candidate search, which returns if recruiters start from candidates they already have.
 
 ## 10. Not checked
 

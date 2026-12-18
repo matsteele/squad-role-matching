@@ -73,7 +73,7 @@ History before 1 Jan 2026, test on 1 Jan to 9 Mar. For each recruiter, rank the 
 | Longest description first | Control | 0.158 | 0.176 | 0.082 | 0.254 |
 
 - The hybrid loses to popularity on "any" for existing roles. Its lead on "strong" rests on 39 recruiters and has not been tested for significance.
-- For all roles it beats popularity, and loses on "any" to a control that only sorts by description length.
+- For all roles it beats popularity, and loses on "any" to a control that only sorts by description length. These numbers do not show that it is better on new roles.
 - Stated preferences do no better than chance on existing roles.
 - Some choices (dropping comp, centering the vectors, training on existing roles) were made after seeing holdout scores, so the hybrid's and semantic's numbers are optimistic until checked on a later window.
 

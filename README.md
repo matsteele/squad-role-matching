@@ -41,17 +41,17 @@ With a key, setup sends the text of 537 roles (title, company, skills, requireme
 
 1. **The app (Part 1).** It opens on Squad's Browse Roles page for one recruiter, with every open role ranked for them.
    - **The match chart** on the left places every open role by the model's score, strongest at the top. Drag its window to choose which roles are listed; it opens on the top five.
-   - **Role cards** show the facts behind each match: similar work, skills, track record, preferences and company. Hover, tap or tab to a fact to see the evidence and mark it right or not right.
+   - **Role cards** show the facts behind each match: similar work, skills, track record, preferences and company. Hover, tap or tab to a fact to see the evidence and answer a yes or no question about it. The answer is stored and does not change the list.
    - **"Add to cart"** collects the roles a recruiter plans to work on, in their own order. It does not affect the ranking, and nothing is submitted.
    - **"Bookmark"** a role, then press "Re-rank with my bookmarks" to count it as part of this recruiter's history.
    - **"Not for me"** takes a reason. It is stored and not used for ranking.
    - **Alerts:** drag the dashed line on the chart and press "Set alert". You can keep several, and each keeps the pins and signal weights it was set with. The bell shows the alerts this recruiter would have had from 8 February to 9 March 2026, replayed from real posting dates with the score on 10 March. Nothing is sent.
    - **Pins** above the cards set a location, work setup or kind of work. Roles that miss a pin stay visible, below those that meet it.
-   - **"Matching Model Settings"** holds the same pins and how much each signal counts. "Back to the model's own weights" resets it. Its second part, "How it performs", shows the test results for the model as it ships, not for the recruiter's own settings.
+   - **"Matching Model Settings"** holds the same pins and how much each signal counts. It can also favor pay, equity or newer roles, which are not in the model and are off by default. "Back to the model's own weights" resets it. Its second part, "How it performs", shows the test results for the model as it ships. They do not cover a recruiter's own settings.
 
    The account menu at the top right switches recruiter. The rest of the top bar and the "All roles" table are a static frame.
 
-   Bookmarks, pins and signal weights change one recruiter's list only. Nothing a recruiter does here reaches training, the offline test or the stored model weights. We have not tested whether any of it leads to better picks.
+   Bookmarks, pins and settings change one recruiter's list only. Nothing a recruiter does here reaches training, the offline test or the stored model weights. We have not tested whether any of it leads to better picks.
 2. **[The next version (Part 2)](docs/next-version.md).** What to build next, what data Squad would need to log, and how to tell whether it works.
 3. **[The design](docs/design.md).** What the data holds, the pipeline and the full evaluation.
 4. **[Decision records](docs/decisions/README.md).** One short record per choice, with the alternatives. It includes ideas that were tested and not adopted.

@@ -1,6 +1,11 @@
 'use client';
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import Box from '@mui/material/Box';
+import ClickAwayListener from '@mui/material/ClickAwayListener';
+import Popper from '@mui/material/Popper';
+import CheckIcon from '@mui/icons-material/Check';
+import ThumbDownOutlinedIcon from '@mui/icons-material/ThumbDownOutlined';
+import ThumbUpOutlinedIcon from '@mui/icons-material/ThumbUpOutlined';
 import StarIcon from '@mui/icons-material/Star';
 import StarBorderIcon from '@mui/icons-material/StarBorder';
 import type { RankedRole } from '@/app/_data/types';
@@ -36,6 +41,15 @@ const quiet = {
   '&[aria-pressed=true]': { bgcolor: PRI_L, color: PRI_D, fontWeight: 600 },
 } as const;
 const card = { bgcolor: '#fff', border: `1px solid ${LINE}`, borderRadius: '16px', mb: 1.5, scrollMarginTop: 16 } as const;
+const flag = {
+  font: 'inherit', fontSize: 13, fontWeight: 600, height: 32, minWidth: { xs: 40, sm: 0 }, px: { xs: 0, sm: 1.25 }, borderRadius: '999px', border: `1px solid ${EDGE}`, bgcolor: '#fff', color: '#161A22', cursor: 'pointer',
+  display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: 0.5, flex: 'none', whiteSpace: 'nowrap',
+  '@media (max-width:599px)': { height: 40 },
+  '&:hover': { bgcolor: '#F6F4FC' }, '&:focus-visible': { outline: `2px solid ${PRI}`, outlineOffset: 2 }, '&:disabled': { opacity: 0.6, cursor: 'default' },
+} as const;
+
+/** Only one fact popover is open at a time. */
+let closeOpenPopover: (() => void) | null = null;
 
 export interface Feedback {
   events: FeedbackEvent[];
@@ -56,13 +70,13 @@ function Chips({ chips }: { chips: NonNullable<Fit['chips']> }) {
 }
 
 export default function RoleRow({
-  role, order, expanded, onToggle, onHover, historyRoles, prefsStated, fb,
+  role, order, flash, onHover, historyRoles, prefsStated, fb,
 }: {
   role: RankedRole;
   /** Number shown on the card: position among roles not passed. */
   order: number;
-  expanded: boolean;
-  onToggle: () => void;
+  /** Outline the card for a moment after the rail sent the recruiter here. */
+  flash: boolean;
   onHover: (id: string | null) => void;
   historyRoles: number;
   prefsStated: boolean;
@@ -79,8 +93,7 @@ export default function RoleRow({
   const saved = [...mine].reverse().find((e) => e.kind === 'save');
   const good = [...mine].reverse().find((e) => e.kind === 'good_match');
   const passed = [...mine].reverse().find((e) => e.kind === 'pass');
-  const fitAll = FIT_GROUPS.map((g) => fitOf(role, g.key, g.label, historyRoles));
-  const strip = fitAll.filter((f) => f.group !== 'company' || (f.level !== null && f.level !== 0));
+  const strip = FIT_GROUPS.map((g) => fitOf(role, g.key, g.label, historyRoles)).filter((f) => f.group !== 'company' || (f.level !== null && f.level !== 0));
 
   const locDetail = role.signals?.preferences?.detail;
   const locStated = (locDetail?.locationsStated as string[] | undefined) ?? [];
@@ -104,53 +117,59 @@ export default function RoleRow({
     );
   }
 
-  const factRow = (f: Fit) => {
-    const ev = [...mine].reverse().find((e) => e.kind === 'fact' && e.factGroup === f.group);
-    const press = (verdict: 'right' | 'not_right') =>
-      run(async () => {
-        if (ev && ev.verdict === verdict) return void (await fb.undo(ev.id));
-        const next = await fb.send({ kind: 'fact', roleId: role.roleId, position: role.rank, factGroup: f.group, verdict });
-        if (next && ev) await fb.undo(ev.id);
-      });
-    return (
-      <Box key={f.group} sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', sm: '150px 1fr auto' }, gap: { xs: 0.5, sm: 1.5 }, py: 1.25, borderTop: `1px solid ${LINE}` }}>
-        <Box component="dt" sx={{ display: 'flex', flexDirection: { xs: 'row', sm: 'column' }, justifyContent: 'space-between', alignItems: { xs: 'center', sm: 'flex-start' }, gap: '3px' }}>
-          <b>{f.label}</b>
-          <Box component="span" sx={{ fontSize: 12, color: INK2, display: 'flex', alignItems: 'center', gap: 0.75 }}>
-            <Mark level={f.level} label={f.label} />{wordOf(f.level)}
-          </Box>
-        </Box>
-        <Box component="dd" sx={{ m: 0, minWidth: 0 }}>
-          <p style={{ margin: 0 }}>{f.text}</p>
-          {f.chips && <Chips chips={f.chips} />}
-        </Box>
-        {f.stated && (
-          <Box role="group" aria-label={`Is this right for you, ${f.label}`} sx={{ display: 'inline-flex', alignItems: 'center', gap: '4px', justifySelf: { sm: 'end' }, alignSelf: 'start' }}>
-            <Box component="button" disabled={busy} aria-pressed={ev?.verdict === 'right'} sx={quiet} onClick={() => press('right')}>✓ Right</Box>
-            <Box component="button" disabled={busy} aria-pressed={ev?.verdict === 'not_right'} sx={quiet} onClick={() => press('not_right')}>✕ Not right</Box>
-            <Box component="span" aria-live="polite" sx={{ color: INK2, fontSize: 12 }}>{ev ? 'Noted' : ''}</Box>
-          </Box>
-        )}
-      </Box>
-    );
-  };
-
   const showFit = historyRoles > 0 || prefsStated;
+  const verdictOf = (g: Fit['group']) => [...mine].reverse().find((e) => e.kind === 'fact' && e.factGroup === g);
+  const press = (f: Fit, verdict: 'right' | 'not_right') => {
+    const ev = verdictOf(f.group);
+    return run(async () => {
+      if (ev && ev.verdict === verdict) return void (await fb.undo(ev.id));
+      const next = await fb.send({ kind: 'fact', roleId: role.roleId, position: role.rank, factGroup: f.group, verdict });
+      if (next && ev) await fb.undo(ev.id);
+    });
+  };
   return (
-    <Box component="article" id={`role-${role.roleId}`} onMouseEnter={() => onHover(role.roleId)} onMouseLeave={() => onHover(null)} sx={card}>
+    <Box component="article" id={`role-${role.roleId}`} onMouseEnter={() => onHover(role.roleId)} onMouseLeave={() => onHover(null)} sx={{ ...card, ...(flash ? { outline: `2px solid ${PRI}`, outlineOffset: 2 } : {}) }}>
       <Box sx={{ display: 'grid', gridTemplateColumns: '28px 1fr', gap: '0 8px', px: 2, pt: 2 }}>
         <Box component="span" sx={{ fontSize: 12, fontWeight: 600, color: INK2, pt: '3px' }}>{order}</Box>
         <Box sx={{ minWidth: 0 }}>
           <Box sx={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: 1 }}>
-            <Box component="h3" sx={{ fontSize: 16, lineHeight: 1.375, fontWeight: 600, m: 0, overflowWrap: 'anywhere', minWidth: 0 }}>{role.title}</Box>
-            <Box
-              component="button" disabled={busy} aria-pressed={!!saved} aria-label={saved ? `Saved: ${role.title}. Press to unsave` : `Save ${role.title}`} title={saved ? 'Saved' : 'Save'}
-              onClick={() => run(async () => (saved ? fb.undo(saved.id) : fb.send({ kind: 'save', roleId: role.roleId, position: role.rank })))}
-              sx={{ flex: 'none', mt: '-4px', width: 32, height: 32, display: 'grid', placeItems: 'center', border: 0, borderRadius: '50%', bgcolor: 'transparent', cursor: 'pointer', color: saved ? STAR : INK2, '&:hover': { bgcolor: '#F6F4FC' }, '&:focus-visible': { outline: `2px solid ${PRI}`, outlineOffset: 1 } }}
-            >
-              {saved ? <StarIcon sx={{ fontSize: 22, color: STAR }} /> : <StarBorderIcon sx={{ fontSize: 22 }} />}
+            <Box component="h3" sx={{ fontSize: 16, lineHeight: 1.375, fontWeight: 600, m: 0, overflowWrap: 'anywhere', minWidth: 0, flex: 1 }}>{role.title}</Box>
+            <Box sx={{ display: 'flex', alignItems: 'center', gap: '4px', flex: 'none', mt: '-4px' }}>
+              <Box
+                component="button" disabled={busy} aria-pressed={!!good} aria-label="Good match" title="Good match"
+                sx={{ ...flag, ...(good ? { bgcolor: PRI, borderColor: PRI, color: '#fff', '&:hover': { bgcolor: PRI_D } } : {}) }}
+                onClick={() => run(async () => (good ? fb.undo(good.id) : fb.send({ kind: 'good_match', roleId: role.roleId, position: role.rank })))}
+              >
+                {good ? <CheckIcon sx={{ fontSize: 18 }} /> : <ThumbUpOutlinedIcon sx={{ fontSize: 18 }} />}
+                <Box component="span" sx={{ display: { xs: 'none', sm: 'inline' } }}>Good match</Box>
+              </Box>
+              <Box
+                component="button" aria-expanded={asking} aria-label="Not for me" title="Not for me" sx={flag}
+                onClick={() => setAsking((x) => !x)}
+              >
+                <ThumbDownOutlinedIcon sx={{ fontSize: 18 }} />
+                <Box component="span" sx={{ display: { xs: 'none', sm: 'inline' } }}>Not for me</Box>
+              </Box>
+              <Box
+                component="button" disabled={busy} aria-pressed={!!saved} aria-label={saved ? `Saved: ${role.title}. Press to unsave` : `Save ${role.title}`} title={saved ? 'Saved' : 'Save'}
+                onClick={() => run(async () => (saved ? fb.undo(saved.id) : fb.send({ kind: 'save', roleId: role.roleId, position: role.rank })))}
+                sx={{ flex: 'none', width: { xs: 40, sm: 32 }, height: { xs: 40, sm: 32 }, display: 'grid', placeItems: 'center', border: 0, borderRadius: '50%', bgcolor: 'transparent', cursor: 'pointer', color: saved ? STAR : INK2, '&:hover': { bgcolor: '#F6F4FC' }, '&:focus-visible': { outline: `2px solid ${PRI}`, outlineOffset: 1 } }}
+              >
+                {saved ? <StarIcon sx={{ fontSize: 22, color: STAR }} /> : <StarBorderIcon sx={{ fontSize: 22 }} />}
+              </Box>
             </Box>
           </Box>
+          {asking && (
+            <Box sx={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 0.75, mt: 0.5, mb: 0.5 }}>
+              <Box component="span" sx={{ color: INK2, mr: 0.25 }}>What is off?</Box>
+              {REASONS.map((r) => (
+                <Box key={r.key} component="button" disabled={busy} sx={{ ...btn, height: 28, px: 1.5, fontWeight: 400 }}
+                  onClick={() => run(async () => { const ok = await fb.send({ kind: 'pass', roleId: role.roleId, position: role.rank, reason: r.key }); if (ok) setAsking(false); })}>
+                  {r.label}
+                </Box>
+              ))}
+            </Box>
+          )}
           <Box component="p" sx={{ m: 0, color: INK2, overflowWrap: 'anywhere' }}>{role.company}{pay ? ` · ${pay}` : ''}</Box>
           <Box component="p" sx={{ m: 0, mt: 0.75, fontWeight: 600, overflowWrap: 'anywhere' }}>
             {role.location ?? 'Location not listed'}
@@ -158,65 +177,93 @@ export default function RoleRow({
             {locStated.length > 0 && (locHit.length > 0
               ? <Box component="span" sx={{ fontWeight: 400, fontSize: 12, color: OK }}> ✓ in your locations ({locHit.join(', ')})</Box>
               : <Box component="span" sx={{ fontWeight: 400, fontSize: 12, color: INK2 }}> not in your stated locations</Box>)}
+            {recent > 0 && (
+              <Box component="span" title="This also affects the order." sx={{ fontWeight: 400, fontSize: 12, color: INK2 }}> · {recent} other {recent === 1 ? 'recruiter' : 'recruiters'} in the last {windowDays} days</Box>
+            )}
           </Box>
         </Box>
       </Box>
 
       {showFit ? (
         <Box
-          component="button"
-          aria-expanded={expanded}
-          aria-label={`Why this role, ${role.title}`}
-          onClick={onToggle}
           sx={{
-            all: 'unset', boxSizing: 'border-box', display: 'grid', gridTemplateColumns: { xs: 'repeat(3, minmax(0, 1fr)) 20px', sm: `repeat(${strip.length}, minmax(0, 1fr)) 20px` },
-            gap: 1, width: '100%', pt: 1.5, pb: 1.5, pl: { xs: 2, sm: '52px' }, pr: 2, cursor: 'pointer', borderRadius: '16px',
-            '&:hover': { bgcolor: '#F9F8FD' }, '&:focus-visible': { outline: `2px solid ${PRI}`, outlineOffset: '-2px' },
+            display: 'grid', gridTemplateColumns: { xs: 'repeat(3, minmax(0, 1fr))', sm: `repeat(${strip.length}, minmax(0, 1fr))` },
+            gap: 1, pt: 1, pb: 1.5, pl: { xs: 1.25, sm: '44px' }, pr: 1.25,
           }}
         >
-          {strip.map((f) => (
-            <Box key={f.group} component="span" sx={{ display: 'flex', flexDirection: 'column', gap: '3px', minWidth: 0 }}>
-              <Mark level={f.level} label={f.label} />
-              <Box component="b" sx={{ fontSize: 12, lineHeight: 1.333, fontWeight: 600 }}>{f.label}</Box>
-              <Box component="span" sx={{ fontSize: 12, lineHeight: 1.333, color: INK2, display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', overflow: 'hidden', overflowWrap: 'anywhere' }}>{f.short}</Box>
-            </Box>
-          ))}
-          <Box component="span" sx={{ alignSelf: 'center', justifySelf: 'end', gridColumn: { xs: 4, sm: 'auto' }, gridRow: { xs: 1, sm: 'auto' }, width: 8, height: 8, borderRight: `2px solid ${INK2}`, borderBottom: `2px solid ${INK2}`, transform: expanded ? 'rotate(-135deg)' : 'rotate(45deg)', mt: expanded ? '4px' : '-4px' }} />
+          {strip.map((f) => <Fact key={f.group} f={f} ev={verdictOf(f.group)} busy={busy} onPress={(v) => press(f, v)} />)}
         </Box>
       ) : <Box sx={{ height: 12 }} />}
-
-      {expanded && showFit && (
-        <Box>
-          <Box component="dl" sx={{ m: 0, px: 2, pl: { xs: 2, sm: '52px' }, pb: 0.5 }}>{fitAll.map(factRow)}</Box>
-          {recent > 0 && (
-            <Box component="p" sx={{ m: 0, py: 1.25, px: 2, pl: { xs: 2, sm: '52px' }, borderTop: `1px solid ${LINE}`, color: INK2, fontSize: 12 }}>
-              {recent} other {recent === 1 ? 'recruiter' : 'recruiters'} picked this up in the last {windowDays} days. This also affects the order.
-            </Box>
-          )}
-        </Box>
-      )}
-
-      <Box sx={{ display: 'flex', gap: 1, px: 2, pl: { xs: 2, sm: '52px' }, pb: asking ? 1 : 2 }}>
-        <Box
-          component="button" disabled={busy} aria-pressed={!!good}
-          sx={{ ...btn, minWidth: 132, justifyContent: 'center', ...(good ? { bgcolor: PRI, borderColor: PRI, color: '#fff', '&:hover': { bgcolor: PRI_D } } : {}) }}
-          onClick={() => run(async () => (good ? fb.undo(good.id) : fb.send({ kind: 'good_match', roleId: role.roleId, position: role.rank })))}
-        >
-          {good ? '✓ Good match' : 'Good match'}
-        </Box>
-        <Box component="button" sx={{ ...btn, minWidth: 132, justifyContent: 'center' }} aria-expanded={asking} onClick={() => setAsking((a) => !a)}>Not for me</Box>
-      </Box>
-      {asking && (
-        <Box sx={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 0.75, px: 2, pl: { xs: 2, sm: '52px' }, pb: 2 }}>
-          <Box component="span" sx={{ color: INK2, mr: 0.25 }}>What is off?</Box>
-          {REASONS.map((r) => (
-            <Box key={r.key} component="button" disabled={busy} sx={{ ...btn, height: 28, px: 1.5, fontWeight: 400 }}
-              onClick={() => run(async () => { const ok = await fb.send({ kind: 'pass', roleId: role.roleId, position: role.rank, reason: r.key }); if (ok) setAsking(false); })}>
-              {r.label}
-            </Box>
-          ))}
-        </Box>
-      )}
     </Box>
+  );
+}
+
+/** One fact in the strip. Pointing at it, focusing it or tapping it opens a popover with the evidence and Right / Not right. */
+function Fact({ f, ev, busy, onPress }: { f: Fit; ev: FeedbackEvent | undefined; busy: boolean; onPress: (v: 'right' | 'not_right') => void }) {
+  const [open, setOpen] = useState(false);
+  const anchor = useRef<HTMLButtonElement | null>(null);
+  const wrap = useRef<HTMLDivElement | null>(null);
+  const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const clear = () => { if (timer.current) clearTimeout(timer.current); timer.current = null; };
+  const close = () => { clear(); setOpen(false); if (closeOpenPopover === close) closeOpenPopover = null; };
+  const show = () => {
+    clear();
+    if (closeOpenPopover && closeOpenPopover !== close) closeOpenPopover();
+    closeOpenPopover = close;
+    setOpen(true);
+  };
+  const later = (fn: () => void, ms: number) => { clear(); timer.current = setTimeout(fn, ms); };
+  useEffect(() => () => { clear(); if (closeOpenPopover === close) closeOpenPopover = null; }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => {
+    if (!open) return;
+    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') { close(); anchor.current?.focus({ preventScroll: true }); } };
+    document.addEventListener('keydown', onKey);
+    return () => document.removeEventListener('keydown', onKey);
+  }, [open]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const notRight = ev?.verdict === 'not_right';
+  const right = ev?.verdict === 'right';
+  return (
+    <ClickAwayListener onClickAway={() => open && close()}>
+      <Box ref={wrap} sx={{ minWidth: 0, position: 'relative' }} onMouseEnter={() => later(show, 150)} onMouseLeave={() => later(close, 200)}
+        onBlur={(e: React.FocusEvent) => { if (!wrap.current?.contains(e.relatedTarget as Node | null)) close(); }}>
+        <Box
+          ref={anchor} component="button" type="button" aria-haspopup="dialog" aria-expanded={open}
+          onFocus={show} onClick={show}
+          sx={{
+            all: 'unset', boxSizing: 'border-box', display: 'flex', flexDirection: 'column', gap: '3px', minWidth: 0, width: '100%', p: '6px 8px', borderRadius: '10px', cursor: 'help',
+            '&:hover, &[aria-expanded=true]': { bgcolor: '#F6F4FC' }, '&:focus-visible': { outline: `2px solid ${PRI}`, outlineOffset: -2 },
+          }}
+        >
+          <Mark level={f.level} label={f.label} />
+          <Box component="b" sx={{ fontSize: 12, lineHeight: 1.333, fontWeight: 600 }}>
+            {f.label}
+            {right && <Box component="span" aria-label="you marked this right" role="img" sx={{ ml: 0.5, color: OK }}>✓</Box>}
+            {notRight && <Box component="span" role="img" aria-label="you marked this not right" sx={{ ml: 0.5, color: '#B3261E' }}>✕</Box>}
+          </Box>
+          <Box component="span" sx={{ fontSize: 12, lineHeight: 1.333, color: INK2, display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', overflow: 'hidden', overflowWrap: 'anywhere', textDecoration: notRight ? 'line-through' : 'none' }}>{f.short}</Box>
+        </Box>
+        <Popper
+          open={open} anchorEl={anchor.current} placement="bottom-start" disablePortal style={{ zIndex: 5 }}
+          modifiers={[{ name: 'flip', enabled: true }, { name: 'preventOverflow', options: { padding: 8, boundary: 'viewport', altAxis: true } }]}
+          popperOptions={{ strategy: 'fixed' }}
+        >
+          <Box role="dialog" aria-label={`${f.label}: ${wordOf(f.level)}`} sx={{ width: 'min(300px, calc(100vw - 16px))', bgcolor: '#fff', border: `1px solid ${LINE}`, borderRadius: '12px', boxShadow: '0 8px 24px rgba(22,26,34,0.16)', p: 1.5, mt: '2px', fontSize: 14 }}>
+            <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.75, fontSize: 12, color: INK2, mb: 0.5 }}>
+              <b style={{ color: '#161A22', fontSize: 14 }}>{f.label}</b><Mark level={f.level} label={f.label} />{wordOf(f.level)}
+            </Box>
+            <p style={{ margin: 0 }}>{f.text}</p>
+            {f.chips && <Chips chips={f.chips} />}
+            {f.stated && (
+              <Box role="group" aria-label={`Is this right for you, ${f.label}`} sx={{ display: 'flex', alignItems: 'center', gap: '4px', mt: 1 }}>
+                <Box component="button" type="button" disabled={busy} aria-pressed={right} sx={quiet} onClick={() => onPress('right')}>✓ Right</Box>
+                <Box component="button" type="button" disabled={busy} aria-pressed={notRight} sx={quiet} onClick={() => onPress('not_right')}>✕ Not right</Box>
+                <Box component="span" aria-live="polite" sx={{ color: INK2, fontSize: 12 }}>{ev ? 'Noted' : ''}</Box>
+              </Box>
+            )}
+          </Box>
+        </Popper>
+      </Box>
+    </ClickAwayListener>
   );
 }

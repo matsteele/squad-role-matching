@@ -39,3 +39,9 @@ yarn-error.log*
 # typescript
 *.tsbuildinfo
 next-env.d.ts
+
+# local data: the Squad dump is shared privately, never commit it
+/data/
+# personal planning and orchestration stays off GitHub
+/.planning/
+!.env.example

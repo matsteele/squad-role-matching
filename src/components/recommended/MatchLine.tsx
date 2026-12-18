@@ -130,14 +130,16 @@ export default function MatchLine({
     };
     const build = (big: number, gap: number) => {
       const placed: Placed[] = [];
-      for (const dd of ordered) {
+      // Numbered circles choose first, so they keep clear of each other; dots fill the space that is left.
+      for (const dd of [...ordered.filter((r) => r.order !== null && !r.passed), ...ordered.filter((r) => r.order === null || r.passed)]) {
         const kind: Placed['kind'] = dd.passed ? 'hollow' : dd.order !== null ? 'num' : 'dot';
         const d = kind === 'dot' ? DOT : big;
         const along = dOf(dd.score);
-        // Dots that would overlap stack sideways, away from the axis; position along it is the data.
-        let off = 0;
-        for (const p of placed) if (Math.abs(p.along - along) < (p.d + d) / 2 + 1) off = Math.max(off, p.off + p.d + gap);
-        placed.push({ ...dd, along, off, d, kind });
+        // Position along the axis is the data. Sideways, take the free place nearest the axis: on it, or just touching a neighbour.
+        const near = placed.filter((p) => Math.abs(p.along - along) < (p.d + d) / 2 + gap);
+        const free = (off: number) => near.every((p) => Math.hypot(p.along - along, p.off + p.d / 2 - off - d / 2) >= (p.d + d) / 2 + gap - 0.01);
+        const spots = [0, ...near.map((p) => p.off + p.d / 2 - d / 2 + Math.sqrt(((p.d + d) / 2 + gap) ** 2 - (p.along - along) ** 2))].filter((o) => o >= 0).sort((a, b) => a - b);
+        placed.push({ ...dd, along, off: spots.find(free) ?? spots[spots.length - 1], d, kind });
       }
       return placed;
     };
@@ -236,22 +238,7 @@ export default function MatchLine({
 
   const { placed } = layout;
   const font = 12;
-  // Horizontal only: the first numbered role is labelled below the line when a free vertical leader exists.
-  const labels: { p: Placed; text: string; x0: number; row: number }[] = [];
-  if (!vertical) {
-    const first = placed.find((p) => p.kind === 'num' && p.order === 1);
-    if (first && first.off <= 4) {
-      const x = pt(first).x;
-      const text = cut(first.title);
-      const w = text.length * 6.4 + 6;
-      const x0 = x + w > width - 8 ? x + 4 - w : x - 4;
-      if (x0 >= 4) labels.push({ p: first, text, x0, row: 0 });
-    }
-  }
-    // The window's grips hang below the line, so the texts under it move down.
-  const DROP = range && !vertical ? 16 : 0;
-  const rowY = (r: number) => lineY + 22 + DROP + r * 16;
-  const axisY = lineY + 22 + DROP + (labels.length ? 1 : 0) * 16 + 4;
+  const axisY = lineY + 42; // below the window's grips
   const H = vertical ? height : axisY + 8;
   const nums = placed.filter((p) => p.kind === 'num').sort((a, b) => (a.order ?? 0) - (b.order ?? 0));
   const R = 11;
@@ -326,12 +313,6 @@ export default function MatchLine({
           {axisParts.map((a, i) => <line key={i} {...a} stroke={LINE} strokeWidth={1.5} strokeLinecap="round" />)}
           {brk && brk.map((c, i) => (
             <line key={i} x1={c.x - (vertical ? 5 : 2)} y1={c.y + (vertical ? 2 : 5)} x2={c.x + (vertical ? 5 : 2)} y2={c.y - (vertical ? 2 : 5)} stroke={INK2} strokeWidth={1.25} strokeLinecap="round" />
-          ))}
-          {labels.map(({ p, text, x0, row }) => (
-            <g key={p.roleId} aria-hidden="true">
-              <line x1={pt(p).x} x2={pt(p).x} y1={lineY} y2={rowY(row) - font + 2} stroke={LINE} strokeWidth={1} />
-              <text x={x0} y={rowY(row)} fontSize={font} fill="#161A22">{text}</text>
-            </g>
           ))}
           {level && (
             <g aria-hidden="true" style={{ pointerEvents: 'none' }}>

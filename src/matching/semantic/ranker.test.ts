@@ -39,7 +39,7 @@ describe('semantic ranker', () => {
     const y = out.find((s) => s.roleId === 'y')!;
     expect(y.reasons[0].text).toMatch(/^Similar to Designer \(similarity \d\.\d\d\), which you submitted to$/);
     expect(y.reasons[0].kind).toBe('similar_past_role');
-    expect(out.find((s) => s.roleId === 'nov')!.score).toBe(0);
+    expect(out.find((s) => s.roleId === 'nov')!.score).toBe(-1); // no vector ranks last for a recruiter with history
   });
   it('cold start: zeros and no reasons', async () => {
     const out = await make([]).rank('r1', { asOf, candidateRoleIds: ['x', 'y'] });
@@ -47,9 +47,9 @@ describe('semantic ranker', () => {
     expect(out.every((s) => s.reasons.length === 0)).toBe(true);
     expect(out.map((s) => s.roleId)).toEqual(['x', 'y']);
   });
-  it('missing vector scores 0, not NaN', async () => {
+  it('missing vector scores -1 (last), not NaN', async () => {
     const out = await make([hist('a', true, 0)], 'blend').rank('r1', { asOf, candidateRoleIds: ['nov'] });
-    expect(out[0].score).toBe(0);
+    expect(out[0].score).toBe(-1);
     expect(Number.isNaN(out[0].score)).toBe(false);
   });
 });

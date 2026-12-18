@@ -24,8 +24,11 @@ export function createSemanticRanker(opts: SemanticRankerOpts = {}): Ranker {
       const [index, meta] = await Promise.all([getIndex(ctx.asOf), getMeta()]);
       const scored = ctx.candidateRoleIds.map((roleId, order): ScoredRole & { order: number } => {
         const f = index.features(recruiterId, roleId);
-        const c = f.centroidSim ?? 0;
-        const n = f.nearestSim ?? 0;
+        // Centered cosines can be negative, so a role with no vector (3 of 540) ranks last (-1) for a recruiter
+        // with history; a recruiter with no history gets 0 everywhere.
+        const missing = f.nPastRoles > 0 ? -1 : 0;
+        const c = f.centroidSim ?? missing;
+        const n = f.nearestSim ?? missing;
         const score = mode === 'centroid' ? c : mode === 'nearest' ? n : (c + n) / 2;
         const reasons: Reason[] = [];
         if (score > 0 && f.nearestRoleId) {

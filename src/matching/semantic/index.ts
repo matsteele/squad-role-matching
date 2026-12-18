@@ -45,6 +45,10 @@ export interface SemanticIndex {
 
 export interface SemanticOpts {
   weightOf?: (p: PairHistory) => number;
+  /** Subtract the mean role vector and renormalize before scoring (default false here, true in loadSemanticIndex).
+   *  All role embeddings share a large common component; without centering, a broad recruiter's centroid sits near
+   *  the corpus mean and rewards generic roles (semantic fell below random on the 245-role holdout). */
+  center?: boolean;
 }
 
 const EPS = 1e-9;
@@ -65,6 +69,33 @@ interface Profile {
 }
 
 /** Pure builder: no I/O. `history` must already be strictly before asOf (loadHistoryBefore guarantees it). */
+const centeredCache = new WeakMap<Map<RoleId, Float32Array>, Map<RoleId, Float32Array>>();
+
+/** Mean-center and renormalize role vectors. Cached per input map, so one pass per process. */
+export function centerVectors(vectors: Map<RoleId, Float32Array>): Map<RoleId, Float32Array> {
+  const hit = centeredCache.get(vectors);
+  if (hit) return hit;
+  const first = vectors.values().next().value;
+  if (!first) return vectors;
+  const dim = first.length;
+  const mu = new Float64Array(dim);
+  for (const v of vectors.values()) for (let i = 0; i < dim; i++) mu[i] += v[i] / vectors.size;
+  const out = new Map<RoleId, Float32Array>();
+  for (const [id, v] of vectors) {
+    const c = new Float32Array(dim);
+    let n = 0;
+    for (let i = 0; i < dim; i++) {
+      c[i] = v[i] - mu[i];
+      n += c[i] * c[i];
+    }
+    n = Math.sqrt(n) || 1;
+    for (let i = 0; i < dim; i++) c[i] /= n;
+    out.set(id, c);
+  }
+  centeredCache.set(vectors, out);
+  return out;
+}
+
 export function buildSemanticIndex(
   asOf: Date,
   history: PairHistory[],
@@ -72,6 +103,7 @@ export function buildSemanticIndex(
   opts: SemanticOpts = {},
 ): SemanticIndex {
   const weightOf = opts.weightOf ?? defaultWeightOf;
+  if (opts.center) vectors = centerVectors(vectors);
   const byRec = new Map<RecruiterId, PastRole[]>();
   for (const h of history) {
     const role: PastRole = {
@@ -185,7 +217,7 @@ export function loadSemanticIndex(
       opts.history ?? loadHistoryBefore(asOf),
       opts.vectors ?? loadRoleVectors(),
     ]);
-    return buildSemanticIndex(asOf, history, vectors, { weightOf: opts.weightOf });
+    return buildSemanticIndex(asOf, history, vectors, { weightOf: opts.weightOf, center: opts.center ?? true });
   })();
   if (!injected) {
     memo.set(key, p);

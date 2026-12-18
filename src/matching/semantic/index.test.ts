@@ -75,3 +75,20 @@ describe('features', () => {
     expect(withMissing.features('r1', 'c').nPastRoles).toBe(1);
   });
 });
+
+describe('centerVectors', () => {
+  it('returns unit vectors and caches per input map', async () => {
+    const { centerVectors } = await import('./index');
+    const m = new Map<string, Float32Array>([
+      ['a', Float32Array.from([1, 0, 0])],
+      ['b', Float32Array.from([0, 1, 0])],
+      ['c', Float32Array.from([0.6, 0.8, 0])],
+    ]);
+    const c = centerVectors(m);
+    for (const v of c.values()) {
+      expect(Math.hypot(...v)).toBeCloseTo(1, 5);
+    }
+    expect(centerVectors(m)).toBe(c);
+    expect(c.size).toBe(3);
+  });
+});

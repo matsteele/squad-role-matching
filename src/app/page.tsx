@@ -150,7 +150,7 @@ function Matcher() {
     [ranked, selected, all],
   );
   const fb = useFeedback(selected?.id ?? null, list);
-  const pinned = false; // set from the recruiter's pins once that branch is merged
+  const pinned = (ranked?.pins?.length ?? 0) > 0;
   const alerts = useAlerts({ recruiterId: selected?.id ?? null, roles: all, asOf: ranked?.asOf ?? null, fb, pinned });
   const passedIds = useMemo(() => new Set(fb.events.filter((e) => e.kind === 'pass' && e.roleId).map((e) => e.roleId as string)), [fb.events]);
   const [goTo, setGoTo] = useState<{ roleId: string; n: number } | null>(null);

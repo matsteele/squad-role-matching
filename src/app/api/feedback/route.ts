@@ -2,12 +2,15 @@ import { NextResponse } from 'next/server';
 import { sql } from '@/matching/db';
 import { getRecruiter } from '@/app/_data/recruiters';
 import type { ApiError } from '@/app/_data/types';
+import { canonicalPin } from '@/app/_data/pins';
+import { pinsFor } from '@/app/_data/feedback';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
 
-// Append-only validation signals. Only good_match is read for ranking (by /api/rank, passed to the hybrid ranker); the rest is stored.
-const KINDS = ['shown', 'save', 'pass', 'fact', 'undo', 'good_match', 'alert_level'] as const;
+// Append-only validation signals. Only good_match and pin are read for ranking (by /api/rank, passed to the hybrid ranker); the rest is stored.
+const KINDS = ['shown', 'save', 'pass', 'fact', 'undo', 'good_match', 'pin', 'alert_level'] as const;
+const PIN_GROUPS = ['location', 'setup', 'function'] as const;
 const REASONS = ['wrong_kind', 'pay', 'client', 'crowded', 'no_candidates'] as const;
 const GROUPS = ['semantic', 'skills', 'company', 'track_record', 'preferences', 'popularity', 'comp', 'saved'] as const;
 const VERDICTS = ['right', 'not_right'] as const;
@@ -25,6 +28,9 @@ export interface FeedbackEvent {
   verdict: string | null;
   /** alert_level only: the score the alert line sits at; null = back to the suggested level. */
   level: number | null;
+  /** Pin rows only. */
+  pinGroup?: string | null;
+  pinValue?: string | null;
 }
 
 class Bad extends Error {}
@@ -47,10 +53,11 @@ const pos = (v: unknown) => {
 interface Row {
   listId: string; roleId: string | null; kind: (typeof KINDS)[number]; position: number | null; ranker: string | null;
   asOf: string | null; reason: string | null; factGroup: string | null; verdict: string | null; undoes: number | null; level: number | null;
+  pinGroup: (typeof PIN_GROUPS)[number] | null; pinValue: string | null;
 }
 
 function parseOne(b: Record<string, unknown>, kind: (typeof KINDS)[number], listId: string): Row {
-  const row: Row = { listId, roleId: null, kind, position: pos(b.position), ranker: null, asOf: null, reason: null, factGroup: null, verdict: null, undoes: null, level: null };
+  const row: Row = { listId, roleId: null, kind, position: pos(b.position), ranker: null, asOf: null, reason: null, factGroup: null, verdict: null, undoes: null, level: null, pinGroup: null, pinValue: null };
   if (b.ranker !== undefined && b.ranker !== null) row.ranker = str(b.ranker, 'ranker');
   if (b.asOf !== undefined && b.asOf !== null) {
     if (typeof b.asOf !== 'string' || !/^\d{4}-\d{2}-\d{2}/.test(b.asOf)) throw new Bad('Invalid asOf');
@@ -60,7 +67,11 @@ function parseOne(b: Record<string, unknown>, kind: (typeof KINDS)[number], list
     if (b.level !== null && (typeof b.level !== 'number' || !Number.isFinite(b.level))) throw new Bad('Invalid level');
     row.level = b.level as number | null;
   }
-  if (kind !== 'undo' && kind !== 'alert_level') row.roleId = str(b.roleId, 'roleId');
+  if (kind !== 'undo' && kind !== 'pin' && kind !== 'alert_level') row.roleId = str(b.roleId, 'roleId');
+  if (kind === 'pin') {
+    row.pinGroup = oneOf(b.pinGroup, PIN_GROUPS, 'pinGroup');
+    row.pinValue = str(b.pinValue, 'pinValue');
+  }
   if (kind === 'pass') row.reason = oneOf(b.reason, REASONS, 'reason');
   if (kind === 'fact') {
     row.factGroup = oneOf(b.factGroup, GROUPS, 'factGroup');
@@ -108,6 +119,24 @@ export async function POST(req: Request) {
       const missing = roleIds.find((id) => !have.has(id));
       if (missing) throw new Bad(`Unknown role: ${missing}`);
     }
+    let existingPin: number | null = null;
+    if (kind === 'pin') {
+      // The value must mean something for the group (a bad value is a 400); it is stored in its canonical form.
+      const r = rows[0];
+      const value = await canonicalPin(recruiterId, r.pinGroup!, r.pinValue!);
+      if (!value) throw new Bad('Invalid pinValue');
+      r.pinValue = value;
+      // Pinning what is already pinned changes nothing: answer with the row that holds it.
+      if ((await pinsFor(recruiterId)).some((p) => p.group === r.pinGroup && p.value === value)) {
+        const [e] = await sql<{ id: string }[]>`
+          select e.id from matching.recommendation_event e
+          where e.recruiter_id = ${recruiterId} and e.kind = 'pin' and e.pin_group = ${r.pinGroup} and e.pin_value = ${value}
+            and not exists (select 1 from matching.recommendation_event u where u.undoes = e.id)
+          order by e.id desc limit 1`;
+        existingPin = Number(e.id);
+      }
+    }
+    if (existingPin !== null) return NextResponse.json({ id: existingPin });
     const undoes = rows[0].undoes;
     if (undoes !== null) {
       const t = await sql`select 1 from matching.recommendation_event where id = ${undoes} and recruiter_id = ${recruiterId} and kind <> 'undo' and kind <> 'shown'`;
@@ -119,8 +148,8 @@ export async function POST(req: Request) {
       for (const r of rows) {
         const [{ id }] = await tx<{ id: string }[]>`
           insert into matching.recommendation_event
-            (list_id, recruiter_id, role_id, kind, position, ranker, as_of, reason, fact_group, verdict, undoes, level)
-          values (${r.listId}, ${recruiterId}, ${r.roleId}, ${r.kind}, ${r.position}, ${r.ranker}, ${r.asOf}, ${r.reason}, ${r.factGroup}, ${r.verdict}, ${r.undoes}, ${r.level})
+            (list_id, recruiter_id, role_id, kind, position, ranker, as_of, reason, fact_group, verdict, undoes, level, pin_group, pin_value)
+          values (${r.listId}, ${recruiterId}, ${r.roleId}, ${r.kind}, ${r.position}, ${r.ranker}, ${r.asOf}, ${r.reason}, ${r.factGroup}, ${r.verdict}, ${r.undoes}, ${r.level}, ${r.pinGroup}, ${r.pinValue})
           returning id`;
         ids.push(Number(id));
       }
@@ -137,9 +166,9 @@ export async function GET(req: Request) {
   const recruiterId = new URL(req.url).searchParams.get('recruiter');
   if (!recruiterId) return err('Missing query parameter: recruiter', 400);
   const rows = await sql<
-    { id: string; at: Date; list_id: string; role_id: string | null; kind: FeedbackEvent['kind']; position: number | null; reason: string | null; fact_group: string | null; verdict: string | null; level: number | null }[]
+    { id: string; at: Date; list_id: string; role_id: string | null; kind: FeedbackEvent['kind']; position: number | null; reason: string | null; fact_group: string | null; verdict: string | null; level: number | null; pin_group: string | null; pin_value: string | null }[]
   >`
-    select e.id, e.at, e.list_id, e.role_id, e.kind, e.position, e.reason, e.fact_group, e.verdict, e.level
+    select e.id, e.at, e.list_id, e.role_id, e.kind, e.position, e.reason, e.fact_group, e.verdict, e.level, e.pin_group, e.pin_value
     from matching.recommendation_event e
     where e.recruiter_id = ${recruiterId}
       and e.kind not in ('shown', 'undo')
@@ -148,7 +177,7 @@ export async function GET(req: Request) {
     order by e.id`;
   const events: FeedbackEvent[] = rows.map((r) => ({
     id: Number(r.id), at: r.at.toISOString(), listId: r.list_id, roleId: r.role_id, kind: r.kind,
-    position: r.position, reason: r.reason, factGroup: r.fact_group, verdict: r.verdict, level: r.level,
+    position: r.position, reason: r.reason, factGroup: r.fact_group, verdict: r.verdict, level: r.level, pinGroup: r.pin_group, pinValue: r.pin_value,
   }));
   return NextResponse.json({ events });
 }

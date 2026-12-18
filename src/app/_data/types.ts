@@ -1,0 +1,89 @@
+// Response shapes for the demo UI's API routes. The seam between the data layer
+// (src/app/_data, src/app/api) and the page (src/app/page.tsx, src/components).
+import type { Reason } from '@/matching/types';
+
+export type { Reason };
+
+export interface RecruiterPreferences {
+  /** User.rolePreferences, e.g. Tech, Non-tech. */
+  roleTypes: string[];
+  /** User.locationPreference, e.g. USA, Europe, Remote. */
+  locations: string[];
+  /** User.otherPreferences, e.g. Backend, Web3. */
+  functions: string[];
+  /** User.recruiterPreference free text. */
+  freeText: string | null;
+}
+
+export interface RecruiterSummary {
+  id: string;
+  name: string;
+  /** Distinct roles the recruiter submitted to (AI workflow excluded), before asOf. */
+  historyRoles: number;
+  savedRoles: number;
+  preferences: RecruiterPreferences;
+}
+
+export interface PastRole {
+  roleId: string;
+  title: string;
+  company: string;
+  /** ISO date of first submission (worked) or save (saved). */
+  at: string;
+  submitted?: number;
+  reachedClient?: number;
+  interviewed?: number;
+}
+
+export interface RecruiterDetail extends RecruiterSummary {
+  /** Point in time the history is cut at (ISO date). */
+  asOf: string;
+  /** Most recent first, at most 20. */
+  worked: PastRole[];
+  /** Most recent first, at most 20. */
+  saved: PastRole[];
+}
+
+export interface RoleCard {
+  roleId: string;
+  title: string;
+  company: string;
+  /** Role.comp free text. */
+  compText: string | null;
+  /** Role.maxCompensation parsed to a number, USD. */
+  maxComp: number | null;
+  /** Role.requiredLocation. */
+  location: string | null;
+  /** Role.roleType: Remote, Hybrid, In-person, or a comma list. */
+  workArrangement: string | null;
+  /** Role.rolePriority. */
+  priority: string | null;
+  savedByRecruiter: boolean;
+}
+
+export interface RankedRole extends RoleCard {
+  rank: number;
+  score: number;
+  /** Top three by contribution. */
+  reasons: Reason[];
+}
+
+export interface RankResponse {
+  ranker: string;
+  asOf: string;
+  /** Number of candidate roles ranked. */
+  candidates: number;
+  results: RankedRole[];
+  ms: number;
+}
+
+export interface RankerInfo {
+  name: string;
+  label: string;
+  stub: boolean;
+}
+
+/** Body of every non-2xx API response. Unknown ranker -> 400, unknown recruiter -> 404. */
+export interface ApiError {
+  error: string;
+}

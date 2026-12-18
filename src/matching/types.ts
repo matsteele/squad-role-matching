@@ -11,7 +11,8 @@ export type ReasonKind =
   | 'skill_overlap'
   | 'company'
   | 'track_record'
-  | 'priority';
+  | 'priority'
+  | 'popularity';
 
 export interface Reason {
   kind: ReasonKind;

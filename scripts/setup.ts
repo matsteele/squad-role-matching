@@ -5,7 +5,7 @@
 // Squad's tables in `public` are only read. Everything this writes goes in the `matching` schema.
 
 import { spawn, spawnSync } from 'node:child_process';
-import { copyFileSync, createReadStream, existsSync, readFileSync, statSync } from 'node:fs';
+import { copyFileSync, createReadStream, existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { resolve } from 'node:path';
 import { Transform } from 'node:stream';
@@ -189,11 +189,12 @@ async function main() {
       info('restored');
     }
 
-    step('3. Recruiter history (matching.interaction)');
-    await runSql(db, 'db/interaction.sql');
-    await runSql(db, 'db/model_weights.sql');
+    step('3. Derived tables (matching schema)');
+    // role_embedding.sql is left to scripts/embed.ts: step 4 depends on whether that table exists.
+    const files = readdirSync('db').filter((f) => f.endsWith('.sql') && f !== 'role_embedding.sql').sort();
+    for (const f of files) await runSql(db, `db/${f}`);
     const [{ n }] = await db<{ n: number }[]>`select count(*)::int as n from matching.interaction`;
-    info(`${n} recruiter and role pairs`);
+    info(`${files.join(', ')}: ${n} recruiter and role pairs`);
 
     step('4. Role embeddings');
     const hasKey = !!process.env.OPENAI_API_KEY;

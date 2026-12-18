@@ -24,7 +24,7 @@ Recall@10, strong / any, holdout 1 Jan to 9 Mar 2026, Squad's own roles excluded
 | --- | --- | --- |
 | Hybrid loses to popularity on "any", leads on "strong" | 0.270 against 0.378; 0.202 against 0.175, 39 recruiters, significance untested | Popularity is the base. Fit reorders it. |
 | Description length beats every ranker on all roles, "any" | 0.254 against hybrid 0.160 | Controls join the gate. |
-| Another recruiter's history does about as well on existing roles | Semantic 0.166 / 0.181, shuffles 0.138 / 0.147 | Fit shows only where new roles are included (proposal C). |
+| Another recruiter's history does about as well on existing roles | Semantic 0.166 / 0.181, shuffles 0.138 / 0.147 | Similarity beats shuffled profiles only where new roles are included. Proposal C tests it. |
 | No table records a role view | 28 public tables | Log exposure first. |
 
 ## 3. Requirements

@@ -16,7 +16,7 @@ R@10 / NDCG@10 on the holdout (1 Jan to 9 Mar 2026), `npm run eval`.
 
 **Plainly:** the hybrid beats semantic-only on both labels and edges popularity on the strong label, but **loses to popularity on "any"**. The strong lead rests on 39 recruiters and has not been tested for significance.
 
-On the all-roles table (295 roles, 483 of 742 positives on roles created after 1 Jan) it beats popularity, 0.148 strong and 0.160 any against 0.074 and 0.115. Ranking by description length alone scores 0.082 strong and 0.254 any there, so the hybrid does not lead that table on "any".
+On the all-roles table (295 roles, 483 of 742 positives on roles created after 1 Jan) it beats popularity, 0.148 strong and 0.160 any against 0.074 and 0.115. Ranking by description length alone scores 0.082 strong and 0.254 any there, so the hybrid does not lead that table on "any", and the table is not evidence of personal fit. Description text is as of the dump, so longer text may simply mark roles that became active in the test window.
 
 ## What changed since the first version
 

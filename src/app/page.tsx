@@ -12,6 +12,7 @@ import { useTheme } from '@mui/material/styles';
 import useMediaQuery from '@mui/material/useMediaQuery';
 import type {
   ApiError,
+  PerformanceResponse,
   RankResponse,
   RankerInfo,
   RecruiterDetail,
@@ -24,6 +25,7 @@ import Skeleton from '@mui/material/Skeleton';
 import { CompareSelect, RankerSelect } from '@/components/RankerSelect';
 import RecruiterContext from '@/components/RecruiterContext';
 import RecruiterPicker from '@/components/RecruiterPicker';
+import PerformanceTab, { type PerformanceState } from '@/components/performance/PerformanceTab';
 
 async function getJson<T>(url: string, signal?: AbortSignal): Promise<T> {
   const res = await fetch(url, { signal });
@@ -57,6 +59,9 @@ function Matcher() {
   const [colA, setColA] = useState<Column>(emptyColumn);
   const [colB, setColB] = useState<Column>(emptyColumn);
   const [tab, setTab] = useState(0);
+  const [view, setView] = useState<'recommendations' | 'performance'>('recommendations');
+  const [perf, setPerf] = useState<PerformanceState>({ data: null, loading: false, error: null });
+  const [perfNonce, setPerfNonce] = useState(0);
   const [nonce, setNonce] = useState({ list: 0, detail: 0, a: 0, b: 0 });
   const bump = (k: keyof typeof nonce) => setNonce((n) => ({ ...n, [k]: n[k] + 1 }));
 
@@ -66,6 +71,7 @@ function Matcher() {
     setRecruiterId(q.get('recruiter') ?? '');
     setRanker(q.get('ranker') ?? '');
     setCompare(q.get('compare') ?? '');
+    if (q.get('tab') === 'performance') setView('performance');
     setUrlRead(true);
   }, []);
 
@@ -113,9 +119,24 @@ function Matcher() {
     // Keep the requested compare in the URL until the ranker list has loaded and can validate it.
     const c = rankers.length === 0 ? compare : compareName;
     if (c) q.set('compare', c);
+    if (view === 'performance') q.set('tab', 'performance');
     const s = q.toString();
     window.history.replaceState(null, '', s ? `?${s}` : window.location.pathname);
-  }, [recruiterId, ranker, compare, compareName, rankers.length, urlRead]);
+  }, [recruiterId, ranker, compare, compareName, rankers.length, urlRead, view]);
+
+  // The performance results are fetched when that tab is first opened, then kept.
+  useEffect(() => {
+    if (view !== 'performance' || perf.data) return;
+    const ac = new AbortController();
+    setPerf({ data: null, loading: true, error: null });
+    getJson<PerformanceResponse>('/api/performance', ac.signal)
+      .then((data) => setPerf({ data, loading: false, error: null }))
+      .catch((e) => {
+        if (!isAbort(e)) setPerf({ data: null, loading: false, error: errMsg(e) });
+      });
+    return () => ac.abort();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [view, perfNonce]);
 
   // Recruiter detail.
   useEffect(() => {
@@ -324,6 +345,7 @@ function Matcher() {
           <Typography variant="h6" component="h1" sx={{ display: { xs: 'none', md: 'block' }, mr: 1, whiteSpace: 'nowrap' }}>
             Role recommendations
           </Typography>
+          {view === 'recommendations' && (
           <RecruiterPicker
             recruiters={recruiters}
             value={selected}
@@ -333,7 +355,8 @@ function Matcher() {
               setRecruiterId(r?.id ?? '');
             }}
           />
-          {rankers.length > 0 && (
+          )}
+          {view === 'recommendations' && rankers.length > 0 && (
             <Stack direction="row" spacing={1.5}>
               <RankerSelect rankers={rankers} value={ranker} onChange={setRanker} />
               {canCompare && (
@@ -342,9 +365,22 @@ function Matcher() {
             </Stack>
           )}
         </Stack>
+        <Tabs
+          value={view === 'performance' ? 1 : 0}
+          onChange={(_, v) => setView(v === 1 ? 'performance' : 'recommendations')}
+          variant="fullWidth"
+          sx={{ borderBottom: 0, mt: 0.5, '@media (min-width:900px)': { '& .MuiTabs-flexContainer': { justifyContent: 'flex-start' } } }}
+        >
+          <Tab label="Recommendations" sx={{ flex: { md: '0 0 auto' } }} />
+          <Tab label="How it performs" sx={{ flex: { md: '0 0 auto' } }} />
+        </Tabs>
       </Container>
     </Box>
     <Container maxWidth="xl" sx={{ px: { xs: 2, md: 3 }, pt: 3, pb: 3 }}>
+      {view === 'performance' ? (
+        <PerformanceTab state={perf} onRetry={() => setPerfNonce((n) => n + 1)} />
+      ) : (
+      <>
       {recruitersState.error && (
         <Alert severity="error" sx={{ mb: 2 }} action={<Button size="small" onClick={() => bump('list')}>Retry</Button>}>
           {recruitersState.error}
@@ -369,6 +405,8 @@ function Matcher() {
           {contextNode}
           {results}
         </Stack>
+      )}
+      </>
       )}
     </Container>
     </>

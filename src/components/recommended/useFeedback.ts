@@ -45,6 +45,8 @@ export function useFeedback(
 ) {
   const [events, setEvents] = useState<FeedbackEvent[]>([]);
   const [error, setError] = useState<string | null>(null);
+  /** Recruiter whose stored answers have arrived (or failed to). */
+  const [loadedFor, setLoadedFor] = useState<string | null>(null);
   const listId = useRef<{ recruiterId: string; key: string; id: string } | null>(null);
   const seen = useRef<{ listId: string; roles: Set<string> }>({ listId: '', roles: new Set() });
 
@@ -55,8 +57,11 @@ export function useFeedback(
       if (!res.ok) throw new Error(`Could not load your saved answers (${res.status})`);
       setEvents(((await res.json()) as { events: FeedbackEvent[] }).events);
       setError(null);
+      setLoadedFor(recruiterId);
     } catch (e) {
-      if (!(e instanceof DOMException && e.name === 'AbortError')) setError(e instanceof Error ? e.message : 'Could not load');
+      if (e instanceof DOMException && e.name === 'AbortError') return;
+      setError(e instanceof Error ? e.message : 'Could not load');
+      setLoadedFor(recruiterId);
     }
   }, [recruiterId]);
 
@@ -120,5 +125,5 @@ export function useFeedback(
     }
   }, [recruiterId]);
 
-  return { events, error, send, undo, markShown, reload: () => load() };
+  return { events, loaded: !!recruiterId && loadedFor === recruiterId, error, send, undo, markShown, reload: () => load() };
 }

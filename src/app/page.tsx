@@ -262,7 +262,7 @@ function Matcher() {
           ranking={rec}
           fb={fb}
           pinBar={pinBar}
-          settings={<PinBar {...pinBar} />}
+          settings={<PinBar {...pinBar} ready={fb.loaded} />}
           level={level}
           goTo={goTo}
           onRetry={() => bump('rec')}

@@ -27,6 +27,8 @@ export interface PinBarProps {
   pinned: Pin[];
   onPin: (pin: Pin) => void;
   onUnpin: (pin: Pin) => void;
+  /** False until the stored pins are known. The buttons keep their space but stay hidden, so they cannot move under the pointer. */
+  ready: boolean;
 }
 
 /** "Location", "Location: New York", "Location: New York +2". */
@@ -91,9 +93,9 @@ function GroupMenu({ group, label, options, pinned, onPin, onUnpin }: {
 }
 
 /** The three pin lists and "Clear all". Items of the controls row; the page owns the requests. */
-export default function PinBar({ options, pinned, onPin, onUnpin }: PinBarProps) {
+export default function PinBar({ options, pinned, onPin, onUnpin, ready }: PinBarProps) {
   return (
-    <Box role="group" aria-label="Pin what matters" sx={{ display: 'contents' }}>
+    <Box role="group" aria-label="Pin what matters" sx={{ display: 'contents', visibility: ready ? 'visible' : 'hidden' }}>
       {GROUPS.map((g) => (
         <GroupMenu key={g.key} group={g.key} label={g.label} options={options[g.key] ?? []} pinned={pinned} onPin={onPin} onUnpin={onUnpin} />
       ))}

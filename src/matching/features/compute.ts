@@ -3,8 +3,6 @@ import type { HistoryData, Outcome } from './history';
 import { POP_WINDOW_DAYS } from './history';
 import { functionMatches, locationMatch, type RoleData, type RoleInfo } from './roles';
 import { buildSemanticIndex, type SemanticIndex } from '../semantic';
-import { overridePrefs, pinStatusOf, resolvePins, type ResolvedPin } from '../pins';
-import type { Pin } from '../types';
 
 const A_ROLE = 5; // smoothing of the nearest-role rate toward the recruiter's rate
 const A_REC = 20; // smoothing of the recruiter's rate toward the global rate
@@ -26,7 +24,7 @@ function dot(a: Float32Array, b: Float32Array): number {
 }
 
 /** `markedOnly`: roles counted as history only because the recruiter marked them a good match (never worked or saved); used to keep the evidence truthful. */
-export function createContext(asOf: Date, rd: RoleData, hist: HistoryData, sx: SemanticIndex, markedOnly: ReadonlySet<string> = new Set(), pinned?: { recruiterId: string; pins: ResolvedPin[] }): FeatureContext {
+export function createContext(asOf: Date, rd: RoleData, hist: HistoryData, sx: SemanticIndex, markedOnly: ReadonlySet<string> = new Set()): FeatureContext {
   const profiles = new Map<string, Profile>();
 
   function profileOf(recruiterId: string): Profile {
@@ -58,12 +56,7 @@ export function createContext(asOf: Date, rd: RoleData, hist: HistoryData, sx: S
 
   function featuresFor(recruiterId: string, roleIds: string[]): PairFeatures[] {
     const p = profileOf(recruiterId);
-    const basePrefs = rd.prefs.get(recruiterId);
-    // Pins replace the stated location / function preferences of this recruiter for this context only.
-    const pinsHere = pinned && pinned.recruiterId === recruiterId ? pinned.pins : [];
-    const prefs = pinsHere.length ? overridePrefs(basePrefs, pinsHere) : basePrefs;
-    const locPinned = pinsHere.some((p) => p.group === 'location');
-    const fnPinned = pinsHere.some((p) => p.group === 'function');
+    const prefs = rd.prefs.get(recruiterId);
     const hasPrefs = !!prefs && (prefs.locationRules.length > 0 || prefs.functionRules.length > 0 || prefs.tech || prefs.nonTech);
     const hasSaves = markedOnly.size > 0 || (hist.saves.get(recruiterId)?.size ?? 0) > 0 || !!hist.interest.get(recruiterId)?.some((h) => h.saved);
     const out: PairFeatures[] = [];
@@ -165,38 +158,26 @@ export function createContext(asOf: Date, rd: RoleData, hist: HistoryData, sx: S
 
       // Preferences.
       if (prefs && hasPrefs) {
-        const matched: string[] = []; // matched stated values (groups a pin did not replace)
-        const pinnedMatched: string[] = [];
+        const matched: string[] = [];
         const loc = [...new Set(prefs.locationRules.filter((r) => locationMatch(r, role)).map((r) => r.label))];
-        if (loc.length) { f.pref_location = 1; (locPinned ? pinnedMatched : matched).push(...loc); }
+        if (loc.length) { f.pref_location = 1; matched.push(...loc); }
         const fn = [...new Set(prefs.functionRules.filter((r) => functionMatches(r, role.haystack)).map((r) => r.label))];
         f.pref_function = fn.length;
-        (fnPinned ? pinnedMatched : matched).push(...fn);
+        matched.push(...fn);
         if ((prefs.tech && role.engineering) || (prefs.nonTech && !role.engineering)) {
           f.pref_type = 1;
           matched.push(role.engineering ? 'Tech' : 'Non-tech');
         }
-        const ps = pinsHere.length ? pinStatusOf(role, pinsHere) : null;
-        if (ps) pinnedMatched.push(...ps.met.filter((v) => !pinnedMatched.includes(v)));
-        if (matched.length || (ps && ps.groupsMet > 0)) {
-          ev.preferences = { matched };
-          if (ps) ev.preferences.pinned = { met: ps.groupsMet, of: ps.groups, values: ps.met };
-        }
-        const statedOf = (p: typeof prefs) => [
+        if (matched.length) ev.preferences = { matched };
+        const stated = [
           ...new Set([
-            ...(locPinned ? [] : p.locationRules.map((r) => r.label)),
-            ...(fnPinned ? [] : p.functionRules.map((r) => r.label)),
-            ...(p.tech ? ['Tech'] : []),
-            ...(p.nonTech ? ['Non-tech'] : []),
+            ...prefs.locationRules.map((r) => r.label),
+            ...prefs.functionRules.map((r) => r.label),
+            ...(prefs.tech ? ['Tech'] : []),
+            ...(prefs.nonTech ? ['Non-tech'] : []),
           ]),
         ];
-        dt.preferences = {
-          stated: statedOf(prefs),
-          matched: [...new Set([...matched, ...pinnedMatched])],
-          locationsStated: [...new Set((basePrefs?.locationRules ?? []).map((r) => r.label))],
-          locationsMatched: loc,
-          ...(ps ? { pinned: [...new Set(pinsHere.map((p) => p.value))], pinnedMatched: ps.met } : {}),
-        };
+        dt.preferences = { stated, matched: [...new Set(matched)], locationsStated: [...new Set(prefs.locationRules.map((r) => r.label))], locationsMatched: loc };
       }
 
       // Comp.
@@ -215,34 +196,17 @@ export function createContext(asOf: Date, rd: RoleData, hist: HistoryData, sx: S
   function withGoodMatches(recruiterId: string, roleIds: string[]): FeatureContext {
     const have = new Set((hist.interest.get(recruiterId) ?? []).map((h) => h.roleId));
     const extra = [...new Set(roleIds)].filter((id) => !have.has(id) && rd.roles.has(id));
-    if (extra.length === 0) return self;
+    if (extra.length === 0) return { asOf, featuresFor, withGoodMatches };
     // A strong interaction just before asOf, not a save (so saved_before and the saved group are untouched).
     const rows = extra.map((roleId) => ({ recruiterId, roleId, firstAt: new Date(asOf.getTime() - 1), saved: false, submitted: 0, strong: true, imported: false }));
     const interest = new Map(hist.interest);
     interest.set(recruiterId, [...(hist.interest.get(recruiterId) ?? []), ...rows]);
     const hist2: HistoryData = { ...hist, interest, rows: [...hist.rows.filter((r) => r.recruiterId === recruiterId), ...rows] };
     const sx2 = sx.vectors ? buildSemanticIndex(asOf, hist2.rows, sx.vectors as Map<string, Float32Array>, { center: false }) : sx;
-    return createContext(asOf, rd, hist2, sx2, new Set(extra), pinned);
+    return createContext(asOf, rd, hist2, sx2, new Set(extra));
   }
 
-  function withPins(recruiterId: string, pins: Pin[]): FeatureContext {
-    const resolved = resolvePins(pins, rd.prefs.get(recruiterId)?.functionRules);
-    if (!resolved.length) return self;
-    return createContext(asOf, rd, hist, sx, markedOnly, { recruiterId, pins: resolved });
-  }
-
-  function pinStatus(recruiterId: string, roleIds: string[], pins: Pin[]) {
-    const resolved = resolvePins(pins, rd.prefs.get(recruiterId)?.functionRules);
-    const out = new Map<string, ReturnType<typeof pinStatusOf>>();
-    for (const id of roleIds) {
-      const role = rd.roles.get(id);
-      if (role) out.set(id, pinStatusOf(role, resolved));
-    }
-    return out;
-  }
-
-  const self: FeatureContext = { asOf, featuresFor, withGoodMatches, withPins, pinStatus };
-  return self;
+  return { asOf, featuresFor, withGoodMatches };
 }
 
 export type { RoleInfo };

@@ -4,7 +4,6 @@ import Alert from '@mui/material/Alert';
 import Box from '@mui/material/Box';
 import Button from '@mui/material/Button';
 import Container from '@mui/material/Container';
-import Grid from '@mui/material/Grid';
 import Stack from '@mui/material/Stack';
 import Tab from '@mui/material/Tab';
 import Tabs from '@mui/material/Tabs';
@@ -20,10 +19,10 @@ import type {
 } from '@/app/_data/types';
 import EmptyPrompt from '@/components/EmptyPrompt';
 import RankedList, { type Column } from '@/components/RankedList';
+import Skeleton from '@mui/material/Skeleton';
 import { CompareSelect, RankerSelect } from '@/components/RankerSelect';
 import RecruiterContext from '@/components/RecruiterContext';
 import RecruiterPicker from '@/components/RecruiterPicker';
-import type { InBoth } from '@/components/RoleCard';
 
 async function getJson<T>(url: string, signal?: AbortSignal): Promise<T> {
   const res = await fetch(url, { signal });
@@ -182,20 +181,17 @@ function Matcher() {
   const infoA = rankers.find((r) => r.name === ranker);
   const infoB = rankers.find((r) => r.name === compareName);
 
-  const inBoth = useMemo(() => {
-    if (!colA.data || !colB.data || !infoA || !infoB) return null;
-    const topB = new Map(colB.data.results.filter((r) => r.rank <= 10).map((r) => [r.roleId, r.rank]));
-    const m = new Map<string, InBoth>();
-    for (const r of colA.data.results) {
-      const b = topB.get(r.roleId);
-      if (r.rank <= 10 && b !== undefined) m.set(r.roleId, { a: r.rank, b, labelA: infoA.label, labelB: infoB.label });
-    }
-    return m;
-  }, [colA.data, colB.data, infoA, infoB]);
-  const inBothB = useMemo(() => {
-    if (!inBoth) return null;
-    return inBoth;
-  }, [inBoth]);
+  const ranksA = useMemo(() => new Map((colA.data?.results ?? []).map((r) => [r.roleId, r.rank])), [colA.data]);
+  const ranksB = useMemo(() => new Map((colB.data?.results ?? []).map((r) => [r.roleId, r.rank])), [colB.data]);
+  const agreement = useMemo(() => {
+    const ra = colA.data?.results;
+    const rb = colB.data?.results;
+    if (!ra || !rb) return null;
+    const overlap10 = ra.filter((r) => r.rank <= 10 && (ranksB.get(r.roleId) ?? 99) <= 10).length;
+    const sameTop = ra.length > 0 && rb.length > 0 && ra[0].roleId === rb[0].roleId;
+    const shared = ra.filter((r) => ranksB.has(r.roleId)).length;
+    return { overlap10, sameTop, shared, of: Math.min(ra.length, rb.length) };
+  }, [colA.data, colB.data, ranksB]);
 
   const name = selected?.name ?? detail.data?.name ?? 'this recruiter';
   const summaryForContext = selected ?? detail.data;
@@ -220,7 +216,14 @@ function Matcher() {
         ranker={info}
         column={c.col}
         recruiterName={name}
-        inBoth={(c.which === 'a' ? inBoth : inBothB) ?? undefined}
+        letter={columns.length > 1 ? c.which.toUpperCase() : undefined}
+        other={
+          columns.length > 1
+            ? c.which === 'a'
+              ? { letter: 'B', label: infoB?.label ?? compareName, ranks: ranksB, loaded: !!colB.data }
+              : { letter: 'A', label: infoA?.label ?? ranker, ranks: ranksA, loaded: !!colA.data }
+            : undefined
+        }
         onRetry={() => bump(c.which)}
       />
     );
@@ -241,24 +244,47 @@ function Matcher() {
         </Box>
       );
     }
+    const summary = (
+      <Box sx={{ bgcolor: '#fff', border: '1px solid #DFE3E9', borderRadius: 2, px: 2, py: 1, mb: 2 }}>
+        {agreement ? (
+          <Typography variant="body2" color="text.secondary">
+            <b style={{ fontWeight: 600, color: '#161A22' }}>{agreement.overlap10} of the top 10</b> appear in both ·{' '}
+            <b style={{ fontWeight: 600, color: '#161A22' }}>{agreement.sameTop ? 'same #1' : 'different #1'}</b> ·{' '}
+            <b style={{ fontWeight: 600, color: '#161A22' }}>{agreement.shared} of {agreement.of}</b> shared
+          </Typography>
+        ) : (
+          <Skeleton height={20} width={320} />
+        )}
+      </Box>
+    );
     if (isMd) {
       return (
         <>
           {note}
-          <Grid container spacing={2}>
+          {summary}
+          <Box sx={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: 2 }}>
             {columns.map((c) => (
-              <Grid key={c.which} size={6}>{renderColumn(c)}</Grid>
+              <Box key={c.which} sx={{ minWidth: 0 }}>{renderColumn(c)}</Box>
             ))}
-          </Grid>
+          </Box>
         </>
       );
     }
     return (
       <>
         {note}
+        {summary}
         <Tabs value={tab} onChange={(_, v) => setTab(v)} variant="fullWidth" sx={{ mb: 1.5 }}>
           {columns.map((c) => (
-            <Tab key={c.which} label={`${c.info?.label ?? c.name}${c.info?.stub ? ' (stub)' : ''}`} />
+            <Tab
+              key={c.which}
+              sx={{ minWidth: 0 }}
+              label={
+                <Box component="span" sx={{ display: 'block', maxWidth: '100%', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                  {c.which.toUpperCase()} · {c.info?.label ?? c.name}
+                </Box>
+              }
+            />
           ))}
         </Tabs>
         {renderColumn(columns[Math.min(tab, columns.length - 1)])}
@@ -320,14 +346,14 @@ function Matcher() {
           onPick={(r) => setRecruiterId(r.id)}
         />
       ) : isLg ? (
-        <Grid container spacing={3}>
-          <Grid size={{ xs: 12, lg: 3 }}>
+        <Box sx={{ display: 'grid', gridTemplateColumns: '280px minmax(0, 1fr)', gap: 3, alignItems: 'start' }}>
+          <Box>
             <Box sx={{ position: 'sticky', top: 16, maxHeight: 'calc(100vh - 32px)', overflowY: 'auto' }}>
               {contextNode}
             </Box>
-          </Grid>
-          <Grid size={{ xs: 12, lg: 9 }}>{results}</Grid>
-        </Grid>
+          </Box>
+          <Box sx={{ minWidth: 0 }}>{results}</Box>
+        </Box>
       ) : (
         <Stack spacing={2}>
           {contextNode}

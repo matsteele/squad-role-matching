@@ -1,6 +1,42 @@
 # matcher-signal: do Squad's AI matches help rank roles for a recruiter?
 
-State: rules set, not run. Decider: Mat Steele. Raised 18 Dec 2026.
+State: run, cannot tell. Nothing adopted; the shipped model stays. Decider: Mat Steele. Raised 18 Dec 2026.
+
+## Result
+
+**Cannot tell, for both tests.** The differences lean positive on existing roles, but too few picks had a match beforehand to separate that from chance. Nothing was added to the model.
+
+Recall@10 on strong picks, roles that existed at the ranking date. Differences have 95% intervals.
+
+| | Test 1: the link | Test 2: link and fit score |
+| --- | --- | --- |
+| Tested on | 1 January to 9 March, 242 roles | 15 February to 9 March, 226 roles |
+| Recruiters, strong picks | 39, 114 | 29, 50 |
+| Comparison model | 0.202 | 0.203 |
+| With matches | 0.228 | 0.313 |
+| Shuffled matches, mean of 10 | 0.204 | 0.209 |
+| Matches alone, no model | 0.128 | 0.417 |
+| Chance | 0.048 | 0.059 |
+| With matches minus comparison | 0.026 (0.000 to 0.077) | 0.111 (-0.026 to 0.259) |
+| With matches minus shuffled | 0.023 (-0.019 to 0.086) | 0.104 (-0.030 to 0.246) |
+| Recruiters better, worse than comparison | 1, 0 | 6, 2 |
+
+The comparison model is the shipped one in test 1, and the same model retrained on 1 to 14 February in test 2. December check for test 1: 0.420 with and without matches, on 8 recruiters.
+
+On all roles, including new ones, the lean goes the other way: test 1 0.148 to 0.147 (66 recruiters), test 2 0.243 to 0.188 (42 recruiters, difference -0.055, -0.168 to 0.053).
+
+## What it means
+
+- **Test 1 rests on one recruiter.** Only 7 of 114 picks had a match before the window.
+- **Test 2 is the one worth repeating.** Sorting by matches alone scored 0.417 on existing roles, above the model. That comparison was not in the rules, has no interval, covers 29 recruiters, and reverses on all roles (0.177 against 0.243). It is a reason to test again, not a result.
+- **Matches stay out of the label.** A match is Squad's suggestion, not a recruiter's choice.
+- Whether recruiters were shown these matches is not recorded. If they were, a pick after a match could be the match working as a prompt, not a sign of interest.
+
+## Next
+
+Repeat test 2 when there are several months of fit scores, with a log of which matches each recruiter saw.
+
+Reproduce: `npx tsx scripts/matcher-tests.ts`. It writes nothing to the database.
 
 ## Context
 

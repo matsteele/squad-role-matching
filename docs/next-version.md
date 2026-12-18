@@ -77,7 +77,7 @@ Ranked by value against effort.
 1. **Impressions with position.** New client event.
 2. **Pass with reason.** New, proposal A.
 3. **"My roles" adds.** A recruiter putting a role on their own list is the plainest interest signal. The dump has only `SavedRole` and the undated `User.priorityOpportunities_fk_Role`, so log each add with a date. How a role gets onto that page: **[open]**
-4. **Candidate fit.** Whether the recruiter holds a candidate who matches on location and skills. In the data today, and no gain in the first test ([0304](decisions/0304-signal-tests.md)).
+4. **Candidate fit.** Whether the recruiter holds a candidate who matches on location and skills. In the data today, and no gain in the first test ([0304](decisions/0304-signal-tests.md)). Squad's own AI match and fit score for the pair were also tested: too few picks to tell ([0305](decisions/0305-matcher-signal.md)).
 5. **Dated outcomes.** `Update` stage changes, as on proposal A's card. A view. Removes the 60-day lag rule in [0004](decisions/0004-as-of-history-and-leakage-rules.md).
 6. **Recruiters active per role.** `CandidateApplication`.
 7. **Role open and close history.** `Update` has 327 lifecycle events without the new status.

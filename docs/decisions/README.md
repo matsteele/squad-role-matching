@@ -11,7 +11,7 @@
 | [0302 logistic-model-and-reasons](0302-logistic-model-and-reasons.md) | Logistic regression; reasons are the largest feature contributions | Chosen |
 | [0303 hybrid-results-and-ablation](0303-hybrid-results-and-ablation.md) | How the hybrid does against the baselines and controls | Results |
 | [0304 signal-tests](0304-signal-tests.md) | Cleaner role text and candidate fit, tested against the shipped hybrid | Nothing adopted |
-| [0305 matcher-signal](0305-matcher-signal.md) | Squad's AI matches as a ranking signal, tested against the shipped hybrid | Rules set |
+| [0305 matcher-signal](0305-matcher-signal.md) | Squad's AI matches as a ranking signal, tested against the shipped hybrid | Cannot tell, nothing adopted |
 | [embeddings-role-text](embeddings-role-text.md) | One vector per role; comp, location and priority left out of the text | Chosen |
 | [embeddings-recruiter-profile](embeddings-recruiter-profile.md) | A recruiter is the grade-weighted mean of their past roles | Chosen |
 | [demo-compare](demo-compare.md) | Demo centers on a side-by-side compare of two rankers | Chosen |

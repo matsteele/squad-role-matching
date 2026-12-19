@@ -401,7 +401,7 @@ export default function MatchLine({
               })()}
               {missingDots.length > 0 && layout.missingAt !== null && (vertical
                 ? <text x={AXIS_X - 9} y={layout.missingAt - 14} textAnchor="end" fontSize={font} fill={INK2} stroke="#fff" strokeWidth={3} paintOrder="stroke">{axis.missing}</text>
-                : <text x={Math.min(Math.max(width - layout.missingAt, 45), width - 45)} y={lineY + 51} textAnchor="middle" fontSize={font} fill={INK2}>{axis.missing}</text>)}
+                : <text x={0} y={lineY + 51} fontSize={font} fill={INK2}>{axis.missing}</text>)}
             </g>
           )}
           {vertical ? (

@@ -129,6 +129,13 @@ export default function RecommendedTab({
     if (toLevel && toLevel > 0 && !byRecommended) chooseSort('recommended');
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [toLevel]);
+  // "Alerts use strength of match": once the recommended sort is drawn, the keyboard goes on from the alert line.
+  const focusLevel = useRef(false);
+  useEffect(() => {
+    if (!byRecommended || !focusLevel.current) return;
+    focusLevel.current = false;
+    (document.getElementById('alert-level') ?? document.getElementById('rec-h'))?.focus({ preventScroll: true });
+  }, [byRecommended]);
   // The rail takes the room left under it: from its own top (or the 16px sticky offset, whichever is lower) to the bottom of the window less 16px.
   const recruiterId = recruiter?.id;
   useEffect(() => {
@@ -347,8 +354,8 @@ export default function RecommendedTab({
       corner={byRecommended ? undefined : (
         <Button
           variant="text" size="small"
-          onClick={() => { chooseSort('recommended'); const t = () => { const el = document.getElementById('alert-level') ?? document.getElementById('rec-h'); el?.focus({ preventScroll: true }); }; let n = 0; const wait = () => { if (document.getElementById('alert-level') || ++n > 30) t(); else requestAnimationFrame(wait); }; requestAnimationFrame(wait); }}
-          sx={{ px: 0.5, py: 0, minHeight: 24, lineHeight: 1.4, minWidth: 0, fontSize: 12, fontWeight: 600, textTransform: 'none', color: '#5025D0', '&:hover': { bgcolor: '#F1ECFE' }, '&:focus-visible': { outline: '2px solid #161A22', outlineOffset: 2 }, '@media (pointer: coarse)': { minHeight: 44 } }}
+          onClick={() => { focusLevel.current = true; chooseSort('recommended'); }}
+          sx={{ px: 0, py: 0, minHeight: 24, lineHeight: 1.4, minWidth: 0, fontSize: 12, fontWeight: 600, textTransform: 'none', color: '#5025D0', '&:hover': { bgcolor: '#F1ECFE' }, '&:focus-visible': { outline: '2px solid #161A22', outlineOffset: 2 }, '@media (pointer: coarse)': { minHeight: 44 } }}
         >
           Alerts use strength of match
         </Button>

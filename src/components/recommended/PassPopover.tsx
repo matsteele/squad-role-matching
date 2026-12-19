@@ -31,6 +31,17 @@ function placeFor(button: HTMLElement, rows: number): Place {
   return { top: up ? above : below, left: b.right, up };
 }
 
+/**
+ * The button is gone once the card shows the pass, so hand focus to Undo. The card may redraw a few frames later:
+ * wait until its popup button has left and Undo can take focus.
+ */
+function focusUndo(roleId: string, frames = 30) {
+  const card = document.getElementById(`role-${roleId}`);
+  const undo = card && !card.querySelector('[aria-haspopup]') ? card.querySelector('button') : null;
+  if (undo && !undo.disabled) undo.focus({ preventScroll: true });
+  else if (frames > 0) requestAnimationFrame(() => focusUndo(roleId, frames - 1));
+}
+
 /** "Not for me" and the short "Why not?" menu it opens. A pass is saved only when a reason is picked. */
 export default function PassPopover({ roleId, title, reasons, busy, buttonSx, onPick }: {
   roleId: string;
@@ -50,8 +61,7 @@ export default function PassPopover({ roleId, title, reasons, busy, buttonSx, on
   const pick = async (reason: Reason) => {
     if (busy || !(await onPick(reason))) return;
     close();
-    // The button is gone with the card's old face: hand focus to Undo, which took its place.
-    requestAnimationFrame(() => document.getElementById(`role-${roleId}`)?.querySelector('button')?.focus({ preventScroll: true }));
+    focusUndo(roleId);
   };
 
   return (

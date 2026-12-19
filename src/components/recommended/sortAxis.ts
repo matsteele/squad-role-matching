@@ -174,12 +174,16 @@ export function layoutAxis<T extends AxisDot>(p: {
   dots: T[];
   values: Map<string, number | null>;
   len: number;
+  /** Room kept at both ends of the axis. */
   A0: number;
+  /** Room kept at the strong end only, when it differs (the tall chart starts level with the first card). */
+  top?: number;
   maxStack: number;
   dotD: number;
   zone: number;
 }) {
   const { dots, values, len, A0, maxStack, dotD, zone } = p;
+  const top = p.top ?? A0;
   const vOf = (d: T) => values.get(d.roleId) ?? null;
   // The scale covers every value given, so it stays put when a filter hides roles.
   const listed = [...values.values()].filter((x): x is number => x !== null);
@@ -189,7 +193,7 @@ export function layoutAxis<T extends AxisDot>(p: {
   const missingAt = anyNull ? len - A0 - zone / 2 : null;
   const hi = listed.length ? Math.max(...listed) : 0;
   const lo = listed.length ? Math.min(...listed) : 0;
-  const dOf = (v: number) => (hi === lo ? (A0 + mainEnd) / 2 : A0 + ((hi - v) / (hi - lo)) * (mainEnd - A0));
+  const dOf = (v: number) => (hi === lo ? (top + mainEnd) / 2 : top + ((hi - v) / (hi - lo)) * (mainEnd - top));
   const baseOf = (d: T) => { const v = vOf(d); return v === null ? (missingAt as number) : dOf(v); };
 
   const order = [...dots.filter((d) => d.order !== null && !d.passed), ...dots.filter((d) => d.order === null || d.passed)];
@@ -202,7 +206,7 @@ export function layoutAxis<T extends AxisDot>(p: {
       const kind: AxisKind = dot.passed ? 'hollow' : dot.order !== null ? 'num' : 'dot';
       const d = kind === 'dot' ? dotD : big;
       const isMissing = vOf(dot) === null;
-      const lowB = hasBreak && isMissing ? mainEnd + BREAK : A0 - 8;
+      const lowB = hasBreak && isMissing ? mainEnd + BREAK : top - 8;
       const highB = hasBreak && !isMissing ? mainEnd : len - A0 + 8;
       const base = baseOf(dot);
       /** The free sideways place nearest the axis at this position. */

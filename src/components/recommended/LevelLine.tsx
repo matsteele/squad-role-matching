@@ -1,5 +1,5 @@
 'use client';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import Box from '@mui/material/Box';
 import Button from '@mui/material/Button';
 
@@ -61,10 +61,10 @@ function LevelInfo({ level, onReset }: { level: LevelProps; onReset: (byKey: boo
 }
 
 /** The popup beside the bell: whatever it is given. The handle decides when it is open and where it sits. */
-export function BellPopup({ children, sx, onBlur, onEscape }: { children: React.ReactNode; sx: object; onBlur: (e: React.FocusEvent) => void; onEscape: () => void }) {
+export function BellPopup({ children, sx, onBlur, onEscape, boxRef }: { children: React.ReactNode; sx: object; onBlur: (e: React.FocusEvent) => void; onEscape: () => void; boxRef?: React.Ref<HTMLDivElement> }) {
   return (
     <Box
-      data-alert-info onBlur={onBlur} onKeyDown={(e) => { if (e.key === 'Escape') onEscape(); }}
+      ref={boxRef} data-alert-info onBlur={onBlur} onKeyDown={(e) => { if (e.key === 'Escape') onEscape(); }}
       sx={{
         position: 'absolute', zIndex: 4, boxSizing: 'border-box', p: 1.25, textAlign: 'left',
         bgcolor: '#fff', border: '1px solid #E3E6EC', borderRadius: '10px', boxShadow: '0 6px 18px rgba(22,26,34,0.18)', fontSize: 12, lineHeight: 1.4, color: '#4E5665', ...sx,
@@ -221,8 +221,35 @@ export function LevelHandle({
   };
 
   const open = !moving && (hover || focused || pinned);
-  const below = !vertical || lineD + 170 <= len;
+  // The popup never covers a window handle. On the narrow chart the handles hang under the line, so it opens above the bell.
+  // Beside the cards it opens below the bell, else above, else to the right of the handles' column: whichever clears both.
+  const box = useRef<HTMLDivElement>(null);
+  const tall = useRef(0);
+  const [place, setPlace] = useState<'below' | 'above' | 'beside'>('below');
+  useLayoutEffect(() => {
+    const pop = box.current;
+    const bell = document.getElementById('alert-level');
+    if (!open || !vertical || !pop || !bell?.parentElement) return;
+    if (place !== 'beside') tall.current = pop.offsetHeight; // its height at full width
+    const top = bell.parentElement.getBoundingClientRect().top;
+    const grips = ['window-start', 'window-end'].flatMap((id) => { const r = document.getElementById(id)?.getBoundingClientRect(); return r ? [[r.top - top, r.bottom - top]] : []; });
+    const clear = (from: number, to: number) => grips.every(([a, b]) => b <= from || a >= to);
+    const half = LEVEL_GUTTER / 2;
+    const under = lineD + half;
+    const over = lineD - half;
+    const next = under + tall.current <= len && clear(under, under + tall.current) ? 'below' : clear(over - tall.current, over) ? 'above' : 'beside';
+    if (next !== place) setPlace(next);
+    // Every render: the handles move without any of this component's own values changing. Settles, since the height it tests is fixed.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  });
   const panel = Math.min(232, width);
+  /** Right edge of a window handle beside the cards, plus a little. */
+  const past = LEVEL_GUTTER + 44;
+  const spot = !vertical
+    ? { width: panel, left: Math.max(0, Math.min(width - panel, width - lineD - panel / 2)), top: 0, transform: 'translateY(-100%)' }
+    : place === 'beside'
+      ? { width: width - past, left: past, top: Math.max(0, lineD - LEVEL_GUTTER / 2) }
+      : { width: panel, left: 0, top: place === 'below' ? lineD + LEVEL_GUTTER / 2 : lineD - LEVEL_GUTTER / 2, transform: place === 'below' ? 'none' : 'translateY(-100%)' };
   return (
     <>
     <Box
@@ -252,13 +279,8 @@ export function LevelHandle({
     </Box>
     {open && (
       <BellPopup
-        onBlur={blurred} onEscape={() => { document.getElementById('alert-level')?.focus(); hide(); }}
-        sx={{
-          width: panel,
-          left: vertical ? 0 : Math.max(0, Math.min(width - panel, width - lineD - panel / 2)),
-          top: vertical ? (below ? lineD + LEVEL_GUTTER / 2 : lineD - LEVEL_GUTTER / 2) : LEVEL_GUTTER,
-          transform: below ? 'none' : 'translateY(-100%)',
-        }}
+        boxRef={box} onBlur={blurred} onEscape={() => { document.getElementById('alert-level')?.focus(); hide(); }}
+        sx={spot}
       >
         {/* Closes when used. Keyboard users get the words back with the handle. */}
         <LevelInfo level={level} onReset={(byKey) => { hide(); level.onReset(); if (byKey) document.getElementById('alert-level')?.focus({ preventScroll: true }); }} />

@@ -101,8 +101,8 @@ export default function MatchLine({
   /** Touch: the first tap on a dot names it, the second goes to it. */
   const tapped = useRef<string | null>(null);
   const len = vertical ? height : width;
-  /** The axis is the chart's left edge; dots grow right from just beside it. */
-  const AXIS_X = 1;
+  /** Vertical: the axis is the chart's right edge, next to the cards; dots grow left from just beside it. */
+  const AXIS_X = width - 1;
   const DOT0 = 8;
   /** Horizontal chart: gap between the line and the first dot. */
   const BASE = 5;
@@ -182,7 +182,7 @@ export default function MatchLine({
   const TOP = !vertical && level ? LEVEL_GUTTER : 0; // horizontal: the handle's gutter above the plot
   const lineY = (layout?.stack ?? 0) + BASE + 8 + TOP; // horizontal: distance from the top of the svg to the line
   const pt = useCallback((p: Placed) => (vertical
-    ? { x: DOT0 + p.off + p.d / 2, y: p.along }
+    ? { x: width - DOT0 - p.off - p.d / 2, y: p.along }
     : { x: width - p.along, y: lineY - BASE - p.off - p.d / 2 }), [vertical, width, lineY]);
 
   // Re-rank animation: positions are interpolated in state so the DOM order (tab order) never changes.
@@ -252,7 +252,7 @@ export default function MatchLine({
   }
   const alongs = dots.map((d) => layout.alongOf.get(d.roleId) ?? 0);
   const bandRect = band && (vertical
-    ? { x: 1, y: band.a0, w: width - 1 - GUT, h: band.a1 - band.a0 }
+    ? { x: GUT, y: band.a0, w: width - 1 - GUT, h: band.a1 - band.a0 }
     : { x: width - band.a1, y: TOP, w: band.a1 - band.a0, h: lineY + 8 - TOP });
   // Axis line: one piece, or two with a break mark when the weakest roles sit apart.
   const seg = (d0: number, d1: number) => (vertical
@@ -267,24 +267,11 @@ export default function MatchLine({
   const posMin = A0 - 15, posMax = len - A0 + 15;
   const levelAtD = level ? layout.levelD(level.score) : 0;
   const lineD = dragPos ?? levelAtD;
-  type R = { x0: number; x1: number; y0: number; y1: number };
+  // The words are on the line only on the horizontal chart; beside the cards they stand above the chart.
   let label: { x: number; y: number; anchor: 'start' | 'end' } | null = null;
-  if (level) {
-    const LW = 152, LH = 15;
-    if (vertical) {
-      const x1 = width - GUT - 6;
-      const obst: R[] = placed.map((p) => { const c = pt(p); const r = p.d / 2 + (p.kind === 'num' ? 8 : 3); return { x0: c.x - r, x1: c.x + r, y0: c.y - r, y1: c.y + r }; });
-      if (band) for (const e of [band.a0, band.a1]) obst.push({ x0: width - GUT - 44, x1: width - GUT, y0: e - 17, y1: e + 17 });
-      obst.push({ x0: 0, x1: 108, y0: 2, y1: 19 }, { x0: 0, x1: 108, y0: H - 17, y1: H });
-      for (const dy of [-LH - 4, 4]) {
-        const r: R = { x0: x1 - LW, x1, y0: lineD + dy, y1: lineD + dy + LH };
-        if (r.y0 < 0 || r.y1 > H) continue;
-        if (!obst.some((o) => o.x0 < r.x1 && o.x1 > r.x0 && o.y0 < r.y1 && o.y1 > r.y0)) { label = { x: x1, y: r.y0 + 12, anchor: 'end' }; break; }
-      }
-    } else {
-      const hx = width - lineD;
-      label = hx - 28 - LW > 0 ? { x: hx - 24, y: 25, anchor: 'end' } : { x: hx + 24, y: 25, anchor: 'start' };
-    }
+  if (level && !vertical) {
+    const hx = width - lineD;
+    label = hx - 28 - 152 > 0 ? { x: hx - 24, y: 25, anchor: 'end' } : { x: hx + 24, y: 25, anchor: 'start' };
   }
   const lx = vertical ? 0 : width - lineD;
 
@@ -300,10 +287,12 @@ export default function MatchLine({
       }}
     >
       {rangeLine}
+      {level && <LevelText level={level} />}
+      {!vertical && <Box component="p" sx={{ m: 0, fontSize: 12, textAlign: 'center', color: INK2 }}>Strength of match</Box>}
       <Box ref={ref} sx={vertical ? { position: 'relative', flex: 1, minHeight: 0 } : { position: 'relative' }}>
         <svg
           width={width} height={H} role="group"
-          aria-label={`Your ${dots.length} open roles on a ${vertical ? 'line from stronger at the top to weaker at the bottom' : 'line from weaker to stronger match'}. The top ${nums.length} are numbered buttons in order; the rest are small dots.`}
+          aria-label={`Your ${dots.length} open roles on a ${vertical ? 'strength of match line, stronger at the top and weaker at the bottom' : 'strength of match line, weaker at the left and stronger at the right'}. The top ${nums.length} are numbered buttons in order; the rest are small dots.`}
           style={{ display: 'block', overflow: 'visible', pointerEvents: 'none', zIndex: 1, ...(vertical ? { position: 'absolute', inset: 0 } : { position: 'relative' }) }}
         >
           {bandRect && (
@@ -318,7 +307,7 @@ export default function MatchLine({
             <g aria-hidden="true" style={{ pointerEvents: 'none' }}>
               <g className={dragPos !== null ? 'lvl drag' : 'lvl'} style={{ transform: vertical ? `translate(0px, ${lineD}px)` : `translate(${lx}px, 0px)` }}>
                 {vertical
-                  ? <line x1={0} x2={width - GUT / 2} y1={0} y2={0} stroke={INK} strokeWidth={2} />
+                  ? <line x1={GUT / 2} x2={width} y1={0} y2={0} stroke={INK} strokeWidth={2} />
                   : <line x1={0} x2={0} y1={TOP / 2} y2={lineY + 4} stroke={INK} strokeWidth={2} />}
               </g>
               {label && <text x={label.x} y={label.y} textAnchor={label.anchor} fontSize={font} fontWeight={600} fill={INK} stroke="#fff" strokeWidth={3} paintOrder="stroke">{LEVEL_LABEL}</text>}
@@ -378,13 +367,13 @@ export default function MatchLine({
           })}
           {vertical ? (
             <>
-              <text x={0} y={14} fontSize={font} fill={INK2}>Stronger match</text>
-              <text x={0} y={H - 4} fontSize={font} fill={INK2}>Weaker match</text>
+              <text x={width} y={14} fontSize={font} fill={INK2} textAnchor="end">Strength of match</text>
+              <text x={width} y={H - 4} fontSize={font} fill={INK2} textAnchor="end">Weaker</text>
             </>
           ) : (
             <>
-              <text x={0} y={axisY} fontSize={font} fill={INK2}>Weaker match</text>
-              <text x={width} y={axisY} fontSize={font} fill={INK2} textAnchor="end">Stronger match</text>
+              <text x={0} y={axisY} fontSize={font} fill={INK2}>Weaker</text>
+              <text x={width} y={axisY} fontSize={font} fill={INK2} textAnchor="end">Stronger</text>
             </>
           )}
         </svg>
@@ -402,12 +391,11 @@ export default function MatchLine({
           />
         )}
         {tip && (
-          <Box role="tooltip" sx={{ position: 'absolute', left: Math.min(Math.max(tip.x, 70), width - 70), top: tip.y, transform: 'translate(-50%, -100%)', bgcolor: '#161A22', color: '#fff', fontSize: 12, lineHeight: 1.33, px: 1, py: 0.5, borderRadius: '6px', pointerEvents: 'none', zIndex: 3, maxWidth: 240, textAlign: 'center' }}>
+          <Box role="tooltip" sx={{ position: 'absolute', left: Math.min(Math.max(tip.x, 70), width - 70), top: tip.y, transform: 'translate(-50%, -100%)', bgcolor: '#161A22', color: '#fff', fontSize: 12, lineHeight: 1.33, px: 1, py: 0.5, borderRadius: '6px', pointerEvents: 'none', zIndex: 3, width: vertical ? 'max-content' : undefined, maxWidth: 240, textAlign: 'center' }}>
             {tip.lines.map((l, i) => <div key={i} style={i === 0 ? { fontWeight: 600 } : undefined}>{l}</div>)}
           </Box>
         )}
       </Box>
-      {level && <LevelText level={level} />}
       {caption && <Box component="p" sx={{ m: 0, mt: level ? 1 : 0.5, color: INK2, fontSize: 12, lineHeight: level ? 1.35 : undefined }}>{caption}</Box>}
     </Box>
   );

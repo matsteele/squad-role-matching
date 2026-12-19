@@ -125,7 +125,7 @@ export default function RecommendedTab({
     const apply = () => {
       raf = 0;
       const top = Math.max(16, el.getBoundingClientRect().top);
-      const h = Math.round(Math.min(640, Math.max(360, window.innerHeight - top - 16)));
+      const h = Math.round(Math.max(360, window.innerHeight - top - 16));
       if (h !== last) { last = h; el.style.height = `${h}px`; }
     };
     const queue = () => { if (!raf) raf = requestAnimationFrame(apply); };
@@ -314,7 +314,7 @@ export default function RecommendedTab({
       range={byRecommended ? rangeWin : null}
       viewing={inView}
       level={level}
-      caption={`${vertical ? `Each dot is an open role, placed by ${history === 0 && !prefsStated && appliedGood.size === 0 ? 'how many recruiters picked it up' : "the model's score"}.` : ''}${pinsOn && anyMiss ? `${vertical ? ' ' : ''}Outlined roles miss a pin.` : ''}`}
+      caption={pinsOn && anyMiss ? 'Outlined roles miss a pin.' : ''}
       highlight={new Set([...(selected ? [selected] : []), ...(hovered ? [hovered] : [])])}
       onSelect={select}
     />
@@ -361,7 +361,7 @@ export default function RecommendedTab({
 
       <Box sx={wide ? { display: 'grid', gridTemplateColumns: cartCol ? '232px minmax(0, 1fr) 240px' : '232px minmax(0, 1fr)', columnGap: 3, alignItems: 'start', mt: 2 } : undefined}>
         {wide && (
-          <Box ref={railBox} sx={{ position: 'sticky', top: 16, height: 'min(640px, calc(100vh - 32px))' }}>{line(true)}</Box>
+          <Box ref={railBox} sx={{ position: 'sticky', top: 16, height: 'calc(100vh - 32px)' }}>{line(true)}</Box>
         )}
         <Box sx={{ minWidth: 0 }}>
         {ranking.error && ranking.recruiterId === recruiter.id ? (

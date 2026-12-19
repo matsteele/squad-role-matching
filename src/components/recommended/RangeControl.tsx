@@ -29,8 +29,8 @@ export interface RangeControlProps {
   setDragging: (on: boolean) => void;
 }
 
-/** Where the grips sit across the axis: vertical rail, at the band's right end before the bell gutter; horizontal line, hanging below the band. */
-export const gripCross = (vertical: boolean, width: number, bandBottom: number) => (vertical ? width - LEVEL_GUTTER - 22 : bandBottom + 7);
+/** Where the grips sit across the axis: vertical rail, at the band's left end past the bell gutter; horizontal line, hanging below the band. */
+export const gripCross = (vertical: boolean, width: number, bandBottom: number) => (vertical ? LEVEL_GUTTER + 22 : bandBottom + 7);
 
 /**
  * The window as a control: two grips (sliders) on the band's edges and the band itself as the drag area for sliding it whole.
@@ -116,7 +116,7 @@ export default function RangeControl(p: RangeControlProps) {
   };
 
   const area = vertical
-    ? { left: 1, top: a0, width: Math.max(0, width - 1 - LEVEL_GUTTER), height: a1 - a0 }
+    ? { left: LEVEL_GUTTER, top: a0, width: Math.max(0, width - 1 - LEVEL_GUTTER), height: a1 - a0 }
     : { left: width - a1, top: bandTop, width: a1 - a0, height: bandBottom - bandTop };
   return (
     <>

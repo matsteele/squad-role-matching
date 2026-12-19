@@ -154,7 +154,8 @@ export default function PerRecruiter({ data }: { data: PerformanceResponse }) {
         most they could score.
       </Typography>
 
-      <Box sx={{ display: 'grid', gridTemplateColumns: { xs: 'minmax(0,1fr)', md: 'minmax(0,1fr) minmax(0,1fr)' }, gap: 3 }}>
+      {/* Two columns only when this box holds two of 340px; the settings window is narrower, whatever the screen. */}
+      <Box sx={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 340px), 1fr))', gap: 3 }}>
         <Box>
           <Typography variant="h6" component="h3" sx={{ fontSize: '0.875rem', mb: 1 }}>The model&apos;s top {k} for {nm}</Typography>
           {r.top.map((id, i) => {

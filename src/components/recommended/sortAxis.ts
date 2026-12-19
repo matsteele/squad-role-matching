@@ -103,11 +103,13 @@ export function axisFor(sort: AxisSort, sorted: RankedRole[]): SortAxis {
     const raw = rg ? monthTicks(rg.lo, rg.hi) : [];
     const firstYear = raw.length ? new Date(raw[0]).getUTCFullYear() : 0;
     const seenYear = new Set<number>();
+    // Under a year, day and month say it all; the tooltip has the full date.
+    const long = !!rg && rg.hi - rg.lo > 360 * 86_400_000;
     const ticks = raw.map((value) => {
       const y = new Date(value).getUTCFullYear();
       const first = !seenYear.has(y);
       seenYear.add(y);
-      return { value, label: dayLabel(value, first && y > firstYear) };
+      return { value, label: dayLabel(value, long && first && y > firstYear) };
     });
     return { name: 'Date added', top: 'Newer', bottom: 'Older', values, ticks: distinct(ticks), missing: anyNull() ? 'No date listed' : null, describe };
   }
@@ -143,7 +145,7 @@ export function axisFor(sort: AxisSort, sorted: RankedRole[]): SortAxis {
     values.set(r.roleId, v);
     describe.set(r.roleId, '');
   }
-  const ticks = v === 0 ? [] : [{ value: 0, label: 'A' }, { value: v, label: 'Z' }];
+  const ticks = v === 0 ? [] : [{ value: 0, label: 'A' }]; // Z is the word at the end of the axis
   return { name: 'Company', top: 'A', bottom: 'Z', values, ticks, missing: null, describe };
 }
 

@@ -27,10 +27,12 @@ export interface RangeControlProps {
   onChange: (r: Range) => void;
   dragging: boolean;
   setDragging: (on: boolean) => void;
+  /** Vertical: room left of the band (default: the level handle's gutter). */
+  gutter?: number;
 }
 
 /** Where the grips sit across the axis: vertical rail, at the band's left end past the bell gutter; horizontal line, hanging below the band. */
-export const gripCross = (vertical: boolean, width: number, bandBottom: number) => (vertical ? LEVEL_GUTTER + 22 : bandBottom + 7);
+export const gripCross = (vertical: boolean, width: number, bandBottom: number, gutter = LEVEL_GUTTER) => (vertical ? gutter + 22 : bandBottom + 7);
 
 /**
  * The window as a control: two grips (sliders) on the band's edges and the band itself as the drag area for sliding it whole.
@@ -38,7 +40,7 @@ export const gripCross = (vertical: boolean, width: number, bandBottom: number) 
  * so dots and numbered circles keep their own clicks.
  */
 export default function RangeControl(p: RangeControlProps) {
-  const { vertical, width, a0, a1, bandTop, bandBottom, range, total, alongs, cands, roleText, onChange, dragging, setDragging } = p;
+  const { vertical, width, a0, a1, bandTop, bandBottom, range, total, alongs, cands, roleText, onChange, dragging, setDragging, gutter = LEVEL_GUTTER } = p;
   const grab = useRef<{ kind: 'from' | 'to' | 'mid'; d0: number; along0: number; r0: Range } | null>(null);
   const live = useRef(p);
   live.current = p;
@@ -88,7 +90,7 @@ export default function RangeControl(p: RangeControlProps) {
     if (next.from !== L.range.from || next.to !== L.range.to) L.onChange(next);
   };
 
-  const cross = gripCross(vertical, width, bandBottom);
+  const cross = gripCross(vertical, width, bandBottom, gutter);
   const grip = (which: 'from' | 'to', edge: number) => {
     const place = which === 'from' ? range.from : range.to;
     const x = vertical ? cross : width - edge;
@@ -116,7 +118,7 @@ export default function RangeControl(p: RangeControlProps) {
   };
 
   const area = vertical
-    ? { left: LEVEL_GUTTER, top: a0, width: Math.max(0, width - 1 - LEVEL_GUTTER), height: a1 - a0 }
+    ? { left: gutter, top: a0, width: Math.max(0, width - 1 - gutter), height: a1 - a0 }
     : { left: width - a1, top: bandTop, width: a1 - a0, height: bandBottom - bandTop };
   return (
     <>

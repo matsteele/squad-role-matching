@@ -107,18 +107,6 @@ export function otherLine(r: PopRole): string {
 /** What the ring and the line on the chart show: for screen readers, since nothing sits under the chart. */
 export function chartLine(res: PopResult): string {
   if (res.mode === 'off') return 'Popularity is off: the dots are placed by fit alone.';
-  if (res.mode === 'flat') return 'No history yet: fit is the same for every role (the ring on the axis).';
-  return `A ring marks where fit alone would place one role, with a line to its place${res.reverse ? ' with your roles with fewer recruiters first' : ' with popularity'}. It shows the role you point at or focus, else the listed role that moved most.`;
-}
-
-/** The listed role with the largest move (earliest place on a tie), or null when no listed role moved. `listedInOrder` is in list order. */
-export function largestMove(res: PopResult, listedInOrder: string[]): string | null {
-  if (res.mode !== 'on') return null;
-  let best: string | null = null;
-  let bestN = 0;
-  for (const id of listedInOrder) {
-    const n = Math.abs(res.roles.get(id)?.places ?? 0);
-    if (n > bestN) { best = id; bestN = n; }
-  }
-  return best;
+  if (res.mode === 'flat') return "No history yet: fit is the same for every role. A card's Popularity fact shows a ring on the axis there.";
+  return `A card's Popularity fact shows on the chart where fit alone would place that role (a ring), with a line to its place${res.reverse ? ' with your roles with fewer recruiters first' : ' with popularity'}.`;
 }

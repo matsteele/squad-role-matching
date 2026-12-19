@@ -7,7 +7,7 @@ import { buildRoleText, textHash, type RoleSource } from './roleText';
 const base: RoleSource = {
   roleId: 'r1',
   title: 'Senior Backend Engineer',
-  companyName: 'Circle',
+  companyName: 'Example Co',
   companySegment: 'Fintech',
   companyOverview: 'x'.repeat(500),
   companyAbout: 'about',
@@ -25,7 +25,7 @@ describe('buildRoleText', () => {
   it('skips empty parts', () => {
     const t = buildRoleText({ ...base, roleType: null, requirements: '  ', keyIndicators: [], enhancedJd: null });
     expect(t).not.toMatch(/Role type|Requirements|Key indicators|Description/);
-    expect(t).toMatch(/^Title: Senior Backend Engineer\nCompany: Circle \| Fintech \| x{400}\nSkills: /);
+    expect(t).toMatch(/^Title: Senior Backend Engineer\nCompany: Example Co \| Fintech \| x{400}\nSkills: /);
   });
   it('sorts and dedupes skills', () => {
     expect(buildRoleText(base)).toContain('Skills: Go, Rust');

@@ -94,7 +94,7 @@ export default function RecommendedTab({
   /** The alert level line on the match line. */
   level?: LevelProps | null;
   /** A narrowed view: only these roles are listed, with their real places. `key` changes with the search; null shows the whole list. */
-  show?: { ids: Set<string>; key: string; note: ReactNode } | null;
+  show?: { ids: Set<string>; key: string; opened: number; note: ReactNode } | null;
   /** Changes when the alert level is asked for: a sorted list goes back to the recommended sort. */
   toLevel?: number;
 }) {
@@ -257,7 +257,7 @@ export default function RecommendedTab({
     const scores = cards.map((r) => r.score);
     return {
       lo: Math.min(...scores), hi: Math.max(...scores), range, total: n, cands, roleText, onChange: setRange,
-      text: show ? `Showing ${range.from === range.to ? range.from : `${range.from} to ${range.to}`} of ${n} ${n === 1 ? 'match' : 'matches'}` : range.from === range.to ? `Showing ${range.from} of ${n}` : `Showing ${range.from} to ${range.to} of ${n}`,
+      text: show ? `Showing ${range.from === range.to ? range.from : `${range.from} to ${range.to}`} of ${n} ${show.opened ? 'roles' : n === 1 ? 'match' : 'matches'}` : range.from === range.to ? `Showing ${range.from} of ${n}` : `Showing ${range.from} to ${range.to} of ${n}`,
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [cards, range, n, cands, roleText, recruiterKey, show]);

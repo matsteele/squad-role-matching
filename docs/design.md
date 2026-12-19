@@ -14,7 +14,7 @@ A recruiter's history is their profile. Describe each role by its content, descr
 | FR2 | Each recommended role shows the reasons it ranked, drawn from data (a past role it resembles, a stated preference it meets, the recruiter's track record on similar roles). |
 | FR3 | Rank new roles with no recruiter activity, and recruiters with little history (fall back to stated preferences). |
 | NFR1 | Measured offline: a time-based holdout with recall@10 and NDCG@10, compared with simple baselines. |
-| NFR2 | No invented reasons. An LLM may phrase an explanation but never supplies a fact or a score. |
+| NFR2 | No invented reasons. An LLM may phrase an explanation but never supplies a fact or a score. This version uses none. |
 | NFR3 | Ranking one recruiter takes under a second (74 open roles, precomputed embeddings). Measured: 20 to 39 ms per recruiter in the eval. |
 | NFR4 | Built and demoable within the onsite day. |
 
@@ -46,7 +46,7 @@ Counts from the 9 Mar 2026 dump, restored locally. The interest counts come from
 | squad-roles | Squad's own 6 roles are never candidates, labels or history | Chosen |
 | performance | The shipped ranking uses interest alone; blending in expected performance is measured in 0303 | Chosen |
 | open-role-filter | Open = `statusInternal = 'Matchmaking'` | Chosen |
-| explanation-source | Reasons come from each feature's contribution to the score; an LLM only rewrites them in plain sentences | Chosen |
+| explanation-source | Reasons are template sentences built from each feature's contribution to the score and the facts behind it. No language model is used ([demo-reasons](decisions/demo-reasons.md)) | Chosen |
 | embedding-store | OpenAI `text-embedding-3-small` vectors in pgvector, in a separate `matching` schema. Comp, location and priority are [left out of the text](decisions/embeddings-role-text.md) | Chosen |
 | data-access | Plain SQL through `postgres`, no ORM introspection of the 27-table schema | Chosen |
 
@@ -57,7 +57,7 @@ Counts from the 9 Mar 2026 dump, restored locally. The interest counts come from
 3. **Filter** to open roles the recruiter has not submitted to. Saved roles stay, marked (in the demo, a recruiter's own bookmarks count the same way).
 4. **Score** each pair on similarity to the profile and to the nearest past role, skill overlap, company worked before, track record on similar roles, stated preferences and recent popularity.
 5. **Rank** with a logistic model trained on October to December 2025. Expected performance can be blended in but is off by default.
-6. **Explain** with up to three of the largest feature contributions, each naming a fact: "Similar to Product Marketing Manager at Cosmos Labs, where 1 of your 6 submissions reached the client".
+6. **Explain** with up to three of the largest feature contributions, each naming a fact: "Similar to Product Marketing Manager at Example Co, where 1 of your 6 submissions reached the client".
 
 ## Evaluation
 
@@ -81,6 +81,12 @@ History before 1 Jan 2026, test on 1 Jan to 9 Mar. For each recruiter, rank the 
 
 Details and the ablation: [0303](decisions/0303-hybrid-results-and-ablation.md).
 
+### What past picks cannot show
+
+On weekly lists (six weeks from 26 January, 52 recruiters, strong picks), newest first scores 0.555, popular in the last 14 days 0.502 and the hybrid 0.299. Newest first minus hybrid is 0.256 (0.096 to 0.412). In the one screenshot we have, Squad's page is sorted newest first, so past picks cannot separate "new" from "at the top". This does not show that sorting by fit is worse or better.
+
+The hybrid does better with a recruiter's own profile than with other recruiters' profiles: 0.295 against 0.206, a gap of 0.089 (0.006 to 0.179). That is a small sign of something personal. Preferences are undated, so some may have been filled in after the picks. Details: [0306](decisions/0306-page-order.md).
+
 ## Recruiter call
 
 Held on 18 Dec 2026. What it settled and what is still open: [next-version.md](next-version.md#what-the-call-settled-and-what-it-did-not). Nothing in Part 1 changed because of it.
@@ -88,5 +94,6 @@ Held on 18 Dec 2026. What it settled and what is still open: [next-version.md](n
 ## Not checked
 
 - Any window other than December 2025 and January to March 2026.
+- Whether newest first or fit is the better order. Past picks cannot say ([0306](decisions/0306-page-order.md)).
 - Why description length predicts picks on new roles. Fully written roles may simply be the ones Squad promotes.
 - Whether recruiters agree with the reasons shown. The recruiter call did not cover it.

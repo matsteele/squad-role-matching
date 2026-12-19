@@ -14,7 +14,7 @@ export const dynamic = 'force-dynamic';
 
 // Append-only validation signals. alert_level rows are no longer written (they are still read: see storedAlerts). Only good_match, pin and weights are read for ranking (by /api/rank, passed to the hybrid ranker); the rest is stored.
 const KINDS = ['shown', 'save', 'pass', 'fact', 'undo', 'good_match', 'pin', 'alert',
-  'weights', 'cart', 'cart_order'] as const;
+  'weights'] as const;
 const PIN_GROUPS = ['location', 'setup', 'function'] as const;
 const REASONS = ['wrong_kind', 'pay', 'client', 'crowded', 'no_candidates'] as const;
 const GROUPS = ['semantic', 'skills', 'company', 'track_record', 'preferences', 'popularity', 'comp', 'saved'] as const;
@@ -41,8 +41,6 @@ export interface FeedbackEvent {
   pinValue?: string | null;
   /** weights rows only: step per signal group; null = the model's own weights. */
   weights?: SignalWeights | null;
-  /** cart_order only: the cart's roles in the recruiter's order. */
-  roleIds?: string[] | null;
 }
 
 class Bad extends Error {}
@@ -65,13 +63,13 @@ const pos = (v: unknown) => {
 interface Row {
   listId: string; roleId: string | null; kind: (typeof KINDS)[number]; position: number | null; ranker: string | null;
   asOf: string | null; reason: string | null; factGroup: string | null; verdict: string | null; undoes: number | null; level: number | null;
-  pinGroup: (typeof PIN_GROUPS)[number] | null; pinValue: string | null; roleIds: string[] | null;
+  pinGroup: (typeof PIN_GROUPS)[number] | null; pinValue: string | null;
   weights: SignalWeights | null; choices: Choices | null;
   sort: (typeof SORT_KEYS)[number] | null;
 }
 
 function parseOne(b: Record<string, unknown>, kind: (typeof KINDS)[number], listId: string): Row {
-  const row: Row = { listId, roleId: null, kind, position: pos(b.position), ranker: null, asOf: null, reason: null, factGroup: null, verdict: null, undoes: null, level: null, pinGroup: null, pinValue: null, roleIds: null,
+  const row: Row = { listId, roleId: null, kind, position: pos(b.position), ranker: null, asOf: null, reason: null, factGroup: null, verdict: null, undoes: null, level: null, pinGroup: null, pinValue: null,
     weights: null, choices: null, sort: null };
   if (b.ranker !== undefined && b.ranker !== null) row.ranker = str(b.ranker, 'ranker');
   if (b.asOf !== undefined && b.asOf !== null) {
@@ -97,14 +95,10 @@ function parseOne(b: Record<string, unknown>, kind: (typeof KINDS)[number], list
       row.weights = isDefault(w) ? null : w;
     }
   }
-  if (kind !== 'undo' && kind !== 'pin' && kind !== 'alert' && kind !== 'weights' && kind !== 'cart_order') row.roleId = str(b.roleId, 'roleId');
+  if (kind !== 'undo' && kind !== 'pin' && kind !== 'alert' && kind !== 'weights') row.roleId = str(b.roleId, 'roleId');
   if (kind === 'pin') {
     row.pinGroup = oneOf(b.pinGroup, PIN_GROUPS, 'pinGroup');
     row.pinValue = str(b.pinValue, 'pinValue');
-  }
-  if (kind === 'cart_order') {
-    if (!Array.isArray(b.roleIds) || b.roleIds.length > 100) throw new Bad('Invalid roleIds');
-    row.roleIds = [...new Set(b.roleIds.map((x) => str(x, 'roleIds')))];
   }
   if (kind === 'pass') row.reason = oneOf(b.reason, REASONS, 'reason');
   if (kind === 'fact') {
@@ -146,7 +140,7 @@ export async function POST(req: Request) {
     }
 
     if (!(await getRecruiter(recruiterId))) return err(`Unknown recruiter: ${recruiterId}`, 404);
-    const roleIds = [...new Set(rows.flatMap((r) => [r.roleId, ...(r.roleIds ?? [])]).filter((x): x is string => !!x))];
+    const roleIds = [...new Set(rows.map((r) => r.roleId).filter((x): x is string => !!x))];
     if (roleIds.length) {
       const found = await sql<{ id: string }[]>`select id from "Role" where id in ${sql(roleIds)}`;
       const have = new Set(found.map((f) => f.id));
@@ -169,15 +163,6 @@ export async function POST(req: Request) {
           order by e.id desc limit 1`;
         existingPin = Number(e.id);
       }
-    }
-    // Adding what is already in the cart changes nothing: answer with the row that holds it.
-    if (kind === 'cart') {
-      const [e] = await sql<{ id: string }[]>`
-        select e.id from matching.recommendation_event e
-        where e.recruiter_id = ${recruiterId} and e.kind = 'cart' and e.role_id = ${rows[0].roleId}
-          and not exists (select 1 from matching.recommendation_event u where u.undoes = e.id)
-        order by e.id limit 1`;
-      if (e) existingPin = Number(e.id);
     }
     if (existingPin !== null) return NextResponse.json({ id: existingPin });
     const undoes = rows[0].undoes;
@@ -235,9 +220,9 @@ export async function POST(req: Request) {
         const [{ id }] = await tx<{ id: string }[]>`
           insert into matching.recommendation_event
             (list_id, recruiter_id, role_id, kind, position, ranker, as_of, reason, fact_group, verdict, undoes, level, pin_group, pin_value,
-             weights, role_ids, sort)
+             weights, sort)
           values (${r.listId}, ${recruiterId}, ${r.roleId}, ${r.kind}, ${r.position}, ${r.ranker}, ${r.asOf}, ${r.reason}, ${r.factGroup}, ${r.verdict}, ${r.undoes}, ${r.level}, ${r.pinGroup}, ${r.pinValue},
-             ${r.weights ? sql.json(r.weights as never) : null}, ${r.roleIds}, ${r.sort})
+             ${r.weights ? sql.json(r.weights as never) : null}, ${r.sort})
           returning id`;
         ids.push(Number(id));
       }
@@ -249,26 +234,25 @@ export async function POST(req: Request) {
   }
 }
 
-/** Current signals for a recruiter: everything except impressions, undo rows, and the events an undo reversed. Alerts come from storedAlerts. Of weights and cart_order rows only the latest. */
+/** Current signals for a recruiter: everything except impressions, undo rows, and the events an undo reversed. Alerts come from storedAlerts. Of weights rows only the latest. */
 export async function GET(req: Request) {
   const recruiterId = new URL(req.url).searchParams.get('recruiter');
   if (!recruiterId) return err('Missing query parameter: recruiter', 400);
   const rows = await sql<
     { id: string; at: Date; list_id: string; role_id: string | null; kind: FeedbackEvent['kind']; position: number | null; reason: string | null; fact_group: string | null; verdict: string | null; level: number | null; pin_group: string | null; pin_value: string | null;
-      weights: SignalWeights | null; role_ids: string[] | null }[]
+      weights: SignalWeights | null }[]
   >`
     select e.id, e.at, e.list_id, e.role_id, e.kind, e.position, e.reason, e.fact_group, e.verdict, e.level, e.pin_group, e.pin_value,
-      e.weights, e.role_ids
+      e.weights
     from matching.recommendation_event e
     where e.recruiter_id = ${recruiterId}
       and e.kind not in ('shown', 'undo', 'alert', 'alert_level')
       and not exists (select 1 from matching.recommendation_event u where u.undoes = e.id)
       and (e.kind <> 'weights' or e.id = (select max(a.id) from matching.recommendation_event a where a.recruiter_id = e.recruiter_id and a.kind = 'weights'))
-      and (e.kind <> 'cart_order' or e.id = (select max(a.id) from matching.recommendation_event a where a.recruiter_id = e.recruiter_id and a.kind = 'cart_order'))
     order by e.id`;
   const events: FeedbackEvent[] = rows.map((r) => ({
     id: Number(r.id), at: r.at.toISOString(), listId: r.list_id, roleId: r.role_id, kind: r.kind,
-    position: r.position, reason: r.reason, factGroup: r.fact_group, verdict: r.verdict, level: r.level, pinGroup: r.pin_group, pinValue: r.pin_value, roleIds: r.role_ids,
+    position: r.position, reason: r.reason, factGroup: r.fact_group, verdict: r.verdict, level: r.level, pinGroup: r.pin_group, pinValue: r.pin_value,
     ...(r.kind === 'weights' ? { weights: r.weights } : {}),
   }));
   const alerts: FeedbackEvent[] = (await storedAlerts(recruiterId)).map((a) => ({

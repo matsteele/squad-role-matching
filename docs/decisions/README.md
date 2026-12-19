@@ -16,7 +16,7 @@
 | [embeddings-recruiter-profile](embeddings-recruiter-profile.md) | A recruiter is the grade-weighted mean of their past roles | Chosen |
 | [demo-compare](demo-compare.md) | Demo centers on a side-by-side compare of two rankers | Replaced: one list with match facts |
 | [demo-candidates](demo-candidates.md) | Rank open roles minus those already submitted to; saved roles stay, marked | Chosen |
-| [demo-good-match](demo-good-match.md) | A recruiter's bookmark counts as their own history (one control) | Chosen, untested |
+| [demo-good-match](demo-good-match.md) | A bookmarked role counts as the recruiter's own history | Chosen, untested |
 | [demo-alerts](demo-alerts.md) | Alerts are drafted then set, each keeps its own level, pins and weights; a bell replays which roles they would have raised | Chosen, untested |
 | [demo-pins](demo-pins.md) | A recruiter pins location, work setup and kind of work; pinned roles come first | Chosen, untested |
 | [demo-settings](demo-settings.md) | A recruiter sets how much each signal counts for their own list (off, less, normal, more) | Chosen, untested |

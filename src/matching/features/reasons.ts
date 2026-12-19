@@ -48,14 +48,6 @@ function build(group: FeatureGroup, ev: Record<string, unknown> | undefined): { 
     }
     case 'preferences': {
       const m = Array.isArray(ev.matched) ? (ev.matched as unknown[]).filter((s): s is string => typeof s === 'string') : [];
-      const pin = ev.pinned && typeof ev.pinned === 'object' ? (ev.pinned as Record<string, unknown>) : null;
-      const met = pin ? num(pin.met) : undefined;
-      const of = pin ? num(pin.of) : undefined;
-      if (met && of) {
-        // A pin is what the recruiter chose for this list, not something they told Squad: say so.
-        const pinText = met === of ? (of === 1 ? 'Matches your pin' : `Matches all ${of} of your pins`) : `Matches ${met} of your ${of} pins`;
-        return { kind: 'preference', text: m.length ? `${pinText}; also your stated preference: ${m.join(', ')}` : pinText };
-      }
       return m.length ? { kind: 'preference', text: `Matches your stated preference: ${m.join(', ')}` } : null;
     }
     case 'popularity': {
@@ -64,7 +56,7 @@ function build(group: FeatureGroup, ev: Record<string, unknown> | undefined): { 
       return recent && days ? { kind: 'popularity', text: `Picked up by ${plural(recent, 'recruiter')} in the last ${days} days` } : null;
     }
     case 'saved': {
-      if (ev.viaGoodMatch === true) return { kind: 'preference', text: 'You marked this a good match' };
+      if (ev.viaGoodMatch === true) return { kind: 'preference', text: 'You bookmarked this' };
       const at = str(ev.savedAt);
       const d = at ? new Date(at) : null;
       if (!d || Number.isNaN(d.getTime())) return { kind: 'preference', text: 'You saved this role' };

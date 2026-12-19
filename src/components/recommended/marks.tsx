@@ -16,6 +16,15 @@ export const FIT_GROUPS: { key: FitGroup; label: string }[] = [
   { key: 'company', label: 'Company' },
 ];
 
+/** The one plain question the popover asks about each fact (Yes saves `right`, No saves `not_right`). Company asks only when the fact states past roles there. */
+export const QUESTIONS: Record<FitGroup, string> = {
+  semantic: 'Is this close to the work you do?',
+  skills: 'Do you recruit for these skills?',
+  track_record: 'Is this record correct?',
+  preferences: 'Are these still your preferences?',
+  company: 'Have you worked with this company?',
+};
+
 const ZERO_IS_NONE: FitGroup[] = ['skills', 'preferences', 'company'];
 
 const num = (v: unknown) => (typeof v === 'number' ? v : 0);
@@ -56,7 +65,7 @@ export function fitOf(role: RankedRole, group: FitGroup, label: string, historyR
     if (lvl(!!title) === null) return none('We have no past role to compare this one with yet.');
     const co = str(ev.company);
     const marked = ev.viaGoodMatch === true;
-    return mk(lvl(true), co ? `${title}, ${co}` : title, `${title}${co ? ` at ${co}` : ''}. ${marked ? 'You marked this a good match.' : 'The closest role you have worked.'}`);
+    return mk(lvl(true), co ? `${title}, ${co}` : title, `${title}${co ? ` at ${co}` : ''}. ${marked ? 'You bookmarked this.' : 'The closest role you have worked.'}`);
   }
   if (group === 'skills') {
     const matched = (dt.matched as string[] | undefined) ?? [];
@@ -65,7 +74,7 @@ export function fitOf(role: RankedRole, group: FitGroup, label: string, historyR
     const level = lvl(of > 0);
     if (level === null) return none(of === 0 && sig?.available === false && historyRoles > 0 ? 'This role lists no skills.' : 'You have no history to compare skills with yet.');
     const viaMarked = num(dt.viaMarked);
-    const verb = viaMarked > 0 ? 'worked or marked a good match' : 'worked';
+    const verb = viaMarked > 0 ? 'worked or bookmarked' : 'worked';
     const text =
       matched.length === 0
         ? `None of the ${of} listed skills are ones you have worked.`
@@ -91,21 +100,21 @@ export function fitOf(role: RankedRole, group: FitGroup, label: string, historyR
     if (lvl(stated.length > 0 || pinned.length > 0) === null) return none('You have not told Squad your preferences.');
     const noun = (n: number, one: string, many: string) => (n === 1 ? one : many);
     const parts: string[] = [];
-    if (pinned.length) parts.push(`Matches ${pinMet.length} of your ${pinned.length} ${noun(pinned.length, 'pin', 'pins')}.`);
+    if (pinned.length) parts.push(`Matches ${pinMet.length} of your ${pinned.length} ${noun(pinned.length, 'weight factor', 'weight factors')}.`);
     if (stated.length) parts.push(`Matches ${matched.filter((m) => stated.includes(m)).length} of your ${stated.length} stated ${noun(stated.length, 'preference', 'preferences')}.`);
     const shorts: string[] = [];
-    if (pinned.length) shorts.push(`${pinMet.length} of ${pinned.length} ${noun(pinned.length, 'pin', 'pins')}`);
+    if (pinned.length) shorts.push(`${pinMet.length} of ${pinned.length} ${noun(pinned.length, 'weight factor', 'weight factors')}`);
     if (stated.length) shorts.push(`${matched.filter((m) => stated.includes(m)).length} of ${stated.length} stated`);
     const fit = mk(
       lvl(true),
       shorts.join(', '),
       parts.join(' '),
       [
-        ...pinned.map((name) => ({ name: `Pinned: ${name}`, on: pinMet.includes(name) })),
+        ...pinned.map((name) => ({ name: `Weight factor: ${name}`, on: pinMet.includes(name) })),
         ...stated.map((name) => ({ name, on: matched.includes(name) })),
       ],
     );
-    // "Is this right for you" asks about stated preferences; a pin the recruiter just set needs no verdict.
+    // The question asks about stated preferences; a weight factor the recruiter just set needs no verdict.
     return stated.length === 0 ? { ...fit, stated: false } : fit;
   }
   // company
@@ -119,8 +128,10 @@ export function fitOf(role: RankedRole, group: FitGroup, label: string, historyR
   const mtitles = (dt.markedTitles as string[] | undefined) ?? [];
   const parts: string[] = [];
   if (n > 0) parts.push(`${n} past ${n === 1 ? 'role' : 'roles'} at ${co}${titles.length ? `: ${titles.join(', ')}` : ''}.`);
-  if (k > 0) parts.push(`You marked ${k} ${k === 1 ? 'role' : 'roles'} at ${co} a good match${mtitles.length ? `: ${mtitles.join(', ')}` : ''}.`);
-  return mk(lvl(true), n > 0 ? `${n} past ${n === 1 ? 'role' : 'roles'} here` : `${k} marked here`, parts.join(' '));
+  if (k > 0) parts.push(`You bookmarked ${k} ${k === 1 ? 'role' : 'roles'} at ${co}${mtitles.length ? `: ${mtitles.join(', ')}` : ''}.`);
+  const fit = mk(lvl(true), n > 0 ? `${n} past ${n === 1 ? 'role' : 'roles'} here` : `${k} bookmarked here`, parts.join(' '));
+  // The question speaks of past roles, so it is asked only when the fact states some (not for a bookmark alone).
+  return n > 0 ? fit : { ...fit, stated: false };
 }
 
 const EDGE = '#8A93A3';

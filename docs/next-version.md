@@ -152,7 +152,7 @@ Default, then what would reverse it.
 
 - **Base order:** Squad's current page order, with the model in a short section of older roles. There is no evidence for or against changing the page. Reversed if the model's slots clearly win.
 - **Surface:** roles-page list, then alerts. A proposal; Part 1 is only the recommender.
-- **Save:** strong today ([0002](decisions/0002-interest-label-grades.md)). Next, its weight is learned once impressions exist, because only 199 of 386 saves were worked. Reversed if saves are casual bookmarks. **[open]**
+- **Save:** strong today ([0002](decisions/0002-interest-label-grades.md)). Next, its weight is learned once impressions exist, because only 199 of 386 saves were worked. Reversed if saves turn out to be casual. **[open]**
 - **Performance label:** reached client, dated. Reversed if roles die after reaching the client. **[open]**
 - **Untagged applications:** weak label. Reversed if recruiters own matches made for them.
 - **Crowding:** shown, direction learned. Capped if recruiters avoid busy roles. **[open]**

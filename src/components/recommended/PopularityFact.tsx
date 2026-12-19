@@ -14,8 +14,8 @@ const PRI_L = '#F1ECFE';
 
 export interface PopularityValue {
   res: PopResult;
-  /** The card (or its Popularity fact) the recruiter is on: that role is the one the chart shows. */
-  setActive: (roleId: string | null) => void;
+  /** The recruiter is on (or has left) this card's Popularity fact: the chart shows the marker for that role only then. */
+  setActive: (roleId: string, on: boolean) => void;
 }
 export const PopularityContext = createContext<PopularityValue | null>(null);
 
@@ -30,18 +30,6 @@ export function PopGlyph({ w = 22 }: { w?: number }) {
   );
 }
 
-/** A card that has keyboard focus shows its role on the chart, as pointing at it does. */
-export function useCardFocus(onFocusRole: (id: string | null) => void) {
-  useEffect(() => {
-    const idOf = (t: EventTarget | null) => (t instanceof Element ? t.closest('article[id^="role-"]')?.id.slice('role-'.length) ?? null : null);
-    const on = (e: FocusEvent) => { const id = idOf(e.target); if (id && (e.target as Element).matches(':focus-visible')) onFocusRole(id); };
-    const off = (e: FocusEvent) => { const id = idOf(e.target); if (id && idOf(e.relatedTarget) !== id) onFocusRole(null); };
-    document.addEventListener('focusin', on);
-    document.addEventListener('focusout', off);
-    return () => { document.removeEventListener('focusin', on); document.removeEventListener('focusout', off); };
-  }, [onFocusRole]);
-}
-
 /** The last column of a card's fact strip: a 1px divider, the glyph, "Popularity", and what it did to this role. Full width on its own row under 600px. */
 export default function PopularityFact({ role }: { role: RankedRole }) {
   const ctx = useContext(PopularityContext);
@@ -53,10 +41,11 @@ export default function PopularityFact({ role }: { role: RankedRole }) {
   const setActive = ctx?.setActive;
   const id = role.roleId;
   const clear = () => { if (timer.current) clearTimeout(timer.current); timer.current = null; };
-  const show = () => { clear(); setOpen(true); setActive?.(id); };
-  const close = () => { clear(); setOpen(false); setActive?.(null); };
+  const show = () => { clear(); setOpen(true); setActive?.(id, true); };
+  const close = () => { clear(); setOpen(false); setActive?.(id, false); };
   const later = (fn: () => void, ms: number) => { clear(); timer.current = setTimeout(fn, ms); };
-  useEffect(() => () => clear(), []);
+  // A card that leaves the list while its fact is open takes its marker with it.
+  useEffect(() => () => { clear(); setActive?.(id, false); }, [setActive, id]);
   useEffect(() => {
     if (!open) return;
     const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') { close(); anchor.current?.focus({ preventScroll: true }); } };

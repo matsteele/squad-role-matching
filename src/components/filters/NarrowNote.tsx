@@ -10,9 +10,11 @@ const link = { font: 'inherit', color: '#5025D0', bgcolor: 'transparent', border
  * and the same sentence about roles the recruiter already works.
  */
 export default function NarrowNote({ query, filters, shown, total, worked, opened, onClearSearch, onClearFilters }: {
-  query: string; filters: boolean; shown: number; total: number; worked: SearchRole[];
-  /** A role was opened that the filters hide: it is shown anyway. */
-  opened: boolean;
+  query: string; filters: boolean;
+  /** Roles that match, without any opened one. */
+  shown: number; total: number; worked: SearchRole[];
+  /** Roles opened although the filters hide them: they are listed anyway. */
+  opened: number;
   onClearSearch: () => void; onClearFilters: () => void;
 }) {
   const q = query.trim();
@@ -30,7 +32,7 @@ export default function NarrowNote({ query, filters, shown, total, worked, opene
   }
   return (
     <Box role="status" sx={{ fontSize: 14, color: '#4E5665' }}>
-      {head}{tail ? ` ${tail}` : ''}{opened ? ' Also showing the role you opened.' : ''}
+      {head}{tail ? ` ${tail}` : ''}{opened === 1 ? ' Also showing the role you opened.' : opened > 1 ? ` Also showing the ${opened} roles you opened.` : ''}
       {shown === 0 && q && <>{' '}<Box component="button" type="button" onClick={onClearSearch} sx={link}>Clear search</Box></>}
       {shown === 0 && filters && <>{' '}<Box component="button" type="button" onClick={onClearFilters} sx={link}>Clear filters</Box></>}
     </Box>

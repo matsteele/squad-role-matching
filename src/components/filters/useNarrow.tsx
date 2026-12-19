@@ -14,6 +14,23 @@ export function filtered<T extends Pick<RankedRole, 'verdicts'>>(roles: T[], app
 }
 
 /**
+ * The roles a search (`hit`, null = none) and the filters leave. `extra`: roles opened although a filter hides them; they are listed too,
+ * but they do not match, so `opened` counts them apart and `matching` leaves them out.
+ */
+export function narrow<T extends Pick<RankedRole, 'roleId' | 'verdicts'>>(all: T[], hit: Set<string> | null, applied: Choices | null | undefined, extra: Set<string> | null) {
+  const ids = new Set<string>();
+  let opened = 0;
+  for (const r of all) {
+    if (hit && !hit.has(r.roleId)) continue;
+    const ok = !applied || !hasFilters(applied) || passes(r.verdicts, applied);
+    if (!ok && !extra?.has(r.roleId)) continue;
+    ids.add(r.roleId);
+    if (!ok) opened++;
+  }
+  return { ids, opened, matching: ids.size - opened };
+}
+
+/**
  * Search and filters as the one `show` prop of RecommendedTab. Filters are read from the choices the ranking APPLIED, not the draft.
  * `reveal(roleId)` makes a role visible before it is scrolled to: it clears a search that hides it, and a filter that hides it is waived
  * for that role until the filters or the search change.
@@ -39,11 +56,11 @@ export function useNarrow({ all, applied, searchable, search, setSearch, onClear
     if (all.length === 0 || (!matches && !filters)) return null;
     if (sKey && !matches) return null;
     const hit = matches ? new Set(matches.map((m) => m.roleId)) : null;
-    const ids = new Set(all.filter((r) => (!hit || hit.has(r.roleId)) && (!filters || !!extra?.has(r.roleId) || passes(r.verdicts, applied!))).map((r) => r.roleId));
+    const { ids, opened, matching } = narrow(all, hit, applied, extra);
     const worked = matches ? matches.filter((m) => m.worked) : [];
     return {
-      ids, key,
-      note: <NarrowNote query={search} filters={filters} shown={ids.size} total={all.length} worked={worked} opened={!!extra} onClearSearch={() => setSearch('')} onClearFilters={onClearFilters} />,
+      ids, key, opened,
+      note: <NarrowNote query={search} filters={filters} shown={matching} total={all.length} worked={worked} opened={opened} onClearSearch={() => setSearch('')} onClearFilters={onClearFilters} />,
     };
   }, [all, matches, filters, applied, extra, key, sKey, search, setSearch, onClearFilters]);
 

@@ -3,7 +3,8 @@ import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } fro
 import Box from '@mui/material/Box';
 import Skeleton from '@mui/material/Skeleton';
 import { INK, LEVEL_GUTTER, SET_LINE, LevelHandle, SetBells, bellPlaces, type LevelProps } from './LevelLine';
-import RangeControl from './RangeControl';
+import RangeControl, { gripCross } from './RangeControl';
+import { LABEL_LINE, LABEL_SIZE, popLabels, type Rect } from './popLabels';
 import type { Range } from './range';
 import { layoutDots } from './dotLayout';
 import { layoutAxis, spreadPlaces, type SortAxis } from './sortAxis';
@@ -45,13 +46,11 @@ export interface RangeWindow {
   onChange: (r: Range) => void;
 }
 
-/** What popularity did to each role, and which role the chart shows when no dot is pointed at. */
+/** What popularity did to each role, and which role the chart shows it for. */
 export interface PopChart {
   res: PopResult;
-  /** The card pointed at or focused, or whose Popularity fact is open. */
+  /** The role whose card's Popularity fact is pointed at, focused or tapped; null shows nothing. */
   active: string | null;
-  /** The listed role with the largest move (null when none moved). */
-  fallback: string | null;
 }
 
 interface Placed extends LineDot { along: number; off: number; d: number; kind: 'num' | 'dot' | 'hollow' }
@@ -91,7 +90,7 @@ export default function MatchLine({
   range?: RangeWindow | null;
   /** The alert level line. Without it the rail looks exactly as before. */
   level?: LevelProps | null;
-  /** Popularity: a ring where fit alone would place a role and a line to its place, for one role at a time. */
+  /** Popularity: a ring where fit alone would place a role and a line to its place, for one role at a time and only while asked for. */
   pop?: PopChart | null;
   /** The whole ranked list, for the scale: it stays put when roles are hidden. Default: the dots given. */
   scaleDots?: { roleId: string; score: number }[];
@@ -245,8 +244,8 @@ export default function MatchLine({
   const setBells = bellPlaces(setDs, len, draft ? lineD : null);
   const lx = vertical ? 0 : width - lineD;
 
-  // Popularity: one role at a time, the dot pointed at or focused, else the card in focus, else the listed role that moved most.
-  const shownId = pop && pop.res.mode === 'on' ? [tip?.id, pop.active, pop.fallback].find((id) => id && pop.res.roles.has(id)) ?? null : null;
+  // Popularity: nothing until the recruiter is on a card's Popularity fact, then that role only.
+  const shownId = pop?.active && pop.res.roles.has(pop.active) && placed.some((q) => q.roleId === pop.active) ? pop.active : null;
   let popMarks: ReactNode = null;
   if (pop && pop.res.mode === 'on' && shownId) {
     const info = pop.res.roles.get(shownId)!;
@@ -256,6 +255,25 @@ export default function MatchLine({
       const df = layout.dOf(info.fit, zone), dp = layout.dOf(info.score, zone);
       const at = (d: number) => (vertical ? { x: LANE_X, y: d } : { x: width - d, y: lineY + 8 });
       const a = at(df), b = at(dp), c = pt(p);
+      // What the two labels must stay clear of: the circles, the marker itself, the window's grips, the bell and its line, the end words.
+      const box = (x: number, y: number, rx: number, ry = rx): Rect => ({ l: x - rx, t: y - ry, r: x + rx, b: y + ry });
+      const taken: Rect[] = [
+        ...placed.map((q) => { const o = pt(q); return box(o.x, o.y, q.d / 2 + (q.starred ? 7 : q.kind === 'num' ? 3 : 1)); }),
+        box(a.x, a.y, 5), box(b.x, b.y, 4),
+        vertical ? { l: b.x, t: b.y - 2, r: c.x, b: b.y + 2 } : { l: b.x - 1, t: c.y, r: b.x + 1, b: b.y },
+        ...(band ? [band.a0, band.a1].map((e) => (vertical
+          ? box(gripCross(true, width, BOT, axis ? 0 : undefined), e, 15, 6)
+          : box(width - e, gripCross(false, width, BOT), 6, 15))) : []),
+        ...(draft ? (vertical
+          ? [box(LEVEL_GUTTER / 2, lineD, 16), { l: 0, t: lineD - 2, r: width, b: lineD + 2 }]
+          : [box(width - lineD, LEVEL_GUTTER / 2, 16), { l: width - lineD - 2, t: 0, r: width - lineD + 2, b: lineY + 4 }]) : []),
+        // Set alerts: each bell, and its line at the true level.
+        ...setLines.flatMap((_, i) => (vertical
+          ? [box(LEVEL_GUTTER / 2, setBells[i], 14), { l: 0, t: setDs[i] - 1, r: width, b: setDs[i] + 1 }]
+          : [box(width - setBells[i], LEVEL_GUTTER / 2, 14), { l: width - setDs[i] - 1, t: 0, r: width - setDs[i] + 1, b: lineY + 4 }])),
+        ...(vertical ? [{ l: width - 46, t: H - 16, r: width, b: H }] : [{ l: 0, t: axisY - 11, r: 48, b: H }, { l: width - 54, t: axisY - 11, r: width, b: H }]),
+      ];
+      const labels = popLabels({ a, b, vertical, width, height: H, taken });
       popMarks = (
         <g aria-hidden="true" style={{ pointerEvents: 'none' }}>
           {vertical
@@ -264,12 +282,17 @@ export default function MatchLine({
           {Math.abs(df - dp) > 4 && <line x1={a.x} y1={a.y} x2={b.x} y2={b.y} stroke={PRI_D} strokeWidth={1.5} />}
           <circle cx={b.x} cy={b.y} r={2.5} fill={PRI_D} />
           <circle cx={a.x} cy={a.y} r={3.5} fill="#fff" stroke={PRI_D} strokeWidth={1.5} />
+          {labels.map((l) => (
+            <text key={l.lines[0]} data-pop-label x={l.x} y={l.y} textAnchor={l.anchor} fontSize={LABEL_SIZE} fill={PRI_D} stroke="#fff" strokeWidth={3} paintOrder="stroke">
+              {l.lines.map((s, i) => <tspan key={s} x={l.x} dy={i ? LABEL_LINE : 0}>{s}</tspan>)}
+            </text>
+          ))}
         </g>
       );
     }
   }
   // No history: one ring on the axis at the fit every role shares.
-  if (pop && pop.res.mode === 'flat' && pop.res.flatFit !== null) {
+  if (pop && pop.res.mode === 'flat' && pop.res.flatFit !== null && shownId) {
     const d = layout.dOf(pop.res.flatFit, false);
     const x = vertical ? AXIS_X : width - d, y = vertical ? d : lineY;
     const room = vertical && !placed.some((q) => Math.abs(q.along - d) < 12);

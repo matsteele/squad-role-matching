@@ -27,7 +27,7 @@ Setup checks the prerequisites and says what is missing. Then it creates the `sq
 If the dump is already restored somewhere, set `DATABASE_URL` to that database and run `npm run setup` with no path. `psql` is not needed.
 
 - Setup only reads Squad's tables. It writes to a new schema called `matching`, and enables the `vector` extension if it is off. To undo it: `DROP SCHEMA matching CASCADE`.
-- The database user needs write access, for setup and for the app: the app saves bookmarks, settings and feedback to `matching`. A read-only user is not enough.
+- The database user needs write access, for setup and for the app: the app saves bookmarks, filters, settings and feedback to `matching`. A read-only user is not enough.
 - It stops if the host is not your own machine, unless you add `--allow-remote`. Use a copy, not production.
 - The app ranks as of 10 March 2026, the day after the dump. On newer data it still runs, but it ignores activity after that date.
 
@@ -39,19 +39,20 @@ With a key, setup sends the text of 537 roles (title, company, skills, requireme
 
 ## What to look at
 
-1. **The app (Part 1).** It opens on Squad's Browse Roles page for one recruiter, with every open role ranked for them.
-   - **The match chart** on the left places every open role by the model's score, strongest at the top. Drag its window to choose which roles are listed; it opens on the top five.
-   - **Role cards** show the facts behind each match: similar work, skills, track record, preferences and company. Hover, tap or tab to a fact to see the evidence and answer a yes or no question about it. The answer is stored and does not change the list.
-   - **"Add to cart"** collects the roles a recruiter plans to work on, in their own order. It does not affect the ranking, and nothing is submitted.
-   - **"Bookmark"** a role, then press "Re-rank with my bookmarks" to count it as part of this recruiter's history.
-   - **"Not for me"** takes a reason. It is stored and not used for ranking.
-   - **Alerts:** drag the dashed line on the chart and press "Set alert". You can keep several, and each keeps the filters and settings it was set with. The bell shows the alerts this recruiter would have had from 8 February to 9 March 2026, replayed from real posting dates with the score on 10 March. Nothing is sent.
-   - **Search and filters** sit above the cards: location, work setup, kind of work, skills, pay, equity and recently added roles. Each filter has a switch. "Prefer" scores matching roles higher and keeps the rest. "Only show" hides roles that do not match and leaves the scores alone.
-   - **"Matching Model Settings"** sets how much each signal in the model counts, and how strongly each "Prefer" filter counts. Those preferences are the recruiter's choice and not part of the model. "Back to the model's own weights" resets it. Its second part, "How it performs", shows the test results for the model as it ships. They do not cover a recruiter's own settings.
+1. **The app (Part 1).** It opens on "Recommended for you": every open role ranked for one recruiter, laid out like Squad's Browse Roles page.
+   - **Role cards** show the facts behind each match: similar work, skills, track record, preferences and company. Open a fact to see the evidence and answer a yes or no question about it. A last fact says what popularity did to the role's place.
+   - **The chart** on the left places every open role by the model's score, strongest at the top. Drag its window to choose which roles are listed; it opens on the top five.
+   - **Filters** above the list hide roles that do not match. Scores and place numbers stay the same. Search works the same way and is not stored.
+   - **Weight factors** ("+ Add a weight factor") add weight to roles that match, such as a location or a minimum pay. Nothing is hidden.
+   - **"Bookmark"** a role, then press "Re-rank using these roles as indicative" to treat bookmarks as examples of roles this recruiter would pick.
+   - **"Not for me"** opens a short popup that asks why. The answer is stored and not used for ranking.
+   - **Sort by** reorders the list without changing any score. **Company size\* uses invented example numbers**, because Squad's data has no company size. They are not the companies' real sizes, and nothing else reads them.
+   - **The alert line** on the chart sets which roles would alert this recruiter. The bell shows the alerts they would have had from 8 February to 9 March 2026, with the score on 10 March. Nothing is sent.
+   - **"Matching Model Settings"** sets how much each signal counts, with a reset to the model's own weights. Its second part, "How it performs", shows the test results for the model as it ships. They do not cover a recruiter's own settings.
 
    The account menu at the top right switches recruiter. The rest of the top bar is a static frame.
 
-   Bookmarks, filters and settings change one recruiter's list only. Nothing a recruiter does here reaches training, the offline test or the stored model weights. We have not tested whether any of it leads to better picks.
+   Bookmarks, weight factors and settings change one recruiter's list only. Nothing a recruiter does here reaches training, the offline test or the stored model weights. We have not tested whether any of it leads to better picks.
 2. **[The next version (Part 2)](docs/next-version.md).** What to build next, what data Squad would need to log, and how to tell whether it works.
 3. **[The design](docs/design.md).** What the data holds, the pipeline and the full evaluation.
 4. **[Decision records](docs/decisions/README.md).** One short record per choice, with the alternatives. It includes ideas that were tested and not adopted.

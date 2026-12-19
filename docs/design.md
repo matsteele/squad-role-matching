@@ -57,7 +57,7 @@ Counts from the 9 Mar 2026 dump, restored locally. The interest counts come from
 3. **Filter** to open roles the recruiter has not submitted to. Saved roles stay, marked (in the demo, a recruiter's own bookmarks count the same way).
 4. **Score** each pair on similarity to the profile and to the nearest past role, skill overlap, company worked before, track record on similar roles, stated preferences and recent popularity.
 5. **Rank** with a logistic model trained on October to December 2025. Expected performance can be blended in but is off by default.
-6. **Explain** with up to three of the largest feature contributions, each naming a fact: "Similar to Product Marketing Manager at Cosmos Labs, where 1 of your 6 submissions reached the client".
+6. **Explain** with up to three of the largest feature contributions, each naming a fact: "Similar to Product Marketing Manager at Example Co, where 1 of your 6 submissions reached the client".
 
 ## Evaluation
 

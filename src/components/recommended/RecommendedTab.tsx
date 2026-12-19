@@ -204,7 +204,7 @@ export default function RecommendedTab({
     const rest = cur.filter((x) => x !== id);
     return on ? [...rest, id] : rest;
   }), []);
-  const popCtx = useMemo(() => ({ res, setActive }), [res, setActive]);
+  const popCtx = useMemo(() => ({ res, setActive, marker: byRecommended }), [res, setActive, byRecommended]);
 
   const { markShown } = fb;
   // A role counts as shown when its card comes into view, with its place in the list as sorted. Waits for the window to settle, so dragging past cards logs none of them.

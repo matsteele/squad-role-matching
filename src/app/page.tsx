@@ -12,7 +12,6 @@ import { useAlerts } from '@/components/alerts/useAlerts';
 import { WINDOW_DAYS, levelForCount } from '@/matching/alerts';
 import type { LevelProps } from '@/components/recommended/LevelLine';
 import PinBar from '@/components/recommended/PinBar';
-import { CartContext, useCart } from '@/components/cart/useCart';
 import ModelSettings from '@/components/settings/ModelSettings';
 import { useSignalWeights } from '@/components/settings/useSignalWeights';
 import TopBar from '@/components/squad-shell/TopBar';
@@ -132,7 +131,7 @@ function Matcher() {
             const entered = data.results.slice(0, 10).filter((x) => !before.has(x.roleId)).length;
             notice = entered > 0 ? `Updated. ${entered} ${entered === 1 ? 'role' : 'roles'} entered your top 10.` : 'Updated. Your top 10 did not change.';
             token += 1;
-            // The bookmarks button shows its own result in the cart column; the others show theirs near the cards.
+            // The bookmarks button shows its own result under that list; the others show theirs near the cards.
             if (isUpdate === 'bookmarks') { bookmarkNotice = notice; notice = null; }
           }
           return { recruiterId, data, loading: false, error: null, token, notice, bookmarkNotice };
@@ -235,12 +234,11 @@ function Matcher() {
     el.scrollIntoView({ behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'center' });
     el.focus({ preventScroll: true });
   };
-  const cart = useCart({ recruiterId: selected?.id ?? null, roles: all, fb, goTo: (roleId) => setGoTo((g) => ({ roleId, n: (g?.n ?? 0) + 1 })) });
   const b = browse.data;
   const tableState: BrowseState = { rows: b?.rows ?? null, error: browse.error && !b ? browse.error : null };
 
   return (
-    <CartContext.Provider value={cart}>
+    <>
       <TopBar
         recruiters={recruiters}
         selected={selected}
@@ -288,7 +286,7 @@ function Matcher() {
         />
         <AllRoles state={tableState} />
       </Box>
-    </CartContext.Provider>
+    </>
   );
 }
 

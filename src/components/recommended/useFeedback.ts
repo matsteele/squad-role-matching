@@ -7,7 +7,7 @@ import type { SortKey } from './sort';
 export type { FeedbackEvent };
 
 export interface FeedbackInput {
-  kind: 'save' | 'good_match' | 'pass' | 'fact' | 'alert_level' | 'pin' | 'weights' | 'cart' | 'cart_order';
+  kind: 'save' | 'good_match' | 'pass' | 'fact' | 'alert_level' | 'pin' | 'weights';
   roleId?: string;
   position?: number;
   reason?: 'wrong_kind' | 'pay' | 'client' | 'crowded' | 'no_candidates';
@@ -15,8 +15,6 @@ export interface FeedbackInput {
   verdict?: 'right' | 'not_right';
   /** alert_level only: a score, or null for the suggested level. */
   level?: number | null;
-  /** cart_order only: the cart's roles in order. */
-  roleIds?: string[];
   /** pin only. */
   pinGroup?: 'location' | 'setup' | 'function';
   pinValue?: string;
@@ -38,8 +36,8 @@ async function post(body: unknown): Promise<{ id: number }> {
 export const alertLevel = (events: FeedbackEvent[]): number | null | undefined => events.filter((e) => e.kind === 'alert_level').at(-1)?.level;
 
 /**
- * A bookmark is a `save` or a `good_match` row that is not undone (events already leave undone rows out). New presses store `save`;
- * `good_match` rows from before the single Bookmark control count the same. A role with both counts once.
+ * A bookmark is a live `good_match` or `save` row (events already leave undone rows out). The card's star stores `good_match`;
+ * `save` rows from the earlier control count the same. A role with both counts once.
  */
 export const isBookmark = (e: FeedbackEvent) => (e.kind === 'save' || e.kind === 'good_match') && !!e.roleId;
 export const bookmarkRows = (events: FeedbackEvent[], roleId: string) => events.filter((e) => isBookmark(e) && e.roleId === roleId);
@@ -54,7 +52,7 @@ type Writer = { events: FeedbackEvent[]; send: (i: FeedbackInput) => Promise<Fee
 /** Bookmark a role, or remove the bookmark: every live row for it is undone, whichever kind it is. Returns true when it is now bookmarked. */
 export async function toggleBookmark(fb: Writer, roleId: string, position?: number): Promise<boolean> {
   const rows = bookmarkRows(fb.events, roleId);
-  if (!rows.length) return !!(await fb.send({ kind: 'save', roleId, position }));
+  if (!rows.length) return !!(await fb.send({ kind: 'good_match', roleId, position }));
   for (const r of rows) await fb.undo(r.id);
   return false;
 }
@@ -132,7 +130,7 @@ export function useFeedback(
       const { id } = await post({ ...input, recruiterId, listId: ownList.id, ranker: list?.ranker, asOf: list?.asOf });
       const ev: FeedbackEvent = {
         id, at: new Date().toISOString(), listId: ownList.id, roleId: input.roleId ?? null, kind: input.kind,
-        position: input.position ?? null, reason: input.reason ?? null, factGroup: input.factGroup ?? null, verdict: input.verdict ?? null, level: input.level ?? null, roleIds: input.roleIds ?? null,
+        position: input.position ?? null, reason: input.reason ?? null, factGroup: input.factGroup ?? null, verdict: input.verdict ?? null, level: input.level ?? null,
         ...(input.kind === 'weights' ? { weights: input.weights ?? null } : {}),
         ...(input.kind === 'pin' ? { pinGroup: input.pinGroup ?? null, pinValue: input.pinValue ?? null } : {}),
       };

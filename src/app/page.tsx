@@ -273,6 +273,7 @@ function Matcher() {
           pinBar={pinBar}
           settings={<><PinBar {...pinBar} /><ModelSettings weights={sw.weights} onStep={sw.setStep} onReset={sw.reset} notice={rec.recruiterId === selected?.id ? rec.notice : null} /></>}
           popularityOff={sw.weights.popularity === 'off'}
+          popularityReverse={(sw.weights.popularity as string | undefined) === 'reverse'}
           level={level}
           goTo={goTo}
           onRetry={() => bump('rec')}

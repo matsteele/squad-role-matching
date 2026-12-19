@@ -14,6 +14,7 @@ import type { RankedRole } from '@/app/_data/types';
 import { formatArrangement, formatComp } from '../format';
 import type { FeedbackEvent, FeedbackInput } from './useFeedback';
 import AddToCart from '../cart/AddToCart';
+import PopularityFact from './PopularityFact';
 import { FIT_GROUPS, Mark, fitOf, wordOf, type Fit } from './marks';
 
 const INK2 = '#4E5665';
@@ -128,9 +129,6 @@ export default function RoleRow({
   const locHit = ((locDetail?.locationsMatched as string[] | undefined) ?? []).filter((l) => locStated.includes(l));
   const pay = role.compText?.trim() || (role.maxComp ? formatComp(role.compText, role.maxComp).text : null);
   const arrangement = formatArrangement(role.workArrangement);
-  const popEv = role.signals?.popularity?.evidence as { recent?: number; windowDays?: number } | undefined;
-  const recent = Number(popEv?.recent ?? 0);
-  const windowDays = Number(popEv?.windowDays ?? 60);
 
   if (passed) {
     return (
@@ -207,9 +205,6 @@ export default function RoleRow({
             {locStated.length > 0 && (locHit.length > 0
               ? <Box component="span" sx={{ fontWeight: 400, fontSize: 12, color: OK }}> ✓ in your locations ({locHit.join(', ')})</Box>
               : <Box component="span" sx={{ fontWeight: 400, fontSize: 12, color: INK2 }}> not in your stated locations</Box>)}
-            {recent > 0 && (
-              <Box component="span" title="This also affects the order." sx={{ fontWeight: 400, fontSize: 12, color: INK2 }}> · {recent} other {recent === 1 ? 'recruiter' : 'recruiters'} in the last {windowDays} days</Box>
-            )}
           </Box>
           {pl && (
             <Box component="p" sx={{ m: 0, mt: 0.5, display: 'flex', alignItems: 'flex-start', gap: 0.5, fontSize: 13, fontWeight: 600, color: pl.meets ? PRI_D : '#161A22' }}>
@@ -220,16 +215,15 @@ export default function RoleRow({
         </Box>
       </Box>
 
-      {showFit ? (
-        <Box
-          sx={{
-            display: 'grid', gridTemplateColumns: { xs: 'repeat(3, minmax(0, 1fr))', sm: `repeat(${strip.length}, minmax(0, 1fr))` },
-            gap: 1, pt: 1, pb: 1.5, pl: { xs: 1.25, sm: '44px' }, pr: 1.25,
-          }}
-        >
-          {strip.map((f) => <Fact key={f.group} f={f} ev={verdictOf(f.group)} busy={busy} onPress={(v) => press(f, v)} />)}
-        </Box>
-      ) : <Box sx={{ height: 12 }} />}
+      <Box
+        sx={{
+          display: 'grid', gridTemplateColumns: { xs: 'repeat(3, minmax(0, 1fr))', sm: `repeat(${(showFit ? strip.length : 0) + 1}, minmax(0, 1fr))` },
+          gap: 1, pt: 1, pb: 1.5, pl: { xs: 1.25, sm: '44px' }, pr: 1.25,
+        }}
+      >
+        {showFit && strip.map((f) => <Fact key={f.group} f={f} ev={verdictOf(f.group)} busy={busy} onPress={(v) => press(f, v)} />)}
+        <PopularityFact role={role} />
+      </Box>
     </Box>
   );
 }

@@ -11,6 +11,8 @@ import MatchLine, { type LineDot, type RangeWindow } from './MatchLine';
 import RoleRow from './RoleRow';
 import { type PinBarProps } from './PinBar';
 import type { LevelProps } from './LevelLine';
+import { PopularityContext, useCardFocus } from './PopularityFact';
+import { computePopularity, largestMove } from '@/matching/popularity';
 import type { useFeedback } from './useFeedback';
 import { DEFAULT_RANGE, MORE, clampRange, include, more, snapPlaces, type Range } from './range';
 
@@ -56,7 +58,7 @@ function Skeletons() {
 
 /** Recruiter-facing recommendations: hybrid ranker, how good each match is, and a way to say so. */
 export default function RecommendedTab({
-  recruiter, detail, ranking, fb, goTo, onRetry, onUpdate, actions, pinBar, settings, popularityOff, level,
+  recruiter, detail, ranking, fb, goTo, onRetry, onUpdate, actions, pinBar, settings, popularityOff, popularityReverse, level,
 }: {
   recruiter: RecruiterSummary | null;
   detail: RecruiterDetail | null;
@@ -75,6 +77,8 @@ export default function RecommendedTab({
   settings?: ReactNode;
   /** The recruiter set Popularity to Off. */
   popularityOff?: boolean;
+  /** The recruiter set Popularity to put roles with fewer recruiters first. */
+  popularityReverse?: boolean;
   /** The alert level line on the match line. */
   level?: LevelProps | null;
 }) {
@@ -130,6 +134,21 @@ export default function RecommendedTab({
   const cards = useMemo(() => all.slice(range.from - 1, range.to), [all, range]);
   const listedIds = useMemo(() => new Set(cards.map((r) => r.roleId)), [cards]);
   const placeOf = useMemo(() => new Map(all.map((r, i) => [r.roleId, i + 1])), [all]);
+
+  // Popularity: fit alone against the place, per role, in model order (pins ignored).
+  const res = useMemo(() => computePopularity(
+    all.flatMap((r) => {
+      const g = r.signals?.popularity;
+      if (!g) return [];
+      const ev = g.evidence as { recent?: number; windowDays?: number } | undefined;
+      return [{ roleId: r.roleId, score: r.score, contribution: g.contribution, recent: Number(ev?.recent ?? 0), windowDays: Number(ev?.windowDays ?? 60) }];
+    }),
+    !!popularityOff, !!popularityReverse,
+  ), [all, popularityOff, popularityReverse]);
+  const [factRole, setFactRole] = useState<string | null>(null);
+  const [focusRole, setFocusRole] = useState<string | null>(null);
+  useCardFocus(setFocusRole);
+  const popCtx = useMemo(() => ({ res, setActive: setFactRole }), [res]);
 
   const { markShown } = fb;
   // A role counts as shown when its card comes into view, with its real place. Waits for the window to settle, so dragging past cards logs none of them.
@@ -242,6 +261,8 @@ export default function RecommendedTab({
       range={rangeWin}
       viewing={inView}
       level={level}
+      scaleDots={all}
+      pop={res.roles.size ? { res, active: factRole ?? focusRole ?? hovered, fallback: largestMove(res, cards.map((r) => r.roleId)) } : null}
       caption={`${vertical ? `Each dot is an open role, placed by ${history === 0 && !prefsStated && appliedGood.size === 0 ? 'how many recruiters picked it up' : "the model's score"}.` : ''}${pinsOn && anyMiss ? `${vertical ? ' ' : ''}Outlined roles miss a pin.` : ''}`}
       highlight={new Set([...(selected ? [selected] : []), ...(hovered ? [hovered] : [])])}
       onSelect={select}
@@ -249,6 +270,7 @@ export default function RecommendedTab({
   );
 
   return (
+    <PopularityContext.Provider value={popCtx}>
     <Box component="section" aria-labelledby="rec-h">
       <Box component="h2" id="rec-h" tabIndex={-1} sx={{ position: 'absolute', width: '1px', height: '1px', overflow: 'hidden', clip: 'rect(0 0 0 0)', whiteSpace: 'nowrap', m: 0, outline: 0 }}>Recommended for you</Box>
       {!personal && <Typography variant="body2" sx={{ color: INK2, mb: 1 }}>Nothing here is personal yet.{popularityOff ? ' Popularity is off, so there is little to order the roles by.' : ' Roles are ordered by what other recruiters picked.'}</Typography>}
@@ -324,5 +346,6 @@ export default function RecommendedTab({
         </Box>
       </Box>
     </Box>
+    </PopularityContext.Provider>
   );
 }

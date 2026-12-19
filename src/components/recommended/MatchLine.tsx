@@ -1,10 +1,12 @@
 'use client';
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import Box from '@mui/material/Box';
 import Skeleton from '@mui/material/Skeleton';
 import { INK, LEVEL_GUTTER, LEVEL_LABEL, LevelHandle, LevelText, type LevelProps } from './LevelLine';
 import RangeControl from './RangeControl';
 import type { Range } from './range';
+import { layoutDots } from './dotLayout';
+import { chartLine, otherLine, sentence, type PopResult } from '@/matching/popularity';
 
 export interface LineRole {
   roleId: string;
@@ -33,7 +35,6 @@ const GREY = '#6B7380'; // 4.8:1 on white
 /** Unnumbered dots: 9px across at every size. */
 const DOT = 9;
 const LINE = '#C5CAD3';
-const cut = (s: string, n = 28) => (s.length > n ? `${s.slice(0, n - 1).trimEnd()}…` : s);
 
 /** The window: which places are listed, the score range they cover (the purple band), the sentence that says it, and how to change it. */
 export interface RangeWindow {
@@ -45,20 +46,16 @@ export interface RangeWindow {
   onChange: (r: Range) => void;
 }
 
-interface Placed extends LineDot { along: number; off: number; d: number; kind: 'num' | 'dot' | 'hollow' }
-
-/** Roles to park under a break in the axis: the weakest few, when the gap above them would waste over 20% of the axis. */
-export function outlierCut(scoresDesc: number[]): number {
-  const n = scoresDesc.length;
-  const range = scoresDesc[0] - scoresDesc[n - 1];
-  if (n < 4 || range <= 0) return n;
-  let best = n, bestGap = 0.2 * range;
-  for (let m = n - Math.max(1, Math.floor(n / 4)); m < n; m++) {
-    const gap = scoresDesc[m - 1] - scoresDesc[m];
-    if (gap > bestGap) { best = m; bestGap = gap; }
-  }
-  return best;
+/** What popularity did to each role, and which role the chart shows when no dot is pointed at. */
+export interface PopChart {
+  res: PopResult;
+  /** The card pointed at or focused, or whose Popularity fact is open. */
+  active: string | null;
+  /** The listed role with the largest move (null when none moved). */
+  fallback: string | null;
 }
+
+interface Placed extends LineDot { along: number; off: number; d: number; kind: 'num' | 'dot' | 'hollow' }
 
 function useBox<T extends HTMLElement>(): [(el: T | null) => void, number, number] {
   const [box, setBox] = useState({ w: 0, h: 0 });
@@ -77,7 +74,7 @@ function useBox<T extends HTMLElement>(): [(el: T | null) => void, number, numbe
 }
 
 export default function MatchLine({
-  dots, loading, caption, highlight, onSelect, animateToken = 0, vertical = false, range = null, level = null, viewing,
+  dots, loading, caption, highlight, onSelect, animateToken = 0, vertical = false, range = null, level = null, viewing, pop = null, scaleDots,
 }: {
   dots: LineDot[];
   loading: boolean;
@@ -95,9 +92,13 @@ export default function MatchLine({
   range?: RangeWindow | null;
   /** The alert level line. Without it the rail looks exactly as before. */
   level?: LevelProps | null;
+  /** Popularity: a ring where fit alone would place a role and a line to its place, for one role at a time. */
+  pop?: PopChart | null;
+  /** The whole ranked list, for the scale: it stays put when roles are hidden. Default: the dots given. */
+  scaleDots?: { roleId: string; score: number }[];
 }) {
   const [ref, width, height] = useBox<HTMLDivElement>();
-  const [tip, setTip] = useState<{ x: number; y: number; lines: string[]; id?: string } | null>(null);
+  const [tip, setTip] = useState<{ x: number; y: number; lines: string[]; id?: string; note?: string[] } | null>(null);
   const pointer = useRef<string>('mouse');
   /** Touch: the first tap on a dot names it, the second goes to it. */
   const tapped = useRef<string | null>(null);
@@ -111,76 +112,22 @@ export default function MatchLine({
   // With a level line the axis ends keep room for the line to sit just past the last dot, clear of the end texts.
   const A0 = vertical ? (level ? 42 : 30) : (level ? 30 : 16);
   const END = vertical ? 22 : 1;
-  const maxStack = vertical ? Math.max(40, width - DOT0 - 4 - GUT) : width < 600 ? 120 : 110;
+  // Vertical: a 14px strip for the popularity lane sits between the stacks and the bell gutter.
+  const LANE_X = width - GUT - 7;
+  const maxStack = vertical ? Math.max(40, LANE_X - 7 - DOT0) : width < 600 ? 120 : 110;
   const [dragPos, setDragPos] = useState<number | null>(null);
   const [winDrag, setWinDrag] = useState(false);
 
   const layout = useMemo(() => {
     if (!width || !len || dots.length === 0) return null;
-    const ordered = [...dots].sort((a, b) => b.score - a.score);
-    const scores = ordered.map((d) => d.score);
-    const m = outlierCut(scores);
-    const ZONE = 36, BREAK = 16;
-    const mainEnd = m < ordered.length ? len - A0 - ZONE - BREAK : len - A0;
-    const hi = scores[0], mainLo = scores[m - 1];
-    const outHi = scores[m] ?? 0, outLo = scores[scores.length - 1];
-    /** Distance along the axis from the strong end, linear in the score (a second linear scale under the break). */
-    const dOf = (s: number) => {
-      if (m < ordered.length && s <= outHi && s < mainLo) return outHi === outLo ? len - A0 - ZONE / 2 : len - A0 - ZONE + ((outHi - s) / (outHi - outLo)) * ZONE;
-      return hi === mainLo ? (A0 + mainEnd) / 2 : A0 + ((hi - s) / (hi - mainLo)) * (mainEnd - A0);
-    };
-    const build = (big: number, gap: number) => {
-      const placed: Placed[] = [];
-      // Numbered circles choose first, so they keep clear of each other; dots fill the space that is left.
-      for (const dd of [...ordered.filter((r) => r.order !== null && !r.passed), ...ordered.filter((r) => r.order === null || r.passed)]) {
-        const kind: Placed['kind'] = dd.passed ? 'hollow' : dd.order !== null ? 'num' : 'dot';
-        const d = kind === 'dot' ? DOT : big;
-        const along = dOf(dd.score);
-        // Position along the axis is the data. Sideways, take the free place nearest the axis: on it, or just touching a neighbour.
-        const near = placed.filter((p) => Math.abs(p.along - along) < (p.d + d) / 2 + gap);
-        const free = (off: number) => near.every((p) => Math.hypot(p.along - along, p.off + p.d / 2 - off - d / 2) >= (p.d + d) / 2 + gap - 0.01);
-        const spots = [0, ...near.map((p) => p.off + p.d / 2 - d / 2 + Math.sqrt(((p.d + d) / 2 + gap) ** 2 - (p.along - along) ** 2))].filter((o) => o >= 0).sort((a, b) => a - b);
-        placed.push({ ...dd, along, off: spots.find(free) ?? spots[spots.length - 1], d, kind });
-      }
-      return placed;
-    };
-    const extent = (ps: Placed[]) => Math.max(...ps.map((p) => p.off + p.d));
-    // Numbered circles shrink a little to fit (never the dots). If the stack still does not fit, every offset is squeezed evenly so the circles overlap.
-    let scale = 1, placed = build(22, 2);
-    while (extent(placed) > maxStack && scale > 0.4) {
-      scale -= 0.1;
-      placed = build(Math.max(16, 22 * scale), Math.max(0.5, 2 * scale));
-    }
-    if (extent(placed) > maxStack) {
-      const maxOff = Math.max(...placed.map((p) => p.off));
-      const dMax = Math.max(...placed.map((p) => p.d));
-      const f = maxOff > 0 ? Math.max(0, (maxStack - dMax) / maxOff) : 1;
-      placed = placed.map((p) => ({ ...p, off: p.off * f }));
-    }
-    // The pointing area of a dot: as wide as its neighbours allow (half the distance to the nearest other one), 5 to 14px.
-    const hitR = new Map<string, number>();
-    for (const p of placed) {
-      if (p.kind !== 'dot') continue;
-      let near = Infinity;
-      for (const q of placed) {
-        if (q === p) continue;
-        const dd = Math.hypot(q.along - p.along, q.off + q.d / 2 - p.off - p.d / 2);
-        if (dd < near) near = dd;
-      }
-      hitR.set(p.roleId, Math.min(14, Math.max(p.d / 2 + 0.5, near / 2)));
-    }
-    const breakAt = m < ordered.length ? mainEnd + BREAK / 2 : null;
-    /** Where a level is drawn: its place on the axis, at the break inside the gap, and just past the last dot beyond either end. */
-    const levelD = (s: number) => {
-      if (s >= hi) return A0 - 15;
-      if (s <= outLo) return len - A0 + 15;
-      if (breakAt !== null && s < mainLo && s > outHi) return breakAt;
-      return dOf(s);
-    };
-    return { placed, stack: extent(placed), dOf, levelD, breakAt, hitR, alongOf: new Map(placed.map((p) => [p.roleId, p.along])) };
-  }, [dots, width, len, maxStack, A0]);
+    const fits = pop?.res.mode === 'on' ? new Map([...pop.res.roles].map(([id, r]) => [id, r.fit])) : undefined;
+    const flatFit = pop?.res.mode === 'flat' ? pop.res.flatFit : null;
+    const r = layoutDots({ dots, fits, flatFit, len, A0, maxStack, dotD: DOT, scaleDots });
+    const placed: Placed[] = r.placed.map((q) => ({ ...q.dot, along: q.along, off: q.off, d: q.d, kind: q.kind }));
+    return { placed, stack: r.stack, dOf: r.dOf, levelD: r.levelD, breakAt: r.breakAt, hitR: r.hitR, outIds: r.outIds, alongOf: r.alongOf };
+  }, [dots, scaleDots, width, len, maxStack, A0, pop?.res]);
 
-  const TOP = !vertical && level ? LEVEL_GUTTER : 0; // horizontal: the handle's gutter above the plot
+  const TOP = vertical ? 0 : level ? LEVEL_GUTTER : 18; // horizontal: the handle's gutter above the plot, or room for the axis name
   const lineY = (layout?.stack ?? 0) + BASE + 8 + TOP; // horizontal: distance from the top of the svg to the line
   const pt = useCallback((p: Placed) => (vertical
     ? { x: DOT0 + p.off + p.d / 2, y: p.along }
@@ -239,7 +186,9 @@ export default function MatchLine({
 
   const { placed } = layout;
   const font = 12;
-  const axisY = lineY + 42; // below the window's grips
+  const flatRow = !vertical && pop?.res.mode === 'flat' && pop.res.flatFit !== null;
+  const axisY = lineY + 51 + (flatRow ? 16 : 0); // below the window's grips, which hang under the popularity lane
+  const BOT = lineY + 15; // horizontal: bottom of the window band, under the lane
   const H = vertical ? height : axisY + 8;
   const nums = placed.filter((p) => p.kind === 'num').sort((a, b) => (a.order ?? 0) - (b.order ?? 0));
   const R = 11;
@@ -254,7 +203,7 @@ export default function MatchLine({
   const alongs = dots.map((d) => layout.alongOf.get(d.roleId) ?? 0);
   const bandRect = band && (vertical
     ? { x: 1, y: band.a0, w: width - 1 - GUT, h: band.a1 - band.a0 }
-    : { x: width - band.a1, y: TOP, w: band.a1 - band.a0, h: lineY + 8 - TOP });
+    : { x: width - band.a1, y: TOP, w: band.a1 - band.a0, h: BOT - TOP });
   // Axis line: one piece, or two with a break mark when the weakest roles sit apart.
   const seg = (d0: number, d1: number) => (vertical
     ? { x1: AXIS_X, x2: AXIS_X, y1: d0, y2: d1 }
@@ -289,6 +238,46 @@ export default function MatchLine({
   }
   const lx = vertical ? 0 : width - lineD;
 
+  // Popularity: one role at a time, the dot pointed at or focused, else the card in focus, else the listed role that moved most.
+  const shownId = pop && pop.res.mode === 'on' ? [tip?.id, pop.active, pop.fallback].find((id) => id && pop.res.roles.has(id)) ?? null : null;
+  let popMarks: ReactNode = null;
+  if (pop && pop.res.mode === 'on' && shownId) {
+    const info = pop.res.roles.get(shownId)!;
+    const p = placed.find((q) => q.roleId === shownId);
+    if (p) {
+      const zone = layout.outIds.has(shownId);
+      const df = layout.dOf(info.fit, zone), dp = layout.dOf(info.score, zone);
+      const at = (d: number) => (vertical ? { x: LANE_X, y: d } : { x: width - d, y: lineY + 8 });
+      const a = at(df), b = at(dp), c = pt(p);
+      popMarks = (
+        <g aria-hidden="true" style={{ pointerEvents: 'none' }}>
+          {vertical
+            ? <line x1={c.x + p.d / 2} y1={b.y} x2={b.x} y2={b.y} stroke={PRI_D} strokeWidth={1} strokeOpacity={0.45} />
+            : <line x1={b.x} y1={c.y + p.d / 2} x2={b.x} y2={b.y} stroke={PRI_D} strokeWidth={1} strokeOpacity={0.45} />}
+          {Math.abs(df - dp) > 4 && <line x1={a.x} y1={a.y} x2={b.x} y2={b.y} stroke={PRI_D} strokeWidth={1.5} />}
+          <circle cx={b.x} cy={b.y} r={2.5} fill={PRI_D} />
+          <circle cx={a.x} cy={a.y} r={3.5} fill="#fff" stroke={PRI_D} strokeWidth={1.5} />
+        </g>
+      );
+    }
+  }
+  // No history: one ring on the axis at the fit every role shares.
+  if (pop && pop.res.mode === 'flat' && pop.res.flatFit !== null) {
+    const d = layout.dOf(pop.res.flatFit, false);
+    const x = vertical ? AXIS_X : width - d, y = vertical ? d : lineY;
+    const room = vertical && !placed.some((q) => Math.abs(q.along - d) < 12);
+    popMarks = (
+      <g aria-hidden="true" style={{ pointerEvents: 'none' }}>
+        <circle cx={x} cy={y} r={4.5} fill="#fff" stroke={PRI_D} strokeWidth={1.5} />
+        {room && <text x={AXIS_X + 12} y={y + 4} fontSize={font} fill={INK} stroke="#fff" strokeWidth={3} paintOrder="stroke">Same fit for every role</text>}
+        {!vertical && <text x={Math.min(Math.max(x, 70), width - 70)} y={lineY + 47} fontSize={font} fill={INK} textAnchor="middle">Same fit for every role</text>}
+      </g>
+    );
+  }
+  /** The popover lines for one role: what popularity did, and what the count is. */
+  const popNote = (id: string) => { const r = pop?.res.roles.get(id); return pop && r ? [sentence(r, pop.res), otherLine(r)] : []; };
+  const popLabel = (id: string) => popNote(id).join(' ');
+
   return (
     <Box
       sx={{
@@ -304,7 +293,7 @@ export default function MatchLine({
       <Box ref={ref} sx={vertical ? { position: 'relative', flex: 1, minHeight: 0 } : { position: 'relative' }}>
         <svg
           width={width} height={H} role="group"
-          aria-label={`Your ${dots.length} open roles on a ${vertical ? 'line from stronger at the top to weaker at the bottom' : 'line from weaker to stronger match'}. The top ${nums.length} are numbered buttons in order; the rest are small dots.`}
+          aria-label={`Your ${dots.length} open roles on a line for strength of match, from ${vertical ? 'stronger at the top to weaker at the bottom' : 'weaker on the left to stronger on the right'}. The top ${nums.length} are numbered buttons in order; the rest are small dots.`}
           style={{ display: 'block', overflow: 'visible', pointerEvents: 'none', zIndex: 1, ...(vertical ? { position: 'absolute', inset: 0 } : { position: 'relative' }) }}
         >
           {bandRect && (
@@ -325,6 +314,7 @@ export default function MatchLine({
               {label && <text x={label.x} y={label.y} textAnchor={label.anchor} fontSize={font} fontWeight={600} fill={INK} stroke="#fff" strokeWidth={3} paintOrder="stroke">{LEVEL_LABEL}</text>}
             </g>
           )}
+          {popMarks}
           {[...placed.filter((p) => p.kind !== 'num'), ...nums].map((p) => {
             const base = pt(p);
             const at = active.current ? shown.current.get(p.roleId) : undefined;
@@ -332,7 +322,7 @@ export default function MatchLine({
             const c = at?.y ?? base.y;
             if (p.kind === 'dot') {
               const name = p.missesPin ? `${p.title} (misses a pin)` : p.title;
-              const tipHere = { x: px, y: c - p.d / 2 - 6, lines: [name, p.company], id: p.roleId };
+              const tipHere = { x: px, y: c - p.d / 2 - 6, lines: [`${p.place}. ${name}`, p.company], note: popNote(p.roleId), id: p.roleId };
               return (
                 <g key={p.roleId} style={{ cursor: 'pointer' }} pointerEvents="all"
                   onPointerDown={(e) => { pointer.current = e.pointerType; }}
@@ -355,10 +345,10 @@ export default function MatchLine({
             }
             const on = highlight.has(p.roleId);
             const showNum = p.d >= 16;
-            const show = () => setTip({ x: px, y: c - p.d / 2 - 6, lines: [p.title, p.company, ...(p.location ? [p.location] : []), ...(p.missesPin ? ['Misses a pin'] : [])] });
+            const show = () => setTip({ x: px, y: c - p.d / 2 - 6, id: p.roleId, lines: [`${p.place}. ${p.title}`, p.company, ...(p.location ? [p.location] : []), ...(p.missesPin ? ['Misses a pin'] : [])], note: popNote(p.roleId) });
             return (
               <g
-                key={p.roleId} role="button" tabIndex={0} pointerEvents="all" aria-label={`Number ${p.order}: ${p.title} at ${p.company}${p.saved ? ', saved' : ''}${p.good ? ', marked a good match' : ''}${p.missesPin ? ', misses a pin' : ''}. Go to this role.`}
+                key={p.roleId} role="button" tabIndex={0} pointerEvents="all" aria-label={`Number ${p.order}: ${p.title} at ${p.company}${p.saved ? ', saved' : ''}${p.good ? ', marked a good match' : ''}${p.missesPin ? ', misses a pin' : ''}. ${popLabel(p.roleId)} Go to this role.`}
                 style={{ cursor: 'pointer', outline: 'none' }}
                 onMouseEnter={show} onMouseLeave={() => setTip(null)} onFocus={show} onBlur={() => setTip(null)}
                 onClick={() => onSelect(p.roleId)}
@@ -380,19 +370,20 @@ export default function MatchLine({
           })}
           {vertical ? (
             <>
-              <text x={0} y={14} fontSize={font} fill={INK2}>Stronger match</text>
-              <text x={0} y={H - 4} fontSize={font} fill={INK2}>Weaker match</text>
+              <text x={0} y={14} fontSize={font} fill={INK2}>Strength of match</text>
+              <text x={0} y={H - 4} fontSize={font} fill={INK2}>Weaker</text>
             </>
           ) : (
             <>
-              <text x={0} y={axisY} fontSize={font} fill={INK2}>Weaker match</text>
-              <text x={width} y={axisY} fontSize={font} fill={INK2} textAnchor="end">Stronger match</text>
+              <text x={0} y={12} fontSize={font} fill={INK2}>Strength of match</text>
+              <text x={0} y={axisY} fontSize={font} fill={INK2}>Weaker</text>
+              <text x={width} y={axisY} fontSize={font} fill={INK2} textAnchor="end">Stronger</text>
             </>
           )}
         </svg>
         {range && band && (
           <RangeControl
-            vertical={vertical} width={width} a0={band.a0} a1={band.a1} bandTop={TOP} bandBottom={lineY + 8}
+            vertical={vertical} width={width} a0={band.a0} a1={band.a1} bandTop={TOP} bandBottom={BOT}
             range={range.range} total={range.total} alongs={alongs} cands={range.cands} roleText={range.roleText}
             onChange={range.onChange} dragging={winDrag} setDragging={setWinDrag}
           />
@@ -403,12 +394,20 @@ export default function MatchLine({
             alongs={placed.map((p) => p.along)} scores={placed.map((p) => p.score)} dragging={dragPos !== null} setDrag={setDragPos}
           />
         )}
-        {tip && (
-          <Box role="tooltip" sx={{ position: 'absolute', left: Math.min(Math.max(tip.x, 70), width - 70), top: tip.y, transform: 'translate(-50%, -100%)', bgcolor: '#161A22', color: '#fff', fontSize: 12, lineHeight: 1.33, px: 1, py: 0.5, borderRadius: '6px', pointerEvents: 'none', zIndex: 3, maxWidth: 240, textAlign: 'center' }}>
-            {tip.lines.map((l, i) => <div key={i} style={i === 0 ? { fontWeight: 600 } : undefined}>{l}</div>)}
-          </Box>
-        )}
+        {tip && (() => {
+          const note = tip.note ?? [];
+          const box = { position: 'absolute', bgcolor: '#161A22', color: '#fff', fontSize: 12, lineHeight: 1.33, px: 1, py: 0.5, borderRadius: '6px', pointerEvents: 'none', zIndex: 3 } as const;
+          const lines = tip.lines.map((l, i) => <div key={i} style={i === 0 ? { fontWeight: 600 } : undefined}>{l}</div>);
+          if (!note.length) return <Box role="tooltip" sx={{ ...box, left: Math.min(Math.max(tip.x, 70), width - 70), top: tip.y, transform: 'translate(-50%, -100%)', maxWidth: 240, textAlign: 'center' }}>{lines}</Box>;
+          const body = <>{lines}<div style={{ marginTop: 4 }}>{note[0]}</div><div style={{ color: '#C9CED8' }}>{note[1]}</div></>;
+          if (!vertical) return <Box role="tooltip" sx={{ ...box, left: 0, right: 0, top: BOT + 22, py: 1 }}>{body}</Box>;
+          // Under the dot, or above it when that would leave the plot.
+          const guess = 16 * (note.concat(tip.lines).reduce((n, l) => n + Math.ceil(l.length / 34), 0)) + 24;
+          const below = tip.y + 6 + 0 + guess <= H;
+          return <Box role="tooltip" sx={{ ...box, left: 8, width: width - 16, py: 1, top: below ? tip.y + 22 : tip.y - 10, transform: below ? 'none' : 'translateY(-100%)' }}>{body}</Box>;
+        })()}
       </Box>
+      {pop && <Box component="p" sx={{ position: 'absolute', width: '1px', height: '1px', overflow: 'hidden', clip: 'rect(0 0 0 0)', whiteSpace: 'nowrap', m: 0 }}>{chartLine(pop.res)}</Box>}
       {level && <LevelText level={level} />}
       {caption && <Box component="p" sx={{ m: 0, mt: level ? 1 : 0.5, color: INK2, fontSize: 12, lineHeight: level ? 1.35 : undefined }}>{caption}</Box>}
     </Box>

@@ -3,18 +3,17 @@ import { useEffect, useRef, useState } from 'react';
 import Box from '@mui/material/Box';
 import ClickAwayListener from '@mui/material/ClickAwayListener';
 import Popper from '@mui/material/Popper';
-import CheckIcon from '@mui/icons-material/Check';
-import ThumbDownOutlinedIcon from '@mui/icons-material/ThumbDownOutlined';
-import ThumbUpOutlinedIcon from '@mui/icons-material/ThumbUpOutlined';
-import StarIcon from '@mui/icons-material/Star';
-import StarBorderIcon from '@mui/icons-material/StarBorder';
+import BlockOutlinedIcon from '@mui/icons-material/BlockOutlined';
+import BookmarkIcon from '@mui/icons-material/Bookmark';
+import BookmarkBorderIcon from '@mui/icons-material/BookmarkBorder';
 import type { RankedRole } from '@/app/_data/types';
 import type { Choices } from '@/matching/choices';
 import { formatArrangement, formatComp } from '../format';
-import type { FeedbackEvent, FeedbackInput } from './useFeedback';
+import { bookmarkRows, toggleBookmark, type FeedbackEvent, type FeedbackInput } from './useFeedback';
 import AddToCart from '../cart/AddToCart';
 import ChoiceLine from './ChoiceLine';
-import { FIT_GROUPS, Mark, fitOf, wordOf, type Fit } from './marks';
+import { announce, arriving, land } from '../cart/fly';
+import { FIT_GROUPS, Mark, QUESTIONS, fitOf, wordOf, type Fit } from './marks';
 
 const INK2 = '#4E5665';
 const LINE = '#E3E6EC';
@@ -23,7 +22,6 @@ const PRI_D = '#5025D0';
 const PRI_L = '#F1ECFE';
 const OK = '#15663F';
 const EDGE = '#8A93A3';
-const STAR = '#F5B301';
 
 const REASONS: { key: NonNullable<FeedbackInput['reason']>; label: string }[] = [
   { key: 'wrong_kind', label: 'Wrong kind of role' },
@@ -38,15 +36,10 @@ const btn = {
   display: 'inline-flex', alignItems: 'center', gap: 0.75,
   '&:hover': { bgcolor: '#F6F4FC' }, '&:focus-visible': { outline: `2px solid ${PRI}`, outlineOffset: 2 }, '&:disabled': { opacity: 0.6, cursor: 'default' },
 } as const;
-const quiet = {
-  font: 'inherit', fontSize: 12, lineHeight: '20px', px: 1, borderRadius: '999px', border: '1px solid transparent', bgcolor: 'transparent', color: INK2, cursor: 'pointer', whiteSpace: 'nowrap',
-  '&:hover': { bgcolor: '#F6F4FC', borderColor: LINE, color: '#161A22' }, '&:focus-visible': { outline: `2px solid ${PRI}`, outlineOffset: 1 },
-  '&[aria-pressed=true]': { bgcolor: PRI_L, color: PRI_D, fontWeight: 600 },
-} as const;
 const card = { bgcolor: '#fff', border: `1px solid ${LINE}`, borderRadius: '16px', mb: 1.5, scrollMarginTop: 16 } as const;
 
 const flag = {
-  font: 'inherit', fontSize: 13, fontWeight: 600, height: 32, minWidth: { xs: 40, sm: 0 }, px: { xs: 0, sm: 1.25 }, borderRadius: '999px', border: `1px solid ${EDGE}`, bgcolor: '#fff', color: '#161A22', cursor: 'pointer',
+  font: 'inherit', fontSize: 13, fontWeight: 600, height: 32, minWidth: { xs: 40, sm: 0 }, px: { xs: 0, sm: 1.5 }, borderRadius: '999px', border: `1px solid ${EDGE}`, bgcolor: '#fff', color: '#161A22', cursor: 'pointer',
   display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: 0.5, flex: 'none', whiteSpace: 'nowrap',
   '@media (max-width:599px)': { height: 40 },
   '&:hover': { bgcolor: '#F6F4FC' }, '&:focus-visible': { outline: `2px solid ${PRI}`, outlineOffset: 2 }, '&:disabled': { opacity: 0.6, cursor: 'default' },
@@ -80,7 +73,7 @@ function Chips({ chips }: { chips: NonNullable<Fit['chips']> }) {
 }
 
 export default function RoleRow({
-  role, order, flash, onHover, historyRoles, prefsStated, fb, choices,
+  role, order, flash, onHover, historyRoles, prefsStated, fb, choices, placeNote,
 }: {
   role: RankedRole;
   /** Number shown on the card: position among roles not passed. */
@@ -93,6 +86,8 @@ export default function RoleRow({
   fb: Feedback;
   /** The preferences in use for this list (from the ranking), to word the one line under the location. */
   choices?: Choices;
+  /** Set when the list is not in the recommended order: where the role sits in the recommendations. */
+  placeNote?: string;
 }) {
   const [asking, setAsking] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -102,8 +97,7 @@ export default function RoleRow({
   };
 
   const mine = fb.events.filter((e) => e.roleId === role.roleId);
-  const saved = [...mine].reverse().find((e) => e.kind === 'save');
-  const good = [...mine].reverse().find((e) => e.kind === 'good_match');
+  const bookmarked = bookmarkRows(mine, role.roleId).length > 0;
   const passed = [...mine].reverse().find((e) => e.kind === 'pass');
   const strip = FIT_GROUPS.map((g) => fitOf(role, g.key, g.label, historyRoles)).filter((f) => f.group !== 'company' || (f.level !== null && f.level !== 0));
 
@@ -120,9 +114,9 @@ export default function RoleRow({
   if (passed) {
     return (
       <Box component="article" id={`role-${role.roleId}`} sx={card}>
-        <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 1.5, px: 2, py: 1.25, color: INK2 }}>
+        <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 1.5, px: '14px', py: 1.25, color: INK2 }}>
           <span>
-            <b>Noted.</b> Not for you: {role.title} at {role.company} ({REASONS.find((r) => r.key === passed.reason)?.label.toLowerCase() ?? 'other'})
+            <b style={{ color: '#161A22' }}>{role.title}</b> · Noted: not for you ({REASONS.find((r) => r.key === passed.reason)?.label.toLowerCase() ?? 'other'})
           </span>
           <Box component="button" disabled={busy} sx={btn} onClick={() => run(() => fb.undo(passed.id))}>Undo</Box>
         </Box>
@@ -140,36 +134,43 @@ export default function RoleRow({
       if (next && ev) await fb.undo(ev.id);
     });
   };
+  const bookmark = () => run(async () => {
+    const key = `bookmark:${role.roleId}`;
+    if (!bookmarked) arriving.add(key);
+    const now = await toggleBookmark(fb, role.roleId, role.rank);
+    if (now) {
+      announce(`Bookmarked: ${role.title}`);
+      await land(key, null, role.title, false);
+    } else {
+      arriving.delete(key);
+      if (bookmarked) announce(`Bookmark removed: ${role.title}`);
+    }
+  });
   return (
-    <Box component="article" id={`role-${role.roleId}`} onMouseEnter={() => onHover(role.roleId)} onMouseLeave={() => onHover(null)} sx={{ ...card, ...(flash ? { outline: `2px solid ${PRI}`, outlineOffset: 2 } : {}) }}>
-      <Box sx={{ display: 'grid', gridTemplateColumns: '28px 1fr', gap: '0 8px', px: 2, pt: 2 }}>
-        <Box component="span" sx={{ fontSize: 12, fontWeight: 600, color: INK2, pt: '3px' }}>{order}</Box>
+    <Box component="article" id={`role-${role.roleId}`} onMouseEnter={() => onHover(role.roleId)} onMouseLeave={() => onHover(null)} sx={{ ...card, ...(flash ? { outline: `2px solid ${PRI}`, outlineOffset: 2 } : {}), px: '14px', py: '11px' }}>
+      <Box sx={{ display: 'grid', gridTemplateColumns: { xs: 'minmax(0, 1fr)', sm: '40px minmax(0, 1fr)' } }}>
+        <Box component="span" sx={{ display: { xs: 'none', sm: 'block' }, fontSize: 12, fontWeight: 600, color: INK2, pt: '4px' }}>{order}</Box>
         <Box sx={{ minWidth: 0 }}>
-          <Box sx={{ display: 'flex', flexWrap: 'wrap', alignItems: 'flex-start', justifyContent: 'space-between', gap: 1 }}>
-            <Box component="h3" sx={{ fontSize: 16, lineHeight: 1.375, fontWeight: 600, m: 0, overflowWrap: 'anywhere', minWidth: 0, flex: '1 1 180px' }}>{role.title}</Box>
-            <Box sx={{ display: 'flex', alignItems: 'center', gap: '4px', flex: 'none', mt: { xs: 0, sm: '-4px' }, ml: 'auto' }}>
+          <Box sx={{ display: 'flex', flexWrap: 'wrap', alignItems: 'flex-start', justifyContent: 'space-between', gap: '6px 10px' }}>
+            <Box component="h3" sx={{ fontSize: 16, lineHeight: '24px', fontWeight: 600, m: 0, overflowWrap: 'anywhere', minWidth: 0, flex: { xs: '1 1 100%', sm: '1 1 0' }, display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', overflow: 'hidden' }}>
+              <Box component="span" aria-hidden sx={{ display: { xs: 'inline', sm: 'none' }, fontSize: 12, color: INK2, mr: 1 }}>{order}</Box>{role.title}
+            </Box>
+            <Box sx={{ display: 'flex', alignItems: 'center', gap: '8px', flex: 'none', mt: { xs: 0, sm: '-2px' }, ml: { xs: 0, sm: 'auto' } }}>
               <AddToCart role={role} />
               <Box
-                component="button" disabled={busy} aria-pressed={!!good} aria-label="Good match" title="Good match"
-                sx={{ ...flag, ...(good ? { bgcolor: PRI, borderColor: PRI, color: '#fff', '&:hover': { bgcolor: PRI_D } } : {}) }}
-                onClick={() => run(async () => (good ? fb.undo(good.id) : fb.send({ kind: 'good_match', roleId: role.roleId, position: role.rank })))}
+                component="button" disabled={busy} aria-pressed={bookmarked} aria-label={`${bookmarked ? 'Bookmarked' : 'Bookmark'}: ${role.title}`} title={bookmarked ? 'Bookmarked. Press to remove' : 'Bookmark'}
+                sx={{ ...flag, ...(bookmarked ? { bgcolor: PRI, borderColor: PRI, color: '#fff', '&:hover': { bgcolor: PRI_D } } : {}) }}
+                onClick={bookmark}
               >
-                {good ? <CheckIcon sx={{ fontSize: 18 }} /> : <ThumbUpOutlinedIcon sx={{ fontSize: 18 }} />}
-                <Box component="span" sx={{ display: { xs: 'none', sm: 'inline' } }}>Good match</Box>
+                {bookmarked ? <BookmarkIcon aria-hidden sx={{ fontSize: 18 }} /> : <BookmarkBorderIcon aria-hidden sx={{ fontSize: 18 }} />}
+                <Box component="span" sx={{ display: { xs: 'none', sm: 'inline' } }}>{bookmarked ? 'Bookmarked' : 'Bookmark'}</Box>
               </Box>
               <Box
                 component="button" aria-expanded={asking} aria-label="Not for me" title="Not for me" sx={flag}
                 onClick={() => setAsking((x) => !x)}
               >
-                <ThumbDownOutlinedIcon sx={{ fontSize: 18 }} />
+                <BlockOutlinedIcon aria-hidden sx={{ fontSize: 18 }} />
                 <Box component="span" sx={{ display: { xs: 'none', sm: 'inline' } }}>Not for me</Box>
-              </Box>
-              <Box
-                component="button" disabled={busy} aria-pressed={!!saved} aria-label={saved ? `Saved: ${role.title}. Press to unsave` : `Save ${role.title}`} title={saved ? 'Saved' : 'Save'}
-                onClick={() => run(async () => (saved ? fb.undo(saved.id) : fb.send({ kind: 'save', roleId: role.roleId, position: role.rank })))}
-                sx={{ flex: 'none', width: { xs: 40, sm: 32 }, height: { xs: 40, sm: 32 }, display: 'grid', placeItems: 'center', border: 0, borderRadius: '50%', bgcolor: 'transparent', cursor: 'pointer', color: saved ? STAR : INK2, '&:hover': { bgcolor: '#F6F4FC' }, '&:focus-visible': { outline: `2px solid ${PRI}`, outlineOffset: 1 } }}
-              >
-                {saved ? <StarIcon sx={{ fontSize: 22, color: STAR }} /> : <StarBorderIcon sx={{ fontSize: 22 }} />}
               </Box>
             </Box>
           </Box>
@@ -184,31 +185,28 @@ export default function RoleRow({
               ))}
             </Box>
           )}
-          <Box component="p" sx={{ m: 0, color: INK2, overflowWrap: 'anywhere' }}>{role.company}{pay ? ` · ${pay}` : ''}</Box>
-          <Box component="p" sx={{ m: 0, mt: 0.75, fontWeight: 600, overflowWrap: 'anywhere' }}>
-            {role.location ?? 'Location not listed'}
-            {arrangement && <Box component="span" sx={{ ml: 1, fontWeight: 500, fontSize: 12, px: 1, py: '1px', borderRadius: '999px', bgcolor: '#FFF1DC', color: '#8A4B00', whiteSpace: 'nowrap' }}>{arrangement}</Box>}
+          <Box component="p" sx={{ m: 0, color: INK2, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{role.company}{pay ? ` · ${pay}` : ''}</Box>
+          {placeNote && <Box component="p" sx={{ m: 0, fontSize: 12, fontWeight: 600, color: INK2 }}>{placeNote}</Box>}
+          <Box sx={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', columnGap: 1, rowGap: '2px', mt: '2px', minWidth: 0 }}>
+            <Box component="span" sx={{ fontWeight: 600, minWidth: 0, maxWidth: '100%', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{role.location ?? 'Location not listed'}</Box>
+            {arrangement && <Box component="span" sx={{ fontWeight: 500, fontSize: 12, px: 1, py: '1px', borderRadius: '999px', bgcolor: '#FFF1DC', color: '#8A4B00', whiteSpace: 'nowrap' }}>{arrangement}</Box>}
             {locStated.length > 0 && (locHit.length > 0
-              ? <Box component="span" sx={{ fontWeight: 400, fontSize: 12, color: OK }}> ✓ in your locations ({locHit.join(', ')})</Box>
-              : <Box component="span" sx={{ fontWeight: 400, fontSize: 12, color: INK2 }}> not in your stated locations</Box>)}
+              ? <Box component="span" sx={{ fontWeight: 400, fontSize: 12, color: OK }}>✓ in your locations ({locHit.join(', ')})</Box>
+              : <Box component="span" sx={{ fontWeight: 400, fontSize: 12, color: INK2 }}>not in your stated locations</Box>)}
             {recent > 0 && (
-              <Box component="span" title="This also affects the order." sx={{ fontWeight: 400, fontSize: 12, color: INK2 }}> · {recent} other {recent === 1 ? 'recruiter' : 'recruiters'} in the last {windowDays} days</Box>
+              <Box component="span" title="This also affects the order." sx={{ fontWeight: 400, fontSize: 12, color: INK2 }}>{recent} other {recent === 1 ? 'recruiter' : 'recruiters'} in the last {windowDays} days</Box>
             )}
           </Box>
           <ChoiceLine verdicts={role.verdicts} choices={choices} />
+
+          {showFit && (
+            // Each fact is one column; a column added as a last child joins the strip with no change here.
+            <Box sx={{ display: 'grid', gridAutoFlow: { sm: 'column' }, gridAutoColumns: { sm: 'minmax(0, 1fr)' }, gridTemplateColumns: { xs: 'repeat(2, minmax(0, 1fr))', sm: 'none' }, gap: '10px', mt: '10px', ml: '-8px' }}>
+              {strip.map((f) => <Fact key={f.group} f={f} ev={verdictOf(f.group)} busy={busy} onPress={(v) => press(f, v)} />)}
+            </Box>
+          )}
         </Box>
       </Box>
-
-      {showFit ? (
-        <Box
-          sx={{
-            display: 'grid', gridTemplateColumns: { xs: 'repeat(3, minmax(0, 1fr))', sm: `repeat(${strip.length}, minmax(0, 1fr))` },
-            gap: 1, pt: 1, pb: 1.5, pl: { xs: 1.25, sm: '44px' }, pr: 1.25,
-          }}
-        >
-          {strip.map((f) => <Fact key={f.group} f={f} ev={verdictOf(f.group)} busy={busy} onPress={(v) => press(f, v)} />)}
-        </Box>
-      ) : <Box sx={{ height: 12 }} />}
     </Box>
   );
 }
@@ -237,7 +235,6 @@ function Fact({ f, ev, busy, onPress }: { f: Fit; ev: FeedbackEvent | undefined;
   }, [open]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const notRight = ev?.verdict === 'not_right';
-  const right = ev?.verdict === 'right';
   return (
     <ClickAwayListener onClickAway={() => open && close()}>
       <Box ref={wrap} sx={{ minWidth: 0, position: 'relative' }} onMouseEnter={() => later(show, 150)} onMouseLeave={() => later(close, 200)}
@@ -253,27 +250,40 @@ function Fact({ f, ev, busy, onPress }: { f: Fit; ev: FeedbackEvent | undefined;
           <Mark level={f.level} label={f.label} />
           <Box component="b" sx={{ fontSize: 12, lineHeight: 1.333, fontWeight: 600 }}>
             {f.label}
-            {right && <Box component="span" aria-label="you marked this right" role="img" sx={{ ml: 0.5, color: OK }}>✓</Box>}
-            {notRight && <Box component="span" role="img" aria-label="you marked this not right" sx={{ ml: 0.5, color: '#B3261E' }}>✕</Box>}
           </Box>
-          <Box component="span" sx={{ fontSize: 12, lineHeight: 1.333, color: INK2, display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', overflow: 'hidden', overflowWrap: 'anywhere', textDecoration: notRight ? 'line-through' : 'none' }}>{f.short}</Box>
+          {notRight && <Box component="span" sx={{ fontSize: 11, lineHeight: '14px', color: INK2 }}>Marked wrong</Box>}
+          <Box component="span" sx={{ fontSize: 12, lineHeight: 1.333, color: INK2, display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', overflow: 'hidden', overflowWrap: 'anywhere' }}>{f.short}</Box>
         </Box>
         <Popper
           open={open} anchorEl={anchor.current} placement="bottom-start" disablePortal style={{ zIndex: 5 }}
           modifiers={[{ name: 'flip', enabled: true }, { name: 'preventOverflow', options: { padding: 8, boundary: 'viewport', altAxis: true } }]}
           popperOptions={{ strategy: 'fixed' }}
         >
-          <Box role="dialog" aria-label={`${f.label}: ${wordOf(f.level)}`} sx={{ width: 'min(300px, calc(100vw - 16px))', bgcolor: '#fff', border: `1px solid ${LINE}`, borderRadius: '12px', boxShadow: '0 8px 24px rgba(22,26,34,0.16)', p: 1.5, mt: '2px', fontSize: 14 }}>
-            <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.75, fontSize: 12, color: INK2, mb: 0.5 }}>
-              <b style={{ color: '#161A22', fontSize: 14 }}>{f.label}</b><Mark level={f.level} label={f.label} />{strength(f.level)}
+          <Box role="dialog" tabIndex={-1} aria-label={`${f.label}: ${wordOf(f.level)}`} sx={{ outline: 0, width: 'min(300px, calc(100vw - 16px))', bgcolor: '#fff', border: `1px solid ${LINE}`, borderRadius: '12px', boxShadow: '0 8px 24px rgba(22,26,34,0.16)', p: 1.5, mt: '2px', fontSize: 14 }}>
+            <Box component="b" sx={{ display: 'block', fontSize: 14, color: '#161A22', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{f.label}</Box>
+            <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.75, fontSize: 12, color: INK2, mt: '2px', mb: 0.75 }}>
+              <Mark level={f.level} label={f.label} />{strength(f.level)}
             </Box>
             <p style={{ margin: 0 }}>{f.text}</p>
             {f.chips && <Chips chips={f.chips} />}
             {f.stated && (
-              <Box role="group" aria-label={`Is this right for you, ${f.label}`} sx={{ display: 'flex', alignItems: 'center', gap: '4px', mt: 1 }}>
-                <Box component="button" type="button" disabled={busy} aria-pressed={right} sx={quiet} onClick={() => onPress('right')}>✓ Right</Box>
-                <Box component="button" type="button" disabled={busy} aria-pressed={notRight} sx={quiet} onClick={() => onPress('not_right')}>✕ Not right</Box>
-                <Box component="span" aria-live="polite" sx={{ color: INK2, fontSize: 12 }}>{ev ? 'Noted' : ''}</Box>
+              <Box role="group" aria-label={QUESTIONS[f.group]} sx={{ mx: '-12px', mb: '-12px', mt: 1.5, px: '12px', py: 1, bgcolor: '#F6F7F9', borderTop: `1px solid ${LINE}`, borderRadius: '0 0 12px 12px' }}>
+                <Box sx={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: '6px 12px' }}>
+                  <Box component="span" sx={{ fontSize: 13, fontWeight: 600, color: '#161A22', flex: '1 1 140px' }}>{QUESTIONS[f.group]}</Box>
+                  <Box sx={{ display: 'flex', gap: '6px', flex: { xs: '1 1 100%', sm: 'none' } }}>
+                    {/* aria-disabled, not disabled: a disabled button loses focus, and the popover closes when focus leaves it. */}
+                    {(['right', 'not_right'] as const).map((v) => {
+                      const on = ev?.verdict === v;
+                      return (
+                        <Box key={v} component="button" type="button" aria-disabled={busy} aria-pressed={on} onClick={() => { if (!busy) onPress(v); }}
+                          sx={{ font: 'inherit', fontSize: 13, fontWeight: 600, height: 28, minWidth: 52, px: 1.5, borderRadius: '999px', cursor: 'pointer', border: `1px solid ${on ? PRI : EDGE}`, bgcolor: on ? PRI : '#fff', color: on ? '#fff' : '#161A22', flex: { xs: 1, sm: 'none' },
+                            '@media (pointer: coarse)': { height: 40 }, '&:hover': { bgcolor: on ? PRI_D : '#F1ECFE' }, '&:focus-visible': { outline: `2px solid ${PRI}`, outlineOffset: 2 }, '&[aria-disabled=true]': { opacity: 0.6, cursor: 'default' } }}
+                        >{v === 'right' ? 'Yes' : 'No'}</Box>
+                      );
+                    })}
+                  </Box>
+                </Box>
+                <Box component="span" aria-live="polite" sx={{ display: 'block', color: INK2, fontSize: 12, mt: ev ? 0.5 : 0 }}>{ev ? 'Saved. This does not change your list.' : ''}</Box>
               </Box>
             )}
           </Box>

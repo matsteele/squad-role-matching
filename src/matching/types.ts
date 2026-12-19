@@ -77,7 +77,7 @@ export interface RankContext {
   /** Roles eligible to recommend at asOf. */
   candidateRoleIds: RoleId[];
   /**
-   * Roles this recruiter marked a good match. Passed in by the caller (the demo's API route); rankers never read
+   * Roles this recruiter bookmarked (old "good match" rows count too). Passed in by the caller (the demo's API route); rankers never read
    * feedback themselves, and the eval and training never set it.
    */
   goodMatchRoleIds?: RoleId[];

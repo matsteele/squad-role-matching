@@ -1,5 +1,5 @@
 'use client';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import Box from '@mui/material/Box';
 import Button from '@mui/material/Button';
 import NotificationsNoneIcon from '@mui/icons-material/NotificationsNone';
@@ -97,10 +97,10 @@ const bellCount = () => document.querySelectorAll('[data-set-bell]').length;
 const lastBell = (els: HTMLElement[]) => els.sort((a, b) => Number(a.dataset.setBell) - Number(b.dataset.setBell)).pop();
 
 /** The popup beside a bell: whatever it is given. The owner decides when it is open and where it sits. */
-export function BellPopup({ children, sx, onBlur, onEscape, label }: { children: React.ReactNode; sx: object; onBlur: (e: React.FocusEvent) => void; onEscape: () => void; label?: string }) {
+export function BellPopup({ children, sx, onBlur, onEscape, label, boxRef }: { children: React.ReactNode; sx: object; onBlur: (e: React.FocusEvent) => void; onEscape: () => void; label?: string; boxRef?: React.Ref<HTMLDivElement> }) {
   return (
     <Box
-      data-alert-info role="dialog" aria-label={label} onBlur={onBlur} onKeyDown={(e) => { if (e.key === 'Escape') { e.stopPropagation(); onEscape(); } }}
+      ref={boxRef} data-alert-info role="dialog" aria-label={label} onBlur={onBlur} onKeyDown={(e) => { if (e.key === 'Escape') { e.stopPropagation(); onEscape(); } }}
       sx={{
         position: 'absolute', zIndex: 4, boxSizing: 'border-box', p: 1.25, textAlign: 'left',
         bgcolor: '#fff', border: '1px solid #E3E6EC', borderRadius: '10px', boxShadow: '0 6px 18px rgba(22,26,34,0.18)', fontSize: 12, lineHeight: 1.4, color: '#4E5665', ...sx,
@@ -109,6 +109,51 @@ export function BellPopup({ children, sx, onBlur, onEscape, label }: { children:
       {children}
     </Box>
   );
+}
+
+/**
+ * Where a popup sits beside a bell at distance `d` along the axis. The popup never covers a window handle. On the narrow chart the
+ * handles hang under the line, so it opens above the bell. Beside the cards it opens below the bell, else above, else to the right of the
+ * handles' column: whichever clears both. The draft's handle and the set bells use this one rule.
+ */
+function usePopupSpot(open: boolean, vertical: boolean, width: number, len: number, d: number) {
+  const box = useRef<HTMLDivElement>(null);
+  const tall = useRef(0);
+  const [place, setPlace] = useState<'below' | 'above' | 'beside'>('below');
+  const [, again] = useState(0);
+  // The popup's own height changes with its words and buttons: measure it again when it does.
+  useEffect(() => {
+    const pop = box.current;
+    if (!open || !pop || typeof ResizeObserver === 'undefined') return;
+    const ro = new ResizeObserver(() => again((n) => n + 1));
+    ro.observe(pop);
+    return () => ro.disconnect();
+  }, [open]);
+  useLayoutEffect(() => {
+    const pop = box.current;
+    const bell = document.getElementById('alert-level') ?? document.querySelector('[data-set-bell]');
+    if (!open || !vertical || !pop || !bell?.parentElement) return;
+    if (place !== 'beside') tall.current = pop.offsetHeight; // its height at full width
+    const top = bell.parentElement.getBoundingClientRect().top;
+    const grips = ['window-start', 'window-end'].flatMap((id) => { const r = document.getElementById(id)?.getBoundingClientRect(); return r ? [[r.top - top, r.bottom - top]] : []; });
+    const clear = (from: number, to: number) => grips.every(([a, b]) => b <= from || a >= to);
+    const half = LEVEL_GUTTER / 2;
+    const under = d + half;
+    const over = d - half;
+    const next = under + tall.current <= len && clear(under, under + tall.current) ? 'below' : clear(over - tall.current, over) ? 'above' : 'beside';
+    if (next !== place) setPlace(next);
+    // Every render: the handles move without any of this component's own values changing. Settles, since the height it tests is fixed.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  });
+  const panel = Math.min(232, width);
+  /** Right edge of a window handle beside the cards, plus a little. */
+  const past = LEVEL_GUTTER + 44;
+  const spot = !vertical
+    ? { width: panel, left: Math.max(0, Math.min(width - panel, width - d - panel / 2)), top: 0, transform: 'translateY(-100%)' }
+    : place === 'beside'
+      ? { width: width - past, left: past, top: Math.max(0, d - LEVEL_GUTTER / 2) }
+      : { width: panel, left: 0, top: place === 'below' ? d + LEVEL_GUTTER / 2 : d - LEVEL_GUTTER / 2, transform: place === 'below' ? 'none' : 'translateY(-100%)' };
+  return { box, spot };
 }
 
 const Title = ({ children }: { children: React.ReactNode }) => (
@@ -270,8 +315,7 @@ export function LevelHandle({
     L.onDraft(next);
   };
 
-  const below = !vertical || lineD + 170 <= len;
-  const panel = Math.min(232, width);
+  const { box, spot } = usePopupSpot(open, vertical, width, len, lineD);
   const title = draft.editingNo ? `Editing Alert ${draft.editingNo}` : LEVEL_LABEL;
   return (
     <>
@@ -302,13 +346,8 @@ export function LevelHandle({
     </Box>
     {open && (
       <BellPopup
-        label={title} onBlur={blurred} onEscape={() => { hide(); focusHandle(); }}
-        sx={{
-          width: panel,
-          left: vertical ? 0 : Math.max(0, Math.min(width - panel, width - lineD - panel / 2)),
-          top: vertical ? (below ? lineD + LEVEL_GUTTER / 2 : lineD - LEVEL_GUTTER / 2) : LEVEL_GUTTER,
-          transform: below ? 'none' : 'translateY(-100%)',
-        }}
+        boxRef={box} label={title} onBlur={blurred} onEscape={() => { hide(); focusHandle(); }}
+        sx={spot}
       >
         <Title>{title}</Title>
         <Box component="p" sx={{ m: 0, mt: 0.25 }}>{draft.aboveText}</Box>
@@ -356,8 +395,7 @@ function SetBell({
     return () => document.removeEventListener('pointerdown', down);
   }, [open]);
   const blurred = (e: React.FocusEvent) => { if (e.relatedTarget && !inside(e.relatedTarget)) setOpen(false); };
-  const below = !vertical || d + 170 <= len;
-  const panel = Math.min(232, width);
+  const { box, spot } = usePopupSpot(open, vertical, width, len, d);
   return (
     <>
       <Box
@@ -380,13 +418,8 @@ function SetBell({
       </Box>
       {open && (
         <BellPopup
-          label={line.name} onBlur={blurred} onEscape={() => { setOpen(false); btn.current?.focus({ preventScroll: true }); }}
-          sx={{
-            width: panel,
-            left: vertical ? 0 : Math.max(0, Math.min(width - panel, width - d - panel / 2)),
-            top: vertical ? (below ? d + LEVEL_GUTTER / 2 : d - LEVEL_GUTTER / 2) : LEVEL_GUTTER,
-            transform: below ? 'none' : 'translateY(-100%)',
-          }}
+          boxRef={box} label={line.name} onBlur={blurred} onEscape={() => { setOpen(false); btn.current?.focus({ preventScroll: true }); }}
+          sx={spot}
         >
           <Title>{line.name}</Title>
           <Box component="p" sx={{ m: 0, mt: 0.25 }}>{line.aboveText ?? 'Counting roles...'}</Box>

@@ -199,11 +199,18 @@ function Matcher() {
     const from = new Date(Date.parse(ranked.asOf) - WINDOW_DAYS * 86_400_000).toISOString();
     return all.some((r) => r.postedAt >= from && r.postedAt < to);
   }, [ranked, all]);
+  const [toLevel, setToLevel] = useState(0);
   const changeLevel = () => {
-    const el = document.getElementById('alert-level') ?? document.getElementById('rec-h');
-    if (!el) return;
-    el.scrollIntoView({ behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'center' });
-    el.focus({ preventScroll: true });
+    setToLevel((n) => n + 1);
+    // On another sort the level line is there once the list is back on the recommended sort.
+    let frames = 0;
+    const go = () => {
+      const el = document.getElementById('alert-level') ?? (++frames > 30 ? document.getElementById('rec-h') : null);
+      if (!el) { requestAnimationFrame(go); return; }
+      el.scrollIntoView({ behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'center' });
+      el.focus({ preventScroll: true });
+    };
+    go();
   };
   const b = browse.data;
   // Worked flags belong to one recruiter: ignore the roles until the data for this one is in.
@@ -252,6 +259,7 @@ function Matcher() {
           popularityOff={sw.weights.popularity === 'off'}
           popularityReverse={sw.weights.popularity === 'reverse'}
           level={level}
+          toLevel={toLevel}
           goTo={goTo}
           onReveal={goToRole}
           onRetry={() => bump('rec')}

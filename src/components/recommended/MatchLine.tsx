@@ -73,10 +73,12 @@ function useBox<T extends HTMLElement>(): [(el: T | null) => void, number, numbe
 }
 
 export default function MatchLine({
-  dots, loading, caption, highlight, onSelect, animateToken = 0, vertical = false, range = null, level = null, viewing, pop = null, scaleDots, axis = null, corner,
+  dots, loading, caption, highlight, onSelect, animateToken = 0, vertical = false, headHeight = null, range = null, level = null, viewing, pop = null, scaleDots, axis = null, corner,
 }: {
   dots: LineDot[];
   loading: boolean;
+  /** Vertical: height of what stands above the first card beside the chart, so the axis starts level with that card. */
+  headHeight?: number | null;
   caption: string;
   /** Role ids to outline (card hovered or expanded). */
   highlight: Set<string>;
@@ -241,8 +243,8 @@ export default function MatchLine({
   // The words are on the line only on the horizontal chart; beside the cards they stand above the chart.
   let label: { x: number; y: number; anchor: 'start' | 'end' } | null = null;
   if (level && !vertical) {
-    const hx = width - lineD;
-    label = hx - 28 - 152 > 0 ? { x: hx - 24, y: 25, anchor: 'end' } : { x: hx + 24, y: 25, anchor: 'start' };
+    const hx = width - lineD; // y 31: under the axis name at the left, above the circles
+    label = hx - 28 - 152 > 0 ? { x: hx - 24, y: 31, anchor: 'end' } : { x: hx + 24, y: 31, anchor: 'start' };
   }
   const lx = vertical ? 0 : width - lineD;
 
@@ -298,8 +300,8 @@ export default function MatchLine({
       }}
     >
       {vertical ? (
-        // As tall as the "Sort by" row beside it, so the axis below starts where the first card does.
-        <Box sx={{ flex: 'none', height: 48, '@media (pointer: coarse)': { height: 56 }, display: 'flex', flexDirection: 'column', justifyContent: 'space-between', pb: 0.5, boxSizing: 'border-box' }}>
+        // As tall as the rows above the first card, so the axis below starts where that card does.
+        <Box sx={{ flex: 'none', height: headHeight ?? 48, minHeight: 40, display: 'flex', flexDirection: 'column', justifyContent: 'space-between', pb: 0.5, boxSizing: 'border-box' }}>
           <Box>{rangeLine}</Box>
           <Box component="p" sx={{ m: 0, fontSize: 12, textAlign: 'right', color: INK2 }}>{axis ? axis.name : 'Strength of match'}</Box>
         </Box>
@@ -425,7 +427,7 @@ export default function MatchLine({
         {range && band && (
           <RangeControl
             vertical={vertical} width={width} a0={band.a0} a1={band.a1} bandTop={TOP} bandBottom={BOT} gutter={axis && vertical ? 0 : undefined}
-            range={range.range} total={range.total} alongs={axis ? spreadPlaces(alongs) : alongs} cands={range.cands} roleText={range.roleText}
+            range={range.range} total={range.total} alongs={spreadPlaces(alongs)} cands={range.cands} roleText={range.roleText}
             onChange={range.onChange} dragging={winDrag} setDragging={setWinDrag}
           />
         )}

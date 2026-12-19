@@ -127,6 +127,8 @@ function usePopupSpot(open: boolean, vertical: boolean, width: number, len: numb
   const box = useRef<HTMLDivElement>(null);
   const tall = useRef(0);
   const [place, setPlace] = useState<'below' | 'above' | 'beside'>('below');
+  /** Beside: where its top sits, moved up from the handle when it would run past the bottom of the window. */
+  const [besideTop, setBesideTop] = useState<number | null>(null);
   const [, again] = useState(0);
   // The popup's own height changes with its words and buttons: measure it again when it does.
   useEffect(() => {
@@ -149,8 +151,13 @@ function usePopupSpot(open: boolean, vertical: boolean, width: number, len: numb
     const half = LEVEL_GUTTER / 2;
     const under = d + half;
     const over = d - half;
-    const next = under + tall.current <= len && clear(under, under + tall.current) ? 'below' : clear(over - tall.current, over) ? 'above' : 'beside';
+    // Before the page scrolls, the sticky rail reaches past the bottom of the window: below must fit on screen too, above under the window's top.
+    const room = Math.min(len, window.innerHeight - top - 8);
+    const next = under + tall.current <= room && clear(under, under + tall.current) ? 'below'
+      : top + over - tall.current >= 8 && clear(over - tall.current, over) ? 'above' : 'beside';
     if (next !== place) setPlace(next);
+    const lift = place === 'beside' ? Math.max(0, Math.min(over, room - pop.offsetHeight)) : null;
+    if (lift !== besideTop) setBesideTop(lift);
   });
   const panel = Math.min(232, width);
   /** Right edge of a window handle beside the cards, plus a little. */
@@ -158,7 +165,7 @@ function usePopupSpot(open: boolean, vertical: boolean, width: number, len: numb
   const spot = !vertical
     ? { width: panel, left: Math.max(0, Math.min(width - panel, width - d - panel / 2)), top: 0, transform: 'translateY(-100%)' }
     : place === 'beside'
-      ? { width: width - past, left: past, top: Math.max(0, d - LEVEL_GUTTER / 2) }
+      ? { width: width - past, left: past, top: besideTop ?? Math.max(0, d - LEVEL_GUTTER / 2) }
       : { width: panel, left: 0, top: place === 'below' ? d + LEVEL_GUTTER / 2 : d - LEVEL_GUTTER / 2, transform: place === 'below' ? 'none' : 'translateY(-100%)' };
   return { box, spot };
 }

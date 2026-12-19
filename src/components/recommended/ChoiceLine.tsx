@@ -7,14 +7,19 @@ const INK2 = '#4E5665';
 const NOUN: Record<ChoiceKey, string> = { location: 'location', setup: 'work setup', function: 'kind of work', skills: 'skills', pay: 'pay', equity: 'pay', newer: 'date' };
 const choiceMatch = (k: ChoiceKey, c: Choice) => (k === 'equity' ? 'Equity offered' : k === 'newer' ? `Added in the ${choiceValue(k, c)}` : choiceValue(k, c));
 
-/** One quiet line when a consideration is in use: the ones this role matches, then the ones it does not list. Null when none is in use or the server sent no verdicts. */
+/**
+ * One quiet line when a weight factor is in use: the ones this role matches, then the ones it does not list. Filters are not named,
+ * because every listed role passes them. Null when no weight factor is in use or the server sent no verdicts.
+ */
 export function choiceLine(verdicts: Verdicts | undefined, choices: Choices | undefined): string | null {
-  if (!verdicts || !choices) return null;
-  const used = CHOICE_KEYS.filter((k) => choices[k]);
+  const set = choices?.prefer;
+  const v = verdicts?.prefer;
+  if (!set || !v) return null;
+  const used = CHOICE_KEYS.filter((k) => set[k]);
   if (!used.length) return null;
-  const hit = used.filter((k) => verdicts[k] === 'match').map((k) => choiceMatch(k, choices[k]!));
-  const none = [...new Set(used.filter((k) => verdicts[k] === 'unknown').map((k) => NOUN[k]))].map((n) => `No ${n} listed.`);
-  return [`Matches: ${hit.length ? hit.join(', ') : 'none'}.`, ...none].join(' ');
+  const hit = used.filter((k) => v[k] === 'match').map((k) => choiceMatch(k, set[k]!));
+  const none = [...new Set(used.filter((k) => v[k] === 'unknown').map((k) => NOUN[k]))].map((n) => `No ${n} listed.`);
+  return [`Weight factors matched: ${hit.length ? hit.join(', ') : 'none'}.`, ...none].join(' ');
 }
 
 export default function ChoiceLine({ verdicts, choices }: { verdicts: Verdicts | undefined; choices: Choices | undefined }) {

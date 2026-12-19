@@ -1,5 +1,5 @@
 // The verdict of one role on each consideration in use. Imports pins.ts, so server code and the eval use it; client code imports choices.ts.
-import type { Choices, Verdicts } from './choices';
+import type { ChoiceSet, Choices, VerdictSet, Verdicts } from './choices';
 import { resolvePin } from './pins';
 import type { FunctionRule } from './baselines/prefsMap';
 import type { RoleInfo } from './features/roles';
@@ -18,8 +18,16 @@ export interface ChoiceFacts {
   addedAt: string;
 }
 
+/** One verdict set per layer in use. */
 export function verdictsFor(f: ChoiceFacts, c: Choices, asOf: Date, statedFunctions: FunctionRule[] = []): Verdicts {
   const out: Verdicts = {};
+  if (c.prefer) out.prefer = verdictSet(f, c.prefer, asOf, statedFunctions);
+  if (c.only) out.only = verdictSet(f, c.only, asOf, statedFunctions);
+  return out;
+}
+
+function verdictSet(f: ChoiceFacts, c: ChoiceSet, asOf: Date, statedFunctions: FunctionRule[]): VerdictSet {
+  const out: VerdictSet = {};
   for (const k of ['location', 'setup', 'function'] as const) {
     const vs = c[k]?.values;
     if (!vs?.length) continue;

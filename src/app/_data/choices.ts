@@ -4,7 +4,7 @@ import { canonicalPin, pinOptions, roles } from './pins';
 import { pinsFor } from './feedback';
 import { candidateRoleIds, openRoleIds } from './roles';
 import type { ChoiceOptionsResponse, PinOption } from './types';
-import { CHOICE_KEYS, fromPins, noChoices, parseChoices, type ChoiceKey, type Choices } from '@/matching/choices';
+import { CHOICE_KEYS, fromPins, noChoices, parseChoices, type Choice, type ChoiceKey, type ChoiceSet, type Choices } from '@/matching/choices';
 import { payOf } from '@/matching/pay';
 import type { ChoiceFacts } from '@/matching/verdicts';
 
@@ -61,11 +61,8 @@ export async function choicesFor(recruiterId: string): Promise<Choices | null> {
 
 /** Canonical form of the choices for this recruiter, or null when any value means nothing (the route answers 400). */
 export async function canonicalChoices(recruiterId: string, choices: Choices): Promise<Choices | null> {
-  const out: Choices = {};
   let skillNames: Map<string, string> | undefined;
-  for (const k of CHOICE_KEYS) {
-    const c = choices[k];
-    if (!c) continue;
+  const one = async (k: ChoiceKey, c: Choice): Promise<Choice | null> => {
     if (k === 'location' || k === 'setup' || k === 'function') {
       const values: string[] = [];
       for (const v of c.values ?? []) {
@@ -73,8 +70,9 @@ export async function canonicalChoices(recruiterId: string, choices: Choices): P
         if (!cv) return null;
         if (!values.includes(cv)) values.push(cv);
       }
-      out[k] = { ...c, values };
-    } else if (k === 'skills') {
+      return { ...c, values };
+    }
+    if (k === 'skills') {
       if (!skillNames) {
         skillNames = new Map();
         for (const f of (await allFacts()).values()) for (const s of f.skills) if (!skillNames.has(s.toLowerCase())) skillNames.set(s.toLowerCase(), s);
@@ -85,8 +83,23 @@ export async function canonicalChoices(recruiterId: string, choices: Choices): P
         if (!cv) return null;
         if (!values.includes(cv)) values.push(cv);
       }
-      out[k] = { ...c, values };
-    } else out[k] = c;
+      return { ...c, values };
+    }
+    return c;
+  };
+  const out: Choices = {};
+  for (const layer of ['prefer', 'only'] as const) {
+    const set = choices[layer];
+    if (!set) continue;
+    const next: ChoiceSet = {};
+    for (const k of CHOICE_KEYS) {
+      const c = set[k];
+      if (!c) continue;
+      const cc = await one(k, c);
+      if (!cc) return null;
+      next[k] = cc;
+    }
+    out[layer] = next;
   }
   return out;
 }

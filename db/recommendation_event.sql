@@ -2,7 +2,7 @@
 -- Append-only: rows are never updated or deleted by the app; an undo is a new row pointing at the one it reverses.
 -- Only the demo's /api/rank (feedback=1) reads good_match, pin, choices and weights rows and passes them to the hybrid ranker as an explicit input.
 -- The eval, training and the other rankers never read this table. Other kinds are stored and not used yet.
--- choices: what the recruiter prefers or only shows (`choices`, jsonb like {"location":{"layer":"prefer","values":["London"]}}; null = none). No role. Latest row wins. While none was ever stored, live pin rows read as Prefer.
+-- choices: the recruiter's weight factors and filters (`choices`, jsonb like {"prefer":{"location":{"values":["New York"],"amount":"lot"}},"only":{"location":{"values":["USA"]}}}; null = none). No role. Latest row wins. While none was ever stored, live pin rows read as Prefer.
 -- alert: stored by the alerts branch (level, choices, weights, alert_no). No role.
 -- cart: a role the recruiter chose to work on now (role_id; undo = remove). cart_order: the full order of the cart (role_ids, no role; latest wins). Stored, never read by the ranker.
 -- alert_level: the recruiter's chosen alert line (`level`, a score; null = back to the suggested level). No role. Latest row wins.

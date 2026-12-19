@@ -124,8 +124,9 @@ function Matcher() {
           let bookmarkNotice: string | null = null;
           let token = r.token;
           if (isUpdate === 'pin' && r.data) {
-            const meet = data.results.filter((x) => x.verdicts && Object.values(x.verdicts).every((v) => v === 'match')).length;
-            notice = !data.choices ? 'Updated. Nothing is preferred now.' : `Updated. ${meet} of ${data.candidates} open roles match all you prefer.`;
+            const used = Object.keys(data.choices?.prefer ?? {}).length;
+            const meet = data.results.filter((x) => Object.values(x.verdicts?.prefer ?? {}).some((v) => v === 'match')).length;
+            notice = !used ? 'Updated. No weight factors are set.' : used === 1 ? `Updated. ${meet} of ${data.candidates} open roles match your weight factor.` : `Updated. ${meet} of ${data.candidates} open roles match at least one of your weight factors.`;
             token += 1;
           } else if (isUpdate && r.data) {
             const before = new Set(r.data.results.slice(0, 10).map((x) => x.roleId));

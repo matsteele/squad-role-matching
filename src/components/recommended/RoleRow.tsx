@@ -148,8 +148,8 @@ export default function RoleRow({
   };
   const star = () => run(async () => {
     const now = await toggleBookmark(fb, role.roleId, role.rank);
-    if (now) announce(`Starred: ${role.title}`);
-    else if (starred) announce(`Star removed: ${role.title}`);
+    if (now) announce(`Bookmarked: ${role.title}`);
+    else if (starred) announce(`Bookmark removed: ${role.title}`);
   });
   return (
     <Box component="article" id={`role-${role.roleId}`} onMouseEnter={() => onHover(role.roleId)} onMouseLeave={() => onHover(null)} sx={{ ...card, ...(pl && !pl.meets ? { border: `1px dashed ${EDGE}`, bgcolor: '#FAFAFB' } : {}), ...(flash ? { outline: `2px solid ${PRI}`, outlineOffset: 2 } : {}), px: '14px', py: '11px' }}>
@@ -161,13 +161,14 @@ export default function RoleRow({
               <Box component="span" aria-hidden sx={{ display: { xs: 'inline', sm: 'none' }, fontSize: 12, color: INK2, mr: 1 }}>{order}</Box>{role.title}
             </Box>
             <Box sx={{ display: 'flex', alignItems: 'center', gap: '8px', flex: 'none', mt: { xs: 0, sm: '-2px' }, ml: { xs: 0, sm: 'auto' } }}>
-              {/* aria-disabled, not disabled: a disabled button would drop keyboard focus while the star is saved. */}
+              {/* aria-disabled, not disabled: a disabled button would drop keyboard focus while the bookmark is saved. */}
               <Box
-                component="button" type="button" aria-disabled={busy} aria-pressed={starred} aria-label={`Star: ${role.title}`} title={starred ? 'Starred. Press to remove' : 'Star this role'}
+                component="button" type="button" aria-disabled={busy} aria-pressed={starred} aria-label={`${starred ? 'Bookmarked' : 'Bookmark'}: ${role.title}`} title={starred ? 'Bookmarked. Press to remove' : 'Bookmark'}
                 onClick={() => { if (!busy) void star(); }}
-                sx={{ all: 'unset', boxSizing: 'border-box', width: 40, height: 40, display: 'grid', placeItems: 'center', borderRadius: '999px', cursor: 'pointer', color: INK2, flex: 'none', my: { sm: '-4px' }, '&:hover': { bgcolor: '#F6F4FC' }, '&:focus-visible': { outline: `2px solid ${PRI}`, outlineOffset: -2 } }}
+                sx={{ ...flag, '@media (pointer: coarse)': { height: 40, minWidth: 40 } }}
               >
-                <Star on={starred} />
+                <Star on={starred} size={20} />
+                <Box component="span" sx={{ display: { xs: 'none', sm: 'inline' } }}>{starred ? 'Bookmarked' : 'Bookmark'}</Box>
               </Box>
               <Box
                 component="button" aria-expanded={asking} aria-label="Not for me" title="Not for me" sx={flag}

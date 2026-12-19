@@ -356,7 +356,7 @@ export default function MatchLine({
             const show = () => setTip({ x: px, y: c - p.d / 2 - 6, id: p.roleId, lines: [`${p.place}. ${p.title}`, p.company, ...(p.location ? [p.location] : []), ...(p.missesPin ? ['Misses a pin'] : []), ...(desc(p.roleId) ? [desc(p.roleId)] : [])], note: popNote(p.roleId) });
             return (
               <g
-                key={p.roleId} role="button" tabIndex={0} pointerEvents="all" aria-label={`Number ${p.order}: ${p.title} at ${p.company}${p.starred ? ', starred' : ''}${p.missesPin ? ', misses a pin' : ''}. ${desc(p.roleId) ? `${desc(p.roleId)}. ` : ''}${popLabel(p.roleId)} Go to this role.`}
+                key={p.roleId} role="button" tabIndex={0} pointerEvents="all" aria-label={`Number ${p.order}: ${p.title} at ${p.company}${p.starred ? ', bookmarked' : ''}${p.missesPin ? ', misses a pin' : ''}. ${desc(p.roleId) ? `${desc(p.roleId)}. ` : ''}${popLabel(p.roleId)} Go to this role.`}
                 style={{ cursor: 'pointer', outline: 'none' }}
                 onMouseEnter={show} onMouseLeave={() => setTip(null)} onFocus={show} onBlur={() => setTip(null)}
                 onClick={() => onSelect(p.roleId)}

@@ -19,8 +19,7 @@ export interface LineDot extends LineRole {
   /** Number on the circle: every role listed as a card, and places 1 to 10 outside the window; else null. */
   order: number | null;
   passed: boolean;
-  saved: boolean;
-  good: boolean;
+  bookmarked: boolean;
   /** Pins are set and this role misses one (or lists nothing for it): drawn as an outline. */
   missesPin?: boolean;
 }
@@ -358,7 +357,7 @@ export default function MatchLine({
             const show = () => setTip({ x: px, y: c - p.d / 2 - 6, lines: [p.title, p.company, ...(p.location ? [p.location] : []), ...(p.missesPin ? ['Misses a pin'] : [])] });
             return (
               <g
-                key={p.roleId} role="button" tabIndex={0} pointerEvents="all" aria-label={`Number ${p.order}: ${p.title} at ${p.company}${p.saved ? ', saved' : ''}${p.good ? ', marked a good match' : ''}${p.missesPin ? ', misses a pin' : ''}. Go to this role.`}
+                key={p.roleId} role="button" tabIndex={0} pointerEvents="all" aria-label={`Number ${p.order}: ${p.title} at ${p.company}${p.bookmarked ? ', bookmarked' : ''}${p.missesPin ? ', misses a pin' : ''}. Go to this role.`}
                 style={{ cursor: 'pointer', outline: 'none' }}
                 onMouseEnter={show} onMouseLeave={() => setTip(null)} onFocus={show} onBlur={() => setTip(null)}
                 onClick={() => onSelect(p.roleId)}
@@ -367,11 +366,10 @@ export default function MatchLine({
                 {(on || viewing?.has(p.roleId)) && <circle cx={px} cy={c} r={p.d / 2 + 3} fill="none" stroke={PRI_D} strokeWidth={on ? 2 : 1.5} strokeOpacity={on ? 1 : 0.5} />}
                 <circle cx={px} cy={c} r={p.missesPin ? p.d / 2 - 0.75 : p.d / 2} fill={p.missesPin ? '#fff' : PRI} stroke={p.missesPin ? PRI : 'none'} strokeWidth={1.5} />
                 {showNum && <text x={px} y={c + 4} textAnchor="middle" fontSize={p.d >= 20 ? 12 : 10} fontWeight={600} fill={p.missesPin ? PRI_D : '#fff'}>{p.order}</text>}
-                {p.saved && <path d="M0,-4.2 1.2,-1.4 4.2,-1.2 1.9,0.7 2.6,3.7 0,2 -2.6,3.7 -1.9,0.7 -4.2,-1.2 -1.2,-1.4Z" transform={`translate(${px + p.d / 2 - 1},${c - p.d / 2 + 1})`} fill="#F5B301" stroke="#fff" strokeWidth={1} />}
-                {p.good && (
-                  <g transform={`translate(${px + p.d / 2 - 1},${c + p.d / 2 - 1})`}>
-                    <circle r={5.5} fill="#fff" stroke="#15663F" strokeWidth={1} />
-                    <path d="M-2.6,0.4 -0.9,2.2 2.8,-2.1" fill="none" stroke="#15663F" strokeWidth={1.5} strokeLinecap="round" strokeLinejoin="round" />
+                {p.bookmarked && (
+                  <g transform={`translate(${px + p.d / 2 - 1},${c - p.d / 2 + 1})`}>
+                    <circle r={5.5} fill="#fff" stroke={PRI_D} strokeWidth={1} />
+                    <path d="M-2.2,-3 H2.2 V3.2 L0,1.4 L-2.2,3.2Z" fill={PRI_D} />
                   </g>
                 )}
                 <FocusRing cx={px} cy={c} r={p.d / 2 + 4} />

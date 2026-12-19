@@ -1,5 +1,5 @@
 'use client';
-import { memo, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import Alert from '@mui/material/Alert';
 import Box from '@mui/material/Box';
 import Button from '@mui/material/Button';
@@ -113,6 +113,17 @@ export default function RecommendedTab({
   const [hovered, setHovered] = useState<string | null>(null);
   const wide = useMediaQuery(`(min-width:${RAIL_MIN}px)`);
   const railBox = useRef<HTMLDivElement | null>(null);
+  // What stands above the first card (sort row, its note, weight factors); the chart's axis starts below the same height.
+  const [cardsHead, setCardsHead] = useState<HTMLDivElement | null>(null);
+  const [headH, setHeadH] = useState<number | null>(null);
+  useLayoutEffect(() => {
+    if (!cardsHead) { setHeadH(null); return; }
+    const measure = () => setHeadH(cardsHead.getBoundingClientRect().height);
+    measure();
+    const ro = new ResizeObserver(measure);
+    ro.observe(cardsHead);
+    return () => ro.disconnect();
+  }, [cardsHead]);
   const [inView, setInView] = useState<Set<string>>(new Set());
   const scrollTo = useRef<string | null>(null);
 
@@ -365,6 +376,7 @@ export default function RecommendedTab({
       dots={dots}
       loading={!data}
       vertical={vertical}
+      headHeight={headH}
       range={rangeWin}
       viewing={inView}
       level={byRecommended ? level : null}
@@ -391,7 +403,7 @@ export default function RecommendedTab({
     <Box component="section" aria-labelledby="rec-h">
       <Box component="h2" id="rec-h" tabIndex={-1} sx={{ position: 'absolute', width: '1px', height: '1px', overflow: 'hidden', clip: 'rect(0 0 0 0)', whiteSpace: 'nowrap', m: 0, outline: 0 }}>{byRecommended ? recommendedLabel(popular) : 'Open roles'}</Box>
       {!personal && <Typography variant="body2" sx={{ color: INK2, mb: 1 }}>Nothing here is personal yet.{byRecommended && (popularityOff ? ' Popularity is off, so there is little to order the roles by.' : ' Roles are ordered by what other recruiters picked.')}</Typography>}
-      <Box sx={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 1, position: 'relative' }}>
+      <Box sx={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 0.75, position: 'relative' }}>
         {settings}
         {(!starCol || actions) && (
           <Box sx={{ ml: 'auto', minWidth: 0, maxWidth: '100%', display: 'flex', flexWrap: 'wrap', justifyContent: 'flex-end', alignItems: 'center', gap: 1 }}>
@@ -441,8 +453,11 @@ export default function RecommendedTab({
           <Typography color="text.secondary">No open roles to recommend right now.</Typography>
         ) : (
           <>
-            <SortControl value={sort} onChange={chooseSort} count={n} popular={popular} />
-            {byRecommended && weightRow}
+            {/* flow-root keeps the rows' own margins inside, so its height is where the first card starts. */}
+            <Box ref={setCardsHead} sx={{ display: 'flow-root' }}>
+              <SortControl value={sort} onChange={chooseSort} count={n} popular={popular} />
+              {byRecommended && weightRow}
+            </Box>
             {cards.map((r) => (
               <Row
                 key={r.roleId} role={r} order={placeOf.get(r.roleId) ?? 0} flash={selected === r.roleId} historyRoles={history + appliedGood.size} prefsStated={prefsStated} fb={fb}

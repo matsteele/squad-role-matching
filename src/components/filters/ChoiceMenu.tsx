@@ -27,7 +27,7 @@ export default function ChoiceMenu({ id, ctx }: { id: MenuId; ctx: ChoiceCtx }) 
         component="button" type="button" ref={btn} onClick={() => setOpen((o) => !o)}
         aria-haspopup="dialog" aria-expanded={open} aria-label={aria}
         sx={{
-          font: 'inherit', fontSize: 14, display: 'inline-flex', alignItems: 'center', gap: 0.5, maxWidth: { xs: '100%', sm: 260 }, minHeight: 36, [coarse]: { minHeight: 44 }, pl: on ? 1.25 : 1.75, pr: 1, borderRadius: '999px',
+          font: 'inherit', fontSize: 13, display: 'inline-flex', alignItems: 'center', gap: 0.5, maxWidth: { xs: '100%', sm: 260 }, minHeight: 36, [coarse]: { minHeight: 44 }, pl: on ? 1 : 1.25, pr: 0.75, borderRadius: '999px',
           border: `1px solid ${on ? PRI_D : '#8A93A3'}`, bgcolor: on ? PRI_D : '#fff', color: on ? '#fff' : '#161A22', fontWeight: on ? 600 : 500, cursor: 'pointer',
           '&:hover': { bgcolor: on ? '#3F1DA6' : '#F6F4FC' }, '&:focus-visible': { outline: `2px solid ${PRI}`, outlineOffset: 2 },
         }}

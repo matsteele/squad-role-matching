@@ -44,7 +44,7 @@ export default function FilterRow({ ctx, clear, ready }: {
       {n > 0 && (
         <Box
           component="button" type="button" onClick={clear}
-          sx={{ font: 'inherit', fontSize: 14, color: INK2, bgcolor: 'transparent', border: 0, minHeight: 36, [coarse]: { minHeight: 44 }, px: 1, cursor: 'pointer', textDecoration: 'underline', '&:focus-visible': { outline: `2px solid ${PRI}`, outlineOffset: 2 } }}
+          sx={{ font: 'inherit', fontSize: 13, color: INK2, bgcolor: 'transparent', border: 0, minHeight: 36, [coarse]: { minHeight: 44 }, px: 0.5, cursor: 'pointer', textDecoration: 'underline', '&:focus-visible': { outline: `2px solid ${PRI}`, outlineOffset: 2 } }}
         >
           Clear filters
         </Box>

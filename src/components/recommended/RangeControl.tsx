@@ -63,7 +63,8 @@ export default function RangeControl(p: RangeControlProps) {
     if (!g) return;
     const L = live.current;
     const target = g.along0 + (posOf(e) - g.d0);
-    const place = nearest(g.alongs, L.cands, target);
+    // The place it started on counts first, so pressing or a nudge never moves it to a neighbour at the same spot.
+    const place = nearest(g.alongs, [g.kind === 'to' ? g.r0.to : g.r0.from, ...L.cands], target);
     const next = g.kind === 'mid' ? slide(g.r0, place - g.r0.from, L.total) : setEnd(g.r0, g.kind, place, L.total);
     if (next.from !== L.range.from || next.to !== L.range.to) L.onChange(next);
   };

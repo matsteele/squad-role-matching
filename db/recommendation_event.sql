@@ -52,6 +52,8 @@ alter table matching.recommendation_event add column if not exists weights jsonb
 alter table matching.recommendation_event add column if not exists choices jsonb;
 alter table matching.recommendation_event add column if not exists alert_no int;
 alter table matching.recommendation_event add column if not exists sort text;
+-- An unreleased draft of this file added `pins` to the table; the alerts use `choices`.
+alter table matching.recommendation_event drop column if exists pins;
 alter table matching.recommendation_event drop constraint if exists recommendation_event_kind_check;
 alter table matching.recommendation_event add constraint recommendation_event_kind_check
   check (kind in ('shown', 'save', 'pass', 'fact', 'undo', 'good_match', 'pin', 'alert_level', 'alert',

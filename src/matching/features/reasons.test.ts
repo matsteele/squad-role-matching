@@ -3,9 +3,9 @@ import { buildReasons } from './reasons';
 
 describe('buildReasons', () => {
   const evidence = {
-    semantic: { title: 'Senior Backend Engineer', company: 'Circle', submitted: 3, reached: 2 },
+    semantic: { title: 'Senior Backend Engineer', company: 'Example Co', submitted: 3, reached: 2 },
     skills: { skills: ['Rust', 'Go'] },
-    company: { company: 'Circle', count: 4 },
+    company: { company: 'Example Co', count: 4 },
     preferences: { matched: ['Backend', 'Europe'] },
     popularity: { recent: 7, windowDays: 60 },
     comp: { maxComp: 200000 },
@@ -18,7 +18,7 @@ describe('buildReasons', () => {
     );
     expect(r.map((x) => x.kind)).toEqual(['similar_past_role', 'preference', 'skill_overlap']);
     expect(r[0].text).toContain('Senior Backend Engineer');
-    expect(r[0].text).toContain('Circle');
+    expect(r[0].text).toContain('Example Co');
     expect(r[0].text).toContain('2 of your 3');
     expect(r[1].text).toContain('Backend, Europe');
     expect(r[2].text).toContain('Rust, Go');
@@ -28,7 +28,7 @@ describe('buildReasons', () => {
 
   it('formats company and popularity facts and drops non-positive groups', () => {
     const r = buildReasons({ company: 0.3, popularity: 0.2, skills: 0 }, evidence);
-    expect(r.map((x) => x.text)).toEqual(['You have worked or saved 4 roles at Circle', 'Picked up by 7 recruiters in the last 60 days']);
+    expect(r.map((x) => x.text)).toEqual(['You have worked or saved 4 roles at Example Co', 'Picked up by 7 recruiters in the last 60 days']);
   });
 
   it('states no popularity reason when nobody picked the role up recently', () => {

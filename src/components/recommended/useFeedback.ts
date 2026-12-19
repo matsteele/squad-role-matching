@@ -7,7 +7,7 @@ import type { SortKey } from './sort';
 export type { FeedbackEvent };
 
 export interface FeedbackInput {
-  kind: 'save' | 'good_match' | 'pass' | 'fact' | 'alert_level' | 'pin' | 'weights' | 'cart' | 'cart_order';
+  kind: 'save' | 'good_match' | 'pass' | 'fact' | 'alert_level' | 'pin' | 'weights';
   roleId?: string;
   position?: number;
   reason?: 'wrong_kind' | 'pay' | 'client' | 'crowded' | 'no_candidates';
@@ -15,8 +15,6 @@ export interface FeedbackInput {
   verdict?: 'right' | 'not_right';
   /** alert_level only: a score, or null for the suggested level. */
   level?: number | null;
-  /** cart_order only: the cart's roles in order. */
-  roleIds?: string[];
   /** pin only. */
   pinGroup?: 'location' | 'setup' | 'function';
   pinValue?: string;
@@ -38,12 +36,12 @@ async function post(body: unknown): Promise<{ id: number }> {
 export const alertLevel = (events: FeedbackEvent[]): number | null | undefined => events.filter((e) => e.kind === 'alert_level').at(-1)?.level;
 
 /**
- * A bookmark is a `save` or a `good_match` row that is not undone (events already leave undone rows out). New presses store `save`;
- * `good_match` rows from before the single Bookmark control count the same. A role with both counts once.
+ * A starred role has a live `good_match` or `save` row (events already leave undone rows out). The star stores `good_match`;
+ * `save` rows from the earlier control count the same. A role with both counts once. The code names these "bookmarks".
  */
 export const isBookmark = (e: FeedbackEvent) => (e.kind === 'save' || e.kind === 'good_match') && !!e.roleId;
 export const bookmarkRows = (events: FeedbackEvent[], roleId: string) => events.filter((e) => isBookmark(e) && e.roleId === roleId);
-/** Bookmarked role ids, each once, in the order they were first bookmarked. */
+/** Starred role ids, each once, in the order they were first starred. */
 export const bookmarkedIds = (events: FeedbackEvent[]): string[] => [...new Set(events.filter(isBookmark).map((e) => e.roleId as string))];
 export const sameIds = (a: Iterable<string>, b: Iterable<string>) => {
   const x = new Set(a);
@@ -51,10 +49,10 @@ export const sameIds = (a: Iterable<string>, b: Iterable<string>) => {
   return x.size === y.size && [...x].every((id) => y.has(id));
 };
 type Writer = { events: FeedbackEvent[]; send: (i: FeedbackInput) => Promise<FeedbackEvent | null>; undo: (id: number) => Promise<boolean> };
-/** Bookmark a role, or remove the bookmark: every live row for it is undone, whichever kind it is. Returns true when it is now bookmarked. */
+/** Star a role, or remove the star: every live row for it is undone, whichever kind it is. Returns true when it is now starred. */
 export async function toggleBookmark(fb: Writer, roleId: string, position?: number): Promise<boolean> {
   const rows = bookmarkRows(fb.events, roleId);
-  if (!rows.length) return !!(await fb.send({ kind: 'save', roleId, position }));
+  if (!rows.length) return !!(await fb.send({ kind: 'good_match', roleId, position }));
   for (const r of rows) await fb.undo(r.id);
   return false;
 }
@@ -103,6 +101,10 @@ export function useFeedback(
   // One list id per recruiter + list contents.
   const key = list ? `${recruiterId}|${list.ranker}|${list.asOf}|${list.roles.map((r) => r.roleId).join(',')}` : null;
   if (recruiterId && key && listId.current?.key !== key) listId.current = { recruiterId, key, id: crypto.randomUUID() };
+  // What this render's `send` writes to, and who is on screen when its answer arrives: a save that ends after a switch must not show on the next recruiter.
+  const ownList = listId.current;
+  const onScreen = useRef(recruiterId);
+  onScreen.current = recruiterId;
 
   const ranker = list?.ranker;
   const asOf = list?.asOf;
@@ -123,23 +125,25 @@ export function useFeedback(
   }, [recruiterId, ranker, asOf, key]);
 
   const send = useCallback(async (input: FeedbackInput): Promise<FeedbackEvent | null> => {
-    if (!recruiterId || !listId.current) return null;
+    if (!recruiterId || !ownList) return null;
     try {
-      const { id } = await post({ ...input, recruiterId, listId: listId.current.id, ranker: list?.ranker, asOf: list?.asOf });
+      const { id } = await post({ ...input, recruiterId, listId: ownList.id, ranker: list?.ranker, asOf: list?.asOf });
       const ev: FeedbackEvent = {
-        id, at: new Date().toISOString(), listId: listId.current.id, roleId: input.roleId ?? null, kind: input.kind,
-        position: input.position ?? null, reason: input.reason ?? null, factGroup: input.factGroup ?? null, verdict: input.verdict ?? null, level: input.level ?? null, roleIds: input.roleIds ?? null,
+        id, at: new Date().toISOString(), listId: ownList.id, roleId: input.roleId ?? null, kind: input.kind,
+        position: input.position ?? null, reason: input.reason ?? null, factGroup: input.factGroup ?? null, verdict: input.verdict ?? null, level: input.level ?? null,
         ...(input.kind === 'weights' ? { weights: input.weights ?? null } : {}),
         ...(input.kind === 'pin' ? { pinGroup: input.pinGroup ?? null, pinValue: input.pinValue ?? null } : {}),
       };
-      setEvents((es) => [...es, ev]);
-      setError(null);
+      if (onScreen.current === recruiterId) {
+        setEvents((es) => (es.some((e) => e.id === id) ? es : [...es, ev]));
+        setError(null);
+      }
       return ev;
     } catch (e) {
-      setError(e instanceof Error ? e.message : 'Could not save');
+      if (onScreen.current === recruiterId) setError(e instanceof Error ? e.message : 'Could not save');
       return null;
     }
-  }, [recruiterId, list?.ranker, list?.asOf]);
+  }, [recruiterId, ownList, list?.ranker, list?.asOf]);
 
   const undo = useCallback(async (eventId: number): Promise<boolean> => {
     if (!recruiterId || !listId.current) return false;
@@ -149,7 +153,7 @@ export function useFeedback(
       setError(null);
       return true;
     } catch (e) {
-      setError(e instanceof Error ? e.message : 'Could not undo');
+      if (onScreen.current === recruiterId) setError(e instanceof Error ? e.message : 'Could not undo');
       return false;
     }
   }, [recruiterId]);

@@ -16,7 +16,7 @@ The popover asks one question about that fact, answered with "Yes" or "No" in a 
 | Skills | Do you recruit for these skills? | the role lists skills and there is history |
 | Your record | Is this record correct? | there are submissions to compare |
 | Preferences | Are these still your preferences? | the recruiter stated some |
-| Company | Have you worked with this company? | the fact states past roles there; a company known only through a bookmark asks nothing |
+| Company | Have you worked with this company? | the fact states past roles there; a company known only through a starred role asks nothing |
 
 ## Earlier answers
 

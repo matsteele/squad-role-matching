@@ -6,7 +6,9 @@ import Button from '@mui/material/Button';
 import type { ApiError, Pin, PinOptionsResponse, PerformanceResponse, RankResponse, RecruiterDetail, RecruiterSummary } from '@/app/_data/types';
 import type { BrowseResponse } from '@/app/api/browse/route';
 import RecommendedTab, { type RecommendedState } from '@/components/recommended/RecommendedTab';
-import AllRoles, { type BrowseState } from '@/components/squad-shell/AllRoles';
+import SearchBox from '@/components/search/SearchBox';
+import SearchNote from '@/components/search/SearchNote';
+import { searchRoles } from '@/components/search/match';
 import { useFeedback } from '@/components/recommended/useFeedback';
 import { useAlerts } from '@/components/alerts/useAlerts';
 import { WINDOW_DAYS, levelForCount } from '@/matching/alerts';
@@ -44,7 +46,8 @@ function Matcher() {
   const [urlRead, setUrlRead] = useState(false);
   const [detail, setDetail] = useState<{ data: RecruiterDetail | null; loading: boolean; error: string | null }>({ data: null, loading: false, error: null });
   const [rec, setRec] = useState<RecommendedState>({ recruiterId: '', data: null, loading: false, error: null, token: 0, notice: null });
-  const [browse, setBrowse] = useState<{ data: BrowseResponse | null; error: string | null }>({ data: null, error: null });
+  const [browse, setBrowse] = useState<{ data: BrowseResponse | null; error: string | null; rid: string }>({ data: null, error: null, rid: '' });
+  const [search, setSearch] = useState('');
   const [panel, setPanel] = useState<{ open: boolean; part: 'settings' | 'performance' }>({ open: false, part: 'settings' });
   const drawer = panel.open;
   const [perf, setPerf] = useState<PerformanceState>({ data: null, loading: false, error: null });
@@ -77,6 +80,9 @@ function Matcher() {
     defaulted.current = true;
     setRecruiterId((recruiters.find((r) => r.id === DEFAULT_RECRUITER_ID) ?? recruiters[0]).id);
   }, [urlRead, recruiterId, recruiters]);
+
+  // A search belongs to one recruiter's list.
+  useEffect(() => { setSearch(''); }, [recruiterId]);
 
   // Mirror state into the query string.
   useEffect(() => {
@@ -140,13 +146,13 @@ function Matcher() {
     return () => ac.abort();
   }, [recruiterId, nonce.rec]);
 
-  // Frame data: open-role counts and the newest roles.
+  // Frame data: open-role counts and every open role (for the search box).
   useEffect(() => {
     if (!urlRead) return;
     const ac = new AbortController();
     getJson<BrowseResponse>(`/api/browse${recruiterId ? `?recruiter=${encodeURIComponent(recruiterId)}` : ''}`, ac.signal)
-      .then((data) => setBrowse({ data, error: null }))
-      .catch((e) => { if (!isAbort(e)) setBrowse((b) => ({ data: b.data, error: errMsg(e) })); });
+      .then((data) => setBrowse({ data, error: null, rid: recruiterId }))
+      .catch((e) => { if (!isAbort(e)) setBrowse((b) => ({ ...b, error: errMsg(e) })); });
     return () => ac.abort();
   }, [urlRead, recruiterId]);
 
@@ -233,9 +239,23 @@ function Matcher() {
     el.scrollIntoView({ behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'center' });
     el.focus({ preventScroll: true });
   };
-  const cart = useCart({ recruiterId: selected?.id ?? null, roles: all, fb, goTo: (roleId) => setGoTo((g) => ({ roleId, n: (g?.n ?? 0) + 1 })) });
   const b = browse.data;
-  const tableState: BrowseState = { rows: b?.rows ?? null, error: browse.error && !b ? browse.error : null };
+  // Worked flags belong to one recruiter: ignore the roles until the data for this one is in.
+  const searchable = b && browse.rid === recruiterId ? b.roles : null;
+  const matches = useMemo(() => (searchable ? searchRoles(searchable, search) : null), [searchable, search]);
+  const show = useMemo(() => {
+    if (!matches || !ranked) return null;
+    const inList = new Set(all.map((r) => r.roleId));
+    const ids = new Set(matches.filter((m) => inList.has(m.roleId)).map((m) => m.roleId));
+    const worked = matches.filter((m) => m.worked);
+    return { ids, key: search.trim().toLowerCase(), note: <SearchNote query={search} shown={ids.size} total={all.length} worked={worked} onClear={() => setSearch('')} /> };
+  }, [matches, ranked, all, search]);
+  // Show this role's card: a search that hides it is cleared in the same event.
+  const goToRole = useCallback((roleId: string) => {
+    if (show && !show.ids.has(roleId)) setSearch('');
+    setGoTo((g) => ({ roleId, n: (g?.n ?? 0) + 1 }));
+  }, [show]);
+  const cart = useCart({ recruiterId: selected?.id ?? null, roles: all, fb, goTo: goToRole });
 
   return (
     <CartContext.Provider value={cart}>
@@ -250,7 +270,7 @@ function Matcher() {
         bell={ranked ? {
           alerts, passedIds, pinned, anyInWindow,
           personal: (selected?.historyRoles ?? 0) > 0 || (ranked.goodMatchRoleIds?.length ?? 0) > 0 || !!selected && [selected.preferences.roleTypes, selected.preferences.locations, selected.preferences.functions].some((v) => v.length > 0),
-          onGoTo: (roleId) => setGoTo((g) => ({ roleId, n: (g?.n ?? 0) + 1 })),
+          onGoTo: goToRole,
           onChangeLevel: changeLevel,
         } : undefined}
       />
@@ -270,7 +290,8 @@ function Matcher() {
           ranking={rec}
           fb={fb}
           pinBar={pinBar}
-          settings={<PinBar {...pinBar} />}
+          settings={<><SearchBox value={search} onChange={setSearch} /><PinBar {...pinBar} /></>}
+          show={show}
           popularityOff={sw.weights.popularity === 'off'}
           level={level}
           goTo={goTo}
@@ -284,7 +305,6 @@ function Matcher() {
             />
           }
         />
-        <AllRoles state={tableState} />
       </Box>
     </CartContext.Provider>
   );

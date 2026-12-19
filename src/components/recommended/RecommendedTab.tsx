@@ -56,7 +56,7 @@ function Skeletons() {
 
 /** Recruiter-facing recommendations: hybrid ranker, how good each match is, and a way to say so. */
 export default function RecommendedTab({
-  recruiter, detail, ranking, fb, goTo, onRetry, onUpdate, actions, pinBar, settings, popularityOff, level,
+  recruiter, detail, ranking, fb, goTo, onRetry, onUpdate, actions, pinBar, settings, popularityOff, level, show,
 }: {
   recruiter: RecruiterSummary | null;
   detail: RecruiterDetail | null;
@@ -77,11 +77,14 @@ export default function RecommendedTab({
   popularityOff?: boolean;
   /** The alert level line on the match line. */
   level?: LevelProps | null;
+  /** A narrowed view: only these roles are listed, with their real places. `key` changes with the search; null shows the whole list. */
+  show?: { ids: Set<string>; key: string; note: ReactNode } | null;
 }) {
   const data = ranking.recruiterId === recruiter?.id ? ranking.data : null;
   const all = useMemo(() => data?.results ?? [], [data]);
   // The window: places listed as cards. It belongs to one recruiter; another recruiter starts at the default.
-  const [win, setWin] = useState<{ rid: string | undefined; range: Range }>({ rid: undefined, range: DEFAULT_RANGE });
+  // The narrowed view has its own window per search; the whole list keeps the window it had.
+  const [win, setWin] = useState<{ rid: string | undefined; byKey: Record<string, Range> }>({ rid: undefined, byKey: {} });
   const [selected, setSelected] = useState<string | null>(null);
   const selectTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [hovered, setHovered] = useState<string | null>(null);
@@ -91,12 +94,19 @@ export default function RecommendedTab({
   const scrollTo = useRef<string | null>(null);
 
   const recruiterKey = recruiter?.id;
-  const n = all.length;
-  const range = useMemo(() => clampRange(win.rid === recruiterKey ? win.range : DEFAULT_RANGE, n), [win, recruiterKey, n]);
-  const setRange = (r: Range) => setWin((w) => (w.rid === recruiterKey && w.range.from === r.from && w.range.to === r.to ? w : { rid: recruiterKey, range: r }));
+  const roles = useMemo(() => (show ? all.filter((r) => show.ids.has(r.roleId)) : all), [all, show]);
+  const n = roles.length;
+  const winKey = show?.key ?? '';
+  const range = useMemo(() => clampRange((win.rid === recruiterKey ? win.byKey[winKey] : undefined) ?? DEFAULT_RANGE, n), [win, recruiterKey, winKey, n]);
+  const setRange = (r: Range) => setWin((w) => {
+    const cur = w.rid === recruiterKey ? w.byKey[winKey] : undefined;
+    if (cur && cur.from === r.from && cur.to === r.to) return w;
+    return { rid: recruiterKey, byKey: { ...(w.rid === recruiterKey ? w.byKey : {}), [winKey]: r } };
+  });
   useEffect(() => { setSelected(null); }, [recruiterKey]);
   // The rail takes the room left under it: from its own top (or the 16px sticky offset, whichever is lower) to the bottom of the window less 16px.
   const recruiterId = recruiter?.id;
+  const emptyShow = !!show && roles.length === 0 && all.length > 0;
   useEffect(() => {
     const el = railBox.current;
     if (!wide || !el) return;
@@ -115,7 +125,7 @@ export default function RecommendedTab({
     const ro = new ResizeObserver(queue);
     ro.observe(document.body);
     return () => { window.removeEventListener('scroll', queue); window.removeEventListener('resize', queue); ro.disconnect(); if (raf) cancelAnimationFrame(raf); };
-  }, [wide, recruiterId]);
+  }, [wide, recruiterId, emptyShow]);
   useEffect(() => () => { if (selectTimer.current) clearTimeout(selectTimer.current); }, []);
 
   const passedIds = useMemo(() => new Set(fb.events.filter((e) => e.kind === 'pass' && e.roleId).map((e) => e.roleId as string)), [fb.events]);
@@ -127,9 +137,10 @@ export default function RecommendedTab({
   const pendingGood = goodIds.size !== appliedGood.size || [...goodIds].some((id) => !appliedGood.has(id));
 
   // Cards exist for every role, with its real place; the window says which are listed.
-  const cards = useMemo(() => all.slice(range.from - 1, range.to), [all, range]);
+  const cards = useMemo(() => roles.slice(range.from - 1, range.to), [roles, range]);
   const listedIds = useMemo(() => new Set(cards.map((r) => r.roleId)), [cards]);
   const placeOf = useMemo(() => new Map(all.map((r, i) => [r.roleId, i + 1])), [all]);
+  const posOf = useMemo(() => new Map(roles.map((r, i) => [r.roleId, i + 1])), [roles]);
 
   const { markShown } = fb;
   // A role counts as shown when its card comes into view, with its real place. Waits for the window to settle, so dragging past cards logs none of them.
@@ -175,31 +186,32 @@ export default function RecommendedTab({
   }, [cardsKey]);
 
   const dots: LineDot[] = useMemo(
-    () => all.map((r, i) => {
-      const place = i + 1;
-      const listed = place >= range.from && place <= range.to;
+    () => roles.map((r, i) => {
+      const pos = i + 1;
+      const place = placeOf.get(r.roleId) ?? pos;
+      const listed = pos >= range.from && pos <= range.to;
       return { roleId: r.roleId, title: r.title, company: r.company, location: r.location, score: r.score, place, order: listed || place <= NUMBERED ? place : null, passed: passedIds.has(r.roleId), saved: savedIds.has(r.roleId), good: goodIds.has(r.roleId), missesPin: !!r.pins && !r.meetsPins };
     }),
-    [all, range, passedIds, savedIds, goodIds],
+    [roles, placeOf, range, passedIds, savedIds, goodIds],
   );
 
   const pinsOn = !!all[0]?.pins;
   const anyMiss = all.some((r) => r.pins && !r.meetsPins);
   const pinGroups = useMemo(() => new Map((pinBar?.pinned ?? []).map((p) => [p.value, p.group] as [string, string])), [pinBar?.pinned]);
-  const cands = useMemo(() => snapPlaces(all.map((r) => r.meetsPins ?? null), pinsOn), [all, pinsOn]);
-  const roleText = useMemo(() => (place: number) => { const r = all[place - 1]; return r ? `Place ${place}: ${r.title} at ${r.company}` : `Place ${place}`; }, [all]);
+  const cands = useMemo(() => snapPlaces(roles.map((r) => r.meetsPins ?? null), pinsOn), [roles, pinsOn]);
+  const roleText = useMemo(() => (place: number) => { const r = roles[place - 1]; if (!r) return `Place ${place}`; const real = placeOf.get(r.roleId) ?? place; return `Place ${real}: ${r.title} at ${r.company}`; }, [roles, placeOf]);
   const rangeWin: RangeWindow | null = useMemo(() => {
     if (!cards.length) return null;
     const scores = cards.map((r) => r.score);
     return {
       lo: Math.min(...scores), hi: Math.max(...scores), range, total: n, cands, roleText, onChange: setRange,
-      text: range.from === range.to ? `Showing ${range.from} of ${n}` : `Showing ${range.from} to ${range.to} of ${n}`,
+      text: show ? `Showing ${range.from === range.to ? range.from : `${range.from} to ${range.to}`} of ${n} ${n === 1 ? 'match' : 'matches'}` : range.from === range.to ? `Showing ${range.from} of ${n}` : `Showing ${range.from} to ${range.to} of ${n}`,
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [cards, range, n, cands, roleText, recruiterKey]);
+  }, [cards, range, n, cands, roleText, recruiterKey, show]);
 
   const select = (id: string) => {
-    const place = placeOf.get(id);
+    const place = posOf.get(id);
     if (!place) return;
     // The least move of the window that lists it, then on to its card.
     setRange(include(range, place, n));
@@ -257,6 +269,8 @@ export default function RecommendedTab({
         {actions && <Box sx={{ ml: 'auto', flex: 'none' }}>{actions}</Box>}
       </Box>
 
+      {show && <Box sx={{ mt: 1.5 }}>{show.note}</Box>}
+
       {fb.error && <Alert severity="error" sx={{ mt: 1.5 }}>Could not save that: {fb.error}</Alert>}
 
       {(pendingGood || ranking.notice) && (
@@ -272,10 +286,10 @@ export default function RecommendedTab({
           {!pendingGood && ranking.notice && <Typography variant="body2" role="status" sx={{ color: INK2 }}>{ranking.notice}</Typography>}
         </Box>
       )}
-      {!wide && <Box sx={{ mt: 2 }}>{line(false)}</Box>}
+      {!wide && !emptyShow && <Box sx={{ mt: 2 }}>{line(false)}</Box>}
 
-      <Box sx={wide ? { display: 'grid', gridTemplateColumns: '232px minmax(0, 1fr)', columnGap: 3, alignItems: 'start', mt: 2 } : undefined}>
-        {wide && (
+      <Box sx={wide && !emptyShow ? { display: 'grid', gridTemplateColumns: '232px minmax(0, 1fr)', columnGap: 3, alignItems: 'start', mt: 2 } : undefined}>
+        {wide && !emptyShow && (
           <Box ref={railBox} sx={{ position: 'sticky', top: 16, height: 'min(640px, calc(100vh - 32px))' }}>{line(true)}</Box>
         )}
         <Box sx={{ minWidth: 0 }}>
@@ -283,7 +297,7 @@ export default function RecommendedTab({
           <Alert severity="error" action={<Button size="small" onClick={onRetry}>Retry</Button>}>{ranking.error}</Alert>
         ) : !data ? (
           <Skeletons />
-        ) : all.length === 0 ? (
+        ) : emptyShow ? null : all.length === 0 ? (
           <Typography color="text.secondary">No open roles to recommend right now.</Typography>
         ) : (
           <>

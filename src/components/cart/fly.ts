@@ -17,9 +17,11 @@ export const arriving = new Set<string>();
 export async function land(key: string, from: DOMRect | null, title: string, pill: boolean) {
   await frames(2);
   const [kind, id] = [key.slice(0, key.indexOf(':')), key.slice(key.indexOf(':') + 1)];
-  const entry = document.querySelector<HTMLElement>(`[data-entry="${kind}"][data-role="${id}"]`);
+  const find = () => document.querySelector<HTMLElement>(`[data-entry="${kind}"][data-role="${id}"]`);
+  const entry = find();
   const button = document.querySelector<HTMLElement>('[data-cart-button]');
-  const done = () => { arriving.delete(key); entry?.removeAttribute('data-arriving'); };
+  // Looked up again: the drop-down may have opened while the title was on its way, with this entry still hidden.
+  const done = () => { arriving.delete(key); find()?.removeAttribute('data-arriving'); };
   if (reduced()) return done();
   entry?.scrollIntoView({ block: 'nearest' });
   const to = (entry ?? (pill ? button : null))?.getBoundingClientRect();

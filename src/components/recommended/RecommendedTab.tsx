@@ -136,7 +136,6 @@ export default function RecommendedTab({
 
   // Cards exist for every role, with its real place; the window says which are listed.
   const cards = useMemo(() => all.slice(range.from - 1, range.to), [all, range]);
-  const listedIds = useMemo(() => new Set(cards.map((r) => r.roleId)), [cards]);
   const placeOf = useMemo(() => new Map(all.map((r, i) => [r.roleId, i + 1])), [all]);
 
   const { markShown } = fb;

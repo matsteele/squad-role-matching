@@ -36,11 +36,6 @@ const btn = {
   display: 'inline-flex', alignItems: 'center', gap: 0.75,
   '&:hover': { bgcolor: '#F6F4FC' }, '&:focus-visible': { outline: `2px solid ${PRI}`, outlineOffset: 2 }, '&:disabled': { opacity: 0.6, cursor: 'default' },
 } as const;
-const quiet = {
-  font: 'inherit', fontSize: 12, lineHeight: '20px', px: 1, borderRadius: '999px', border: '1px solid transparent', bgcolor: 'transparent', color: INK2, cursor: 'pointer', whiteSpace: 'nowrap',
-  '&:hover': { bgcolor: '#F6F4FC', borderColor: LINE, color: '#161A22' }, '&:focus-visible': { outline: `2px solid ${PRI}`, outlineOffset: 1 },
-  '&[aria-pressed=true]': { bgcolor: PRI_L, color: PRI_D, fontWeight: 600 },
-} as const;
 const card = { bgcolor: '#fff', border: `1px solid ${LINE}`, borderRadius: '16px', mb: 1.5, scrollMarginTop: 16 } as const;
 const WORDS: Record<string, string> = { location: 'location', setup: 'work setup', function: 'kind of work' };
 
@@ -282,7 +277,7 @@ function Fact({ f, ev, busy, onPress }: { f: Fit; ev: FeedbackEvent | undefined;
           modifiers={[{ name: 'flip', enabled: true }, { name: 'preventOverflow', options: { padding: 8, boundary: 'viewport', altAxis: true } }]}
           popperOptions={{ strategy: 'fixed' }}
         >
-          <Box role="dialog" aria-label={`${f.label}: ${wordOf(f.level)}`} sx={{ width: 'min(300px, calc(100vw - 16px))', bgcolor: '#fff', border: `1px solid ${LINE}`, borderRadius: '12px', boxShadow: '0 8px 24px rgba(22,26,34,0.16)', p: 1.5, mt: '2px', fontSize: 14 }}>
+          <Box role="dialog" tabIndex={-1} aria-label={`${f.label}: ${wordOf(f.level)}`} sx={{ outline: 0, width: 'min(300px, calc(100vw - 16px))', bgcolor: '#fff', border: `1px solid ${LINE}`, borderRadius: '12px', boxShadow: '0 8px 24px rgba(22,26,34,0.16)', p: 1.5, mt: '2px', fontSize: 14 }}>
             <Box component="b" sx={{ display: 'block', fontSize: 14, color: '#161A22', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{f.label}</Box>
             <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.75, fontSize: 12, color: INK2, mt: '2px', mb: 0.75 }}>
               <Mark level={f.level} label={f.label} />{strength(f.level)}
@@ -294,12 +289,13 @@ function Fact({ f, ev, busy, onPress }: { f: Fit; ev: FeedbackEvent | undefined;
                 <Box sx={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: '6px 12px' }}>
                   <Box component="span" sx={{ fontSize: 13, fontWeight: 600, color: '#161A22', flex: '1 1 140px' }}>{QUESTIONS[f.group]}</Box>
                   <Box sx={{ display: 'flex', gap: '6px', flex: { xs: '1 1 100%', sm: 'none' } }}>
+                    {/* aria-disabled, not disabled: a disabled button loses focus, and the popover closes when focus leaves it. */}
                     {(['right', 'not_right'] as const).map((v) => {
                       const on = ev?.verdict === v;
                       return (
-                        <Box key={v} component="button" type="button" disabled={busy} aria-pressed={on} onClick={() => onPress(v)}
+                        <Box key={v} component="button" type="button" aria-disabled={busy} aria-pressed={on} onClick={() => { if (!busy) onPress(v); }}
                           sx={{ font: 'inherit', fontSize: 13, fontWeight: 600, height: 28, minWidth: 52, px: 1.5, borderRadius: '999px', cursor: 'pointer', border: `1px solid ${on ? PRI : EDGE}`, bgcolor: on ? PRI : '#fff', color: on ? '#fff' : '#161A22', flex: { xs: 1, sm: 'none' },
-                            '@media (pointer: coarse)': { height: 40 }, '&:hover': { bgcolor: on ? PRI_D : '#F1ECFE' }, '&:focus-visible': { outline: `2px solid ${PRI}`, outlineOffset: 2 }, '&:disabled': { opacity: 0.6, cursor: 'default' } }}
+                            '@media (pointer: coarse)': { height: 40 }, '&:hover': { bgcolor: on ? PRI_D : '#F1ECFE' }, '&:focus-visible': { outline: `2px solid ${PRI}`, outlineOffset: 2 }, '&[aria-disabled=true]': { opacity: 0.6, cursor: 'default' } }}
                         >{v === 'right' ? 'Yes' : 'No'}</Box>
                       );
                     })}

@@ -1,5 +1,5 @@
 'use client';
-// Matching Model Settings: one button at the right end of the pin row. The panel holds the pins, how much each signal counts, and how the model performs.
+// Matching Model Settings: one button at the right end of the controls row. The panel holds the weight factors, how much each signal counts, and how the model performs.
 // A popover from 600px, a full-screen sheet below.
 import { useCallback, useId, useMemo, useRef } from 'react';
 import Box from '@mui/material/Box';
@@ -8,7 +8,7 @@ import Popover from '@mui/material/Popover';
 import useMediaQuery from '@mui/material/useMediaQuery';
 import TuneIcon from '@mui/icons-material/Tune';
 import type { RankResponse } from '@/app/_data/types';
-import PinBar, { type PinBarProps } from '@/components/recommended/PinBar';
+import { CHOICE_KEYS, choiceText, type Choices } from '@/matching/choices';
 import type { PerformanceState } from '@/components/performance/PerformanceTab';
 import { STEPS, WEIGHT_GROUPS, weighable, type SignalWeights, type WeightGroup, type WeightStep } from '@/matching/signalWeights';
 import HowItPerforms from './HowItPerforms';
@@ -40,7 +40,8 @@ export interface ModelSettingsProps {
   disabled?: boolean;
   /** The current ranking, for what each signal can still do and the "About the model" numbers. */
   ranking: RankResponse | null;
-  pinBar: PinBarProps;
+  /** Weight factors and filters; the panel lists the weight factors. */
+  choices: Choices;
   perf: PerformanceState;
   onRetryPerf: () => void;
   open: boolean;
@@ -79,7 +80,7 @@ function Segmented({ group, value, onChange, disabled, locked, describedBy }: { 
   );
 }
 
-export default function ModelSettings({ weights, onStep, onReset, notice, disabled, ranking, pinBar, perf, onRetryPerf, open, part, onOpenChange }: ModelSettingsProps) {
+export default function ModelSettings({ weights, onStep, onReset, notice, disabled, ranking, choices, perf, onRetryPerf, open, part, onOpenChange }: ModelSettingsProps) {
   const popover = useMediaQuery('(min-width:600px)', { noSsr: true });
   const btn = useRef<HTMLButtonElement | null>(null);
   const body = useRef<HTMLDivElement | null>(null);
@@ -87,6 +88,7 @@ export default function ModelSettings({ weights, onStep, onReset, notice, disabl
   partRef.current = part;
   const changed = WEIGHT_GROUPS.filter((g) => stepOf(weights, g) !== 'normal');
   const { idle, popularityLocked, fitIdle } = useMemo(() => weighable(ranking?.results ?? [], ranking?.signalWeights), [ranking]);
+  const factors = CHOICE_KEYS.flatMap((k) => (choices.prefer?.[k] ? [choiceText(k, choices.prefer[k]!, 'prefer')] : []));
   const noteId = useId();
   const reduce = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   const jump = (to: 'settings' | 'performance') => {
@@ -139,8 +141,10 @@ export default function ModelSettings({ weights, onStep, onReset, notice, disabl
           <Box component="p" sx={{ m: 0, fontSize: 14, color: INK2 }}>This changes your list only. It does not retrain the model, and we have not tested whether it picks better roles.</Box>
           <Box role="status" sx={{ m: 0, mt: 1, minHeight: 20, fontSize: 14, fontWeight: 600 }}>{notice}</Box>
 
-          <Box component="h3" sx={{ fontSize: 15, fontWeight: 600, m: 0, mt: 1 }}>Pins</Box>
-          <Box sx={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 1, mt: 1 }}><PinBar {...pinBar} /></Box>
+          <Box component="h3" sx={{ fontSize: 15, fontWeight: 600, m: 0, mt: 1 }}>Weight factors</Box>
+          <Box sx={{ mt: 0.5, fontSize: 14, color: INK2 }}>
+            {factors.length ? factors.map((t) => <Box key={t}>{t}</Box>) : 'None set. Add them above the first role.'}
+          </Box>
 
           <Box component="h3" sx={{ fontSize: 15, fontWeight: 600, m: 0, mt: 2.5 }}>How much each signal counts</Box>
           {(fitIdle || popularityLocked) && <Box id={noteId} sx={{ mt: 0.5, fontSize: 14, color: INK2 }}>{NO_HISTORY}</Box>}

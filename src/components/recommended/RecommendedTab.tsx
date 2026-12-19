@@ -15,7 +15,6 @@ import MatchLine, { type LineDot, type RangeWindow } from './MatchLine';
 import RoleRow from './RoleRow';
 import SortControl from './SortControl';
 import { ordinal, recommendedLabel, sortRoles, type SortKey } from './sort';
-import { type PinBarProps } from './PinBar';
 import type { LevelProps } from './LevelLine';
 import { bookmarkedIds, sameIds, toggleBookmark, type useFeedback } from './useFeedback';
 import { PopularityContext, useCardFocus } from './PopularityFact';
@@ -69,7 +68,7 @@ function Skeletons() {
 
 /** Recruiter-facing recommendations: hybrid ranker, how good each match is, and a way to say so. */
 export default function RecommendedTab({
-  recruiter, detail, ranking, fb, goTo, onRetry, onUpdate, actions, settings, popularityOff, popularityReverse, level, show,
+  recruiter, detail, ranking, fb, goTo, onRetry, onUpdate, actions, settings, popularityOff, popularityReverse, level, show, weightRow,
 }: {
   recruiter: RecruiterSummary | null;
   detail: RecruiterDetail | null;
@@ -82,9 +81,9 @@ export default function RecommendedTab({
   onUpdate: () => void;
   /** Shown at the right end of the controls row. */
   actions?: ReactNode;
-  /** Pins under the heading; absent until the options are known. */
-  pinBar?: PinBarProps;
-  /** The controls at the left of the row above the cards: pin lists, then the settings button. */
+  /** Weight factors under the sort control; shown on the Recommended sort only. */
+  weightRow?: ReactNode;
+  /** The controls at the left of the row above the cards: search, filters, then the settings button. */
   settings?: ReactNode;
   /** The recruiter set Popularity to Off. */
   popularityOff?: boolean;
@@ -405,6 +404,7 @@ export default function RecommendedTab({
         ) : (
           <>
             <SortControl value={sort} onChange={chooseSort} count={n} popular={popular} />
+            {byRecommended && weightRow}
             {cards.map((r) => (
               <Row
                 key={r.roleId} role={r} order={placeOf.get(r.roleId) ?? 0} flash={selected === r.roleId} historyRoles={history + appliedGood.size} prefsStated={prefsStated} fb={fb}

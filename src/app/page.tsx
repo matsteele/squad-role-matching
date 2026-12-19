@@ -15,7 +15,6 @@ import { WINDOW_DAYS, levelForCount } from '@/matching/alerts';
 import type { LevelProps } from '@/components/recommended/LevelLine';
 import PinBar from '@/components/recommended/PinBar';
 import { CartContext, useCart } from '@/components/cart/useCart';
-import CartList from '@/components/cart/CartList';
 import ModelSettings from '@/components/settings/ModelSettings';
 import { useSignalWeights } from '@/components/settings/useSignalWeights';
 import TopBar from '@/components/squad-shell/TopBar';
@@ -54,8 +53,8 @@ function Matcher() {
   const [nonce, setNonce] = useState({ list: 0, rec: 0, perf: 0 });
   const bump = (k: keyof typeof nonce) => setNonce((n) => ({ ...n, [k]: n[k] + 1 }));
   const defaulted = useRef(false);
-  /** Why the next ranking request is a re-rank: the "Update my list" button, or a pin change. */
-  const updating = useRef<'update' | 'pin' | null>(null);
+  /** Why the next ranking request is a re-rank: the bookmarks button, a settings change, or a pin change. */
+  const updating = useRef<'update' | 'pin' | 'bookmarks' | null>(null);
 
   // Read the query string once on mount. Old links (compare, ranker) are ignored; tab=performance opens the settings panel at its second part.
   useEffect(() => {
@@ -123,11 +122,12 @@ function Matcher() {
     const ac = new AbortController();
     const isUpdate = updating.current;
     updating.current = null;
-    setRec((r) => ({ ...r, recruiterId, data: r.recruiterId === recruiterId ? r.data : null, loading: true, error: null, notice: isUpdate ? r.notice : null }));
+    setRec((r) => ({ ...r, recruiterId, data: r.recruiterId === recruiterId ? r.data : null, loading: true, error: null, notice: isUpdate ? r.notice : null, bookmarkNotice: isUpdate ? r.bookmarkNotice : null }));
     getJson<RankResponse>(`/api/rank?recruiter=${encodeURIComponent(recruiterId)}&ranker=hybrid&limit=100&feedback=1`, ac.signal)
       .then((data) =>
         setRec((r) => {
           let notice: string | null = null;
+          let bookmarkNotice: string | null = null;
           let token = r.token;
           if (isUpdate === 'pin' && r.data) {
             const meet = data.results.filter((x) => x.meetsPins).length;
@@ -138,8 +138,10 @@ function Matcher() {
             const entered = data.results.slice(0, 10).filter((x) => !before.has(x.roleId)).length;
             notice = entered > 0 ? `Updated. ${entered} ${entered === 1 ? 'role' : 'roles'} entered your top 10.` : 'Updated. Your top 10 did not change.';
             token += 1;
+            // The bookmarks button shows its own result in the cart column; the others show theirs near the cards.
+            if (isUpdate === 'bookmarks') { bookmarkNotice = notice; notice = null; }
           }
-          return { recruiterId, data, loading: false, error: null, token, notice };
+          return { recruiterId, data, loading: false, error: null, token, notice, bookmarkNotice };
         }),
       )
       .catch((e) => { if (!isAbort(e)) setRec((r) => ({ ...r, recruiterId, data: null, loading: false, error: errMsg(e) })); });
@@ -283,7 +285,6 @@ function Matcher() {
           <Alert severity="error" sx={{ mb: 2 }} action={<Button size="small" onClick={() => bump('list')}>Retry</Button>}>{recruitersState.error}</Alert>
         )}
         {detail.error && <Alert severity="error" sx={{ mb: 2 }}>{detail.error}</Alert>}
-        <CartList />
         <RecommendedTab
           recruiter={selected}
           detail={detail.data}
@@ -296,7 +297,7 @@ function Matcher() {
           level={level}
           goTo={goTo}
           onRetry={() => bump('rec')}
-          onUpdate={() => { updating.current = 'update'; bump('rec'); }}
+          onUpdate={() => { updating.current = 'bookmarks'; bump('rec'); }}
           actions={
             <ModelSettings
               weights={sw.weights} onStep={sw.setStep} onReset={sw.reset} notice={ranked ? rec.notice : null}

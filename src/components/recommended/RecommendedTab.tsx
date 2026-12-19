@@ -6,12 +6,18 @@ import Button from '@mui/material/Button';
 import Skeleton from '@mui/material/Skeleton';
 import Typography from '@mui/material/Typography';
 import useMediaQuery from '@mui/material/useMediaQuery';
+import ShoppingCartOutlinedIcon from '@mui/icons-material/ShoppingCartOutlined';
+import CartPanel from '../cart/CartPanel';
+import { useCartContext } from '../cart/useCart';
+import { ANNOUNCE, announce } from '../cart/fly';
 import type { RankResponse, RecruiterDetail, RecruiterSummary } from '@/app/_data/types';
 import MatchLine, { type LineDot, type RangeWindow } from './MatchLine';
 import RoleRow from './RoleRow';
+import SortControl from './SortControl';
+import { ordinal, recommendedLabel, sortRoles, type SortKey } from './sort';
 import { type PinBarProps } from './PinBar';
 import type { LevelProps } from './LevelLine';
-import type { useFeedback } from './useFeedback';
+import { bookmarkedIds, sameIds, toggleBookmark, type useFeedback } from './useFeedback';
 import { DEFAULT_RANGE, MORE, clampRange, include, more, snapPlaces, type Range } from './range';
 
 export interface RecommendedState {
@@ -20,10 +26,12 @@ export interface RecommendedState {
   data: RankResponse | null;
   loading: boolean;
   error: string | null;
-  /** Changes each time the list is re-ranked from "Update my list" (drives the dots' glide). */
+  /** Changes each time the list is re-ranked (drives the dots' glide). */
   token: number;
   /** One line saying what the last update did. */
   notice: string | null;
+  /** What the last re-rank from "Re-rank with my bookmarks" changed; shown in the cart column only. */
+  bookmarkNotice?: string | null;
 }
 
 const INK2 = '#4E5665';
@@ -33,12 +41,15 @@ const NUMBERED = 10;
 
 /** A card only redraws when its own role, number, outline or the saved answers change, not when the window moves. */
 const Row = memo(RoleRow, (a, b) =>
-  a.role === b.role && a.order === b.order && a.flash === b.flash && a.historyRoles === b.historyRoles && a.prefsStated === b.prefsStated && a.pinGroups === b.pinGroups && a.onHover === b.onHover
+  a.role === b.role && a.order === b.order && a.flash === b.flash && a.historyRoles === b.historyRoles && a.prefsStated === b.prefsStated && a.pinGroups === b.pinGroups && a.placeNote === b.placeNote && a.onHover === b.onHover
   && a.fb.events === b.fb.events && a.fb.send === b.fb.send && a.fb.undo === b.fb.undo);
 /** A card counts as shown once this much of it is above the bottom of the window. */
 const SEEN_PX = 120;
 /** From this window width the match line becomes a sticky rail beside the cards. */
 const RAIL_MIN = 1000;
+/** From this width the cart is a column beside the cards; below it a "Cart (n)" button opens it as a drop-down. */
+const CART_COL_MIN = 1200;
+const DROP_MIN = 600;
 
 function Skeletons() {
   return (
@@ -65,7 +76,7 @@ export default function RecommendedTab({
   /** Show this role's card, growing the list to reach it. `n` changes on each request. */
   goTo: { roleId: string; n: number } | null;
   onRetry: () => void;
-  /** Re-rank with the recruiter's current good matches. */
+  /** Re-rank with the recruiter's current bookmarks. */
   onUpdate: () => void;
   /** Shown at the right end of the controls row. */
   actions?: ReactNode;
@@ -81,10 +92,12 @@ export default function RecommendedTab({
   show?: { ids: Set<string>; key: string; note: ReactNode } | null;
 }) {
   const data = ranking.recruiterId === recruiter?.id ? ranking.data : null;
-  const all = useMemo(() => data?.results ?? [], [data]);
+  const ranked = useMemo(() => data?.results ?? [], [data]);
   // The window: places listed as cards. It belongs to one recruiter; another recruiter starts at the default.
   // The narrowed view has its own window per search; the whole list keeps the window it had.
   const [win, setWin] = useState<{ rid: string | undefined; byKey: Record<string, Range> }>({ rid: undefined, byKey: {} });
+  // The sort belongs to one recruiter too; another recruiter starts at the recommended order. Never stored.
+  const [sortState, setSortState] = useState<{ rid: string | undefined; key: SortKey }>({ rid: undefined, key: 'recommended' });
   const [selected, setSelected] = useState<string | null>(null);
   const selectTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [hovered, setHovered] = useState<string | null>(null);
@@ -94,6 +107,9 @@ export default function RecommendedTab({
   const scrollTo = useRef<string | null>(null);
 
   const recruiterKey = recruiter?.id;
+  const sort = sortState.rid === recruiterKey ? sortState.key : 'recommended';
+  const all = useMemo(() => sortRoles(ranked, sort), [ranked, sort]);
+  const byRecommended = sort === 'recommended';
   const roles = useMemo(() => (show ? all.filter((r) => show.ids.has(r.roleId)) : all), [all, show]);
   const n = roles.length;
   const winKey = show?.key ?? '';
@@ -103,6 +119,10 @@ export default function RecommendedTab({
     if (cur && cur.from === r.from && cur.to === r.to) return w;
     return { rid: recruiterKey, byKey: { ...(w.rid === recruiterKey ? w.byKey : {}), [winKey]: r } };
   });
+  const chooseSort = (key: SortKey) => {
+    setSortState({ rid: recruiterKey, key });
+    setWin({ rid: recruiterKey, byKey: {} });
+  };
   useEffect(() => { setSelected(null); }, [recruiterKey]);
   // The rail takes the room left under it: from its own top (or the 16px sticky offset, whichever is lower) to the bottom of the window less 16px.
   const recruiterId = recruiter?.id;
@@ -129,22 +149,20 @@ export default function RecommendedTab({
   useEffect(() => () => { if (selectTimer.current) clearTimeout(selectTimer.current); }, []);
 
   const passedIds = useMemo(() => new Set(fb.events.filter((e) => e.kind === 'pass' && e.roleId).map((e) => e.roleId as string)), [fb.events]);
-  const savedIds = useMemo(() => new Set(fb.events.filter((e) => e.kind === 'save' && e.roleId).map((e) => e.roleId as string)), [fb.events]);
-
-  const goodIds = useMemo(() => new Set(fb.events.filter((e) => e.kind === 'good_match' && e.roleId).map((e) => e.roleId as string)), [fb.events]);
-
+  const bmIds = useMemo(() => bookmarkedIds(fb.events), [fb.events]);
+  const bookmarkedSet = useMemo(() => new Set(bmIds), [bmIds]);
   const appliedGood = useMemo(() => new Set(data?.goodMatchRoleIds ?? []), [data]);
-  const pendingGood = goodIds.size !== appliedGood.size || [...goodIds].some((id) => !appliedGood.has(id));
+  // A bookmark added or removed since the last ranking. A pin or settings change ranks with the stored bookmarks too, which clears this.
+  const pendingGood = fb.loaded && !!data && !sameIds(bmIds, appliedGood);
 
   // Cards exist for every role, with its real place; the window says which are listed.
   const cards = useMemo(() => roles.slice(range.from - 1, range.to), [roles, range]);
-  const listedIds = useMemo(() => new Set(cards.map((r) => r.roleId)), [cards]);
   const placeOf = useMemo(() => new Map(all.map((r, i) => [r.roleId, i + 1])), [all]);
   const posOf = useMemo(() => new Map(roles.map((r, i) => [r.roleId, i + 1])), [roles]);
 
   const { markShown } = fb;
-  // A role counts as shown when its card comes into view, with its real place. Waits for the window to settle, so dragging past cards logs none of them.
-  const shownKey = cards.filter((r) => !passedIds.has(r.roleId)).map((r) => `${r.roleId}:${r.rank}`).join(',');
+  // A role counts as shown when its card comes into view, with its place in the list as sorted. Waits for the window to settle, so dragging past cards logs none of them.
+  const shownKey = cards.filter((r) => !passedIds.has(r.roleId)).map((r) => `${r.roleId}:${placeOf.get(r.roleId)}`).join(',');
   useEffect(() => {
     if (!shownKey) return;
     const rankOf = new Map(shownKey.split(',').map((s) => { const [id, rank] = s.split(':'); return [id, Number(rank)] as const; }));
@@ -154,7 +172,7 @@ export default function RecommendedTab({
         const items = entries
           .filter((e) => e.isIntersecting)
           .map((e) => ({ roleId: e.target.id.slice('role-'.length), position: rankOf.get(e.target.id.slice('role-'.length))! }));
-        if (items.length) markShown(items);
+        if (items.length) markShown(items, sort);
       }, { rootMargin: `0px 0px -${SEEN_PX}px 0px` });
       for (const id of rankOf.keys()) {
         const el = document.getElementById(`role-${id}`);
@@ -162,8 +180,8 @@ export default function RecommendedTab({
       }
     }, 250);
     return () => { clearTimeout(t); io?.disconnect(); };
-  }, [shownKey, markShown]);
-  const firstMiss = cards.find((r) => r.pins && !r.meetsPins && !passedIds.has(r.roleId))?.roleId;
+  }, [shownKey, markShown, sort]);
+  const firstMiss = !byRecommended ? undefined : cards.find((r) => r.pins && !r.meetsPins && !passedIds.has(r.roleId))?.roleId;
 
   // Which cards are in view: their circles on the line get a light outline.
   const cardsKey = cards.map((r) => r.roleId).join(',');
@@ -190,15 +208,15 @@ export default function RecommendedTab({
       const pos = i + 1;
       const place = placeOf.get(r.roleId) ?? pos;
       const listed = pos >= range.from && pos <= range.to;
-      return { roleId: r.roleId, title: r.title, company: r.company, location: r.location, score: r.score, place, order: listed || place <= NUMBERED ? place : null, passed: passedIds.has(r.roleId), saved: savedIds.has(r.roleId), good: goodIds.has(r.roleId), missesPin: !!r.pins && !r.meetsPins };
+      return { roleId: r.roleId, title: r.title, company: r.company, location: r.location, score: r.score, place, order: listed || (byRecommended && place <= NUMBERED) ? place : null, passed: passedIds.has(r.roleId), bookmarked: bookmarkedSet.has(r.roleId), missesPin: !!r.pins && !r.meetsPins };
     }),
-    [roles, placeOf, range, passedIds, savedIds, goodIds],
+    [roles, placeOf, range, byRecommended, passedIds, bookmarkedSet],
   );
 
   const pinsOn = !!all[0]?.pins;
   const anyMiss = all.some((r) => r.pins && !r.meetsPins);
   const pinGroups = useMemo(() => new Map((pinBar?.pinned ?? []).map((p) => [p.value, p.group] as [string, string])), [pinBar?.pinned]);
-  const cands = useMemo(() => snapPlaces(roles.map((r) => r.meetsPins ?? null), pinsOn), [roles, pinsOn]);
+  const cands = useMemo(() => snapPlaces(roles.map((r) => r.meetsPins ?? null), pinsOn && byRecommended), [roles, pinsOn, byRecommended]);
   const roleText = useMemo(() => (place: number) => { const r = roles[place - 1]; if (!r) return `Place ${place}`; const real = placeOf.get(r.roleId) ?? place; return `Place ${real}: ${r.title} at ${r.company}`; }, [roles, placeOf]);
   const rangeWin: RangeWindow | null = useMemo(() => {
     if (!cards.length) return null;
@@ -237,6 +255,59 @@ export default function RecommendedTab({
     }
   });
 
+  const cart = useCartContext();
+  const cartCol = useMediaQuery(`(min-width:${CART_COL_MIN}px)`);
+  const dropWide = useMediaQuery(`(min-width:${DROP_MIN}px)`);
+  const [dropOpen, setDropOpen] = useState(false);
+  const cartBtn = useRef<HTMLButtonElement | null>(null);
+  const drop = useRef<HTMLDivElement | null>(null);
+  const closeAfter = useRef(false);
+  const [said, setSaid] = useState('');
+  const open = dropOpen && !cartCol;
+  const closeDrop = (focusButton = true) => { setDropOpen(false); if (focusButton) cartBtn.current?.focus(); };
+  useEffect(() => {
+    let t = 0;
+    const on = (e: Event) => { setSaid(''); t = window.setTimeout(() => setSaid((e as CustomEvent<string>).detail), 30); };
+    window.addEventListener(ANNOUNCE, on);
+    return () => { window.removeEventListener(ANNOUNCE, on); clearTimeout(t); };
+  }, []);
+  useEffect(() => {
+    if (!open) return;
+    const key = (e: KeyboardEvent) => { if (e.key === 'Escape') closeDrop(); };
+    const down = (e: PointerEvent) => {
+      const t = e.target as Node;
+      if (!drop.current?.contains(t) && !cartBtn.current?.contains(t)) setDropOpen(false);
+    };
+    document.addEventListener('keydown', key);
+    document.addEventListener('pointerdown', down);
+    return () => { document.removeEventListener('keydown', key); document.removeEventListener('pointerdown', down); };
+  }, [open]);
+  // Under 600px the drop-down closes by itself 1.2s after a re-rank shows its result.
+  useEffect(() => {
+    if (!closeAfter.current || !ranking.bookmarkNotice) return;
+    closeAfter.current = false;
+    if (!open || dropWide) return;
+    const t = setTimeout(() => closeDrop(), 1200);
+    return () => clearTimeout(t);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [ranking.token]);
+
+  const bmRoles = useMemo(() => {
+    const byId = new Map(all.map((r) => [r.roleId, r]));
+    return bmIds.map((id) => byId.get(id)).filter((r): r is NonNullable<typeof r> => !!r);
+  }, [all, bmIds]);
+  const panel = (inDrop: boolean) => (
+    <CartPanel
+      bookmarks={bmRoles}
+      onRemoveBookmark={async (r) => { await toggleBookmark(fb, r.roleId); announce(`Bookmark removed: ${r.title}`); }}
+      onRerank={() => { closeAfter.current = true; onUpdate(); }}
+      canRerank={pendingGood && !ranking.loading}
+      notice={ranking.bookmarkNotice ?? null}
+      onClose={inDrop ? () => closeDrop() : undefined}
+      onGoTo={inDrop ? () => closeDrop(false) : undefined}
+    />
+  );
+
   if (!recruiter) return <Typography color="text.secondary">Choose a recruiter to see recommendations.</Typography>;
 
   const p = detail?.id === recruiter.id ? detail.preferences : recruiter.preferences;
@@ -244,6 +315,7 @@ export default function RecommendedTab({
   const prefsStated = prefParts.length > 0;
   const history = detail?.id === recruiter.id ? detail.historyRoles : recruiter.historyRoles;
   const personal = history > 0 || appliedGood.size > 0 || prefsStated;
+  const popular = !personal && !popularityOff;
 
   const line = (vertical: boolean) => (
     <MatchLine
@@ -251,7 +323,7 @@ export default function RecommendedTab({
       dots={dots}
       loading={!data}
       vertical={vertical}
-      range={rangeWin}
+      range={byRecommended ? rangeWin : null}
       viewing={inView}
       level={level}
       caption={`${vertical ? `Each dot is an open role, placed by ${history === 0 && !prefsStated && appliedGood.size === 0 ? 'how many recruiters picked it up' : "the model's score"}.` : ''}${pinsOn && anyMiss ? `${vertical ? ' ' : ''}Outlined roles miss a pin.` : ''}`}
@@ -262,33 +334,46 @@ export default function RecommendedTab({
 
   return (
     <Box component="section" aria-labelledby="rec-h">
-      <Box component="h2" id="rec-h" tabIndex={-1} sx={{ position: 'absolute', width: '1px', height: '1px', overflow: 'hidden', clip: 'rect(0 0 0 0)', whiteSpace: 'nowrap', m: 0, outline: 0 }}>Recommended for you</Box>
-      {!personal && <Typography variant="body2" sx={{ color: INK2, mb: 1 }}>Nothing here is personal yet.{popularityOff ? ' Popularity is off, so there is little to order the roles by.' : ' Roles are ordered by what other recruiters picked.'}</Typography>}
-      <Box sx={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 1 }}>
+      <Box component="h2" id="rec-h" tabIndex={-1} sx={{ position: 'absolute', width: '1px', height: '1px', overflow: 'hidden', clip: 'rect(0 0 0 0)', whiteSpace: 'nowrap', m: 0, outline: 0 }}>{byRecommended ? recommendedLabel(popular) : 'Open roles'}</Box>
+      {!personal && <Typography variant="body2" sx={{ color: INK2, mb: 1 }}>Nothing here is personal yet.{byRecommended && (popularityOff ? ' Popularity is off, so there is little to order the roles by.' : ' Roles are ordered by what other recruiters picked.')}</Typography>}
+      <Box sx={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 1, position: 'relative' }}>
         {settings}
-        {actions && <Box sx={{ ml: 'auto', flex: 'none' }}>{actions}</Box>}
+        {(!cartCol || actions) && (
+          <Box sx={{ ml: 'auto', flex: 'none', display: 'flex', alignItems: 'center', gap: 1 }}>
+            {!cartCol && (
+              <Button
+                ref={cartBtn} data-cart-button variant="text" size="small" aria-expanded={open} aria-controls="cart-drop"
+                onClick={() => (open ? closeDrop() : setDropOpen(true))}
+                startIcon={<ShoppingCartOutlinedIcon />}
+                sx={{ color: '#4E5665', border: '1px solid #E3E6EC', px: 2, flex: 'none', '@media (pointer: coarse)': { minHeight: 40 } }}
+              >
+                Cart ({cart?.items.length ?? 0})
+              </Button>
+            )}
+            {actions}
+          </Box>
+        )}
+        {open && dropWide && (
+          <Box ref={drop} id="cart-drop" role="region" aria-label="Cart and bookmarks" sx={{ position: 'absolute', right: 0, top: 'calc(100% + 6px)', zIndex: 10, width: 360, maxWidth: '100%', maxHeight: 'calc(100vh - 120px)', overflowY: 'auto', bgcolor: '#fff', border: `1px solid ${LINE}`, borderRadius: '16px', boxShadow: '0 8px 24px rgba(22,26,34,0.16)', p: 2 }}>
+            {panel(true)}
+          </Box>
+        )}
       </Box>
+      {open && !dropWide && (
+        <Box ref={drop} id="cart-drop" role="region" aria-label="Cart and bookmarks" sx={{ mt: 1.5, bgcolor: '#fff', border: `1px solid ${LINE}`, borderRadius: '16px', p: 2 }}>
+          {panel(true)}
+        </Box>
+      )}
+      <Box role="status" aria-live="polite" sx={{ position: 'absolute', width: '1px', height: '1px', overflow: 'hidden', clip: 'rect(0 0 0 0)', whiteSpace: 'nowrap' }}>{said}</Box>
 
       {show && <Box sx={{ mt: 1.5 }}>{show.note}</Box>}
 
       {fb.error && <Alert severity="error" sx={{ mt: 1.5 }}>Could not save that: {fb.error}</Alert>}
 
-      {(pendingGood || ranking.notice) && (
-        <Box sx={{ mt: 2, display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 1.5 }}>
-          {pendingGood && (
-            <>
-              <Button variant="contained" size="small" disabled={ranking.loading} onClick={onUpdate} sx={{ bgcolor: '#6B3BF5', '&:hover': { bgcolor: '#5025D0' } }}>Update my list</Button>
-              <Typography variant="body2" sx={{ color: INK2 }}>
-                {goodIds.size > 0 ? `${goodIds.size} good ${goodIds.size === 1 ? 'match' : 'matches'} to use` : 'A good match was removed'}
-              </Typography>
-            </>
-          )}
-          {!pendingGood && ranking.notice && <Typography variant="body2" role="status" sx={{ color: INK2 }}>{ranking.notice}</Typography>}
-        </Box>
-      )}
+      {ranking.notice && <Typography variant="body2" role="status" sx={{ mt: 2, color: INK2 }}>{ranking.notice}</Typography>}
       {!wide && !emptyShow && <Box sx={{ mt: 2 }}>{line(false)}</Box>}
 
-      <Box sx={wide && !emptyShow ? { display: 'grid', gridTemplateColumns: '232px minmax(0, 1fr)', columnGap: 3, alignItems: 'start', mt: 2 } : undefined}>
+      <Box sx={wide ? { display: 'grid', gridTemplateColumns: `${emptyShow ? '' : '232px '}minmax(0, 1fr)${cartCol ? ' 240px' : ''}`, columnGap: 3, alignItems: 'start', mt: 2 } : undefined}>
         {wide && !emptyShow && (
           <Box ref={railBox} sx={{ position: 'sticky', top: 16, height: 'min(640px, calc(100vh - 32px))' }}>{line(true)}</Box>
         )}
@@ -301,6 +386,7 @@ export default function RecommendedTab({
           <Typography color="text.secondary">No open roles to recommend right now.</Typography>
         ) : (
           <>
+            <SortControl value={sort} onChange={chooseSort} count={n} popular={popular} />
             {cards.map((r) => (
               <Fragment key={r.roleId}>
                 {r.roleId === firstMiss && (
@@ -311,6 +397,7 @@ export default function RecommendedTab({
                 <Row
                   role={r} order={placeOf.get(r.roleId) ?? 0} flash={selected === r.roleId} historyRoles={history + appliedGood.size} prefsStated={prefsStated} fb={fb}
                   onHover={setHovered} pinGroups={pinGroups}
+                  placeNote={byRecommended ? undefined : `${ordinal(r.rank)} in ${popular ? 'Popular with other recruiters' : 'your recommendations'}`}
                 />
               </Fragment>
             ))}
@@ -336,6 +423,9 @@ export default function RecommendedTab({
           </>
         )}
         </Box>
+        {cartCol && (
+          <Box sx={{ position: 'sticky', top: 12, maxHeight: 'calc(100vh - 24px)', overflowY: 'auto', bgcolor: '#fff', border: `1px solid ${LINE}`, borderRadius: '16px', p: 2 }}>{panel(false)}</Box>
+        )}
       </Box>
     </Box>
   );

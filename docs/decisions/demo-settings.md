@@ -29,9 +29,9 @@ In the model served today, roles at companies a recruiter has already worked wit
 
 ## How it works
 
-The score is the intercept plus the sum of the group contributions. At rank time each group's contribution is multiplied by its factor before the sum, and the intercept is unchanged. Reasons, each group's `contribution`, the percentiles of contributions and the order use the adjusted values, so the score is still exactly the intercept plus the parts shown. A group set to Off gives no reason. The facts behind the marks (`fact` values) do not change. It works together with good matches and pins (pinned roles still come first).
+The score is the intercept plus the sum of the group contributions. At rank time each group's contribution is multiplied by its factor before the sum, and the intercept is unchanged. Reasons, each group's `contribution`, the percentiles of contributions and the order use the adjusted values, so the score is still exactly the intercept plus the parts shown. A group set to Off gives no reason. The facts behind the marks (`fact` values) do not change. It works together with bookmarks and pins (pinned roles still come first).
 
-Weights are stored as `weights` rows in `matching.recommendation_event` (jsonb `weights`, no role). The latest row wins; `null` means the model's own weights, and an all-normal choice is stored as null. At rank time `/api/rank?feedback=1` reads the latest row and passes it to the hybrid ranker as `RankContext.signalWeights`, next to good matches and pins, and returns `signalWeights` in the response when some are set. The stored model weights, training and the eval are untouched and never read the table. With nothing set, order and scores are identical to before.
+Weights are stored as `weights` rows in `matching.recommendation_event` (jsonb `weights`, no role). The latest row wins; `null` means the model's own weights, and an all-normal choice is stored as null. At rank time `/api/rank?feedback=1` reads the latest row and passes it to the hybrid ranker as `RankContext.signalWeights`, next to bookmarks and pins, and returns `signalWeights` in the response when some are set. The stored model weights, training and the eval are untouched and never read the table. With nothing set, order and scores are identical to before.
 
 ## Alerts
 

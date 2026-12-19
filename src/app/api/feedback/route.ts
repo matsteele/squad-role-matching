@@ -4,6 +4,7 @@ import { getRecruiter } from '@/app/_data/recruiters';
 import type { ApiError } from '@/app/_data/types';
 import { canonicalPin } from '@/app/_data/pins';
 import { pinsFor } from '@/app/_data/feedback';
+import { SORT_KEYS } from '@/components/recommended/sort';
 import { isDefault, parseWeights, type SignalWeights } from '@/matching/signalWeights';
 
 export const runtime = 'nodejs';
@@ -61,16 +62,18 @@ interface Row {
   asOf: string | null; reason: string | null; factGroup: string | null; verdict: string | null; undoes: number | null; level: number | null;
   pinGroup: (typeof PIN_GROUPS)[number] | null; pinValue: string | null; roleIds: string[] | null;
   weights: SignalWeights | null;
+  sort: (typeof SORT_KEYS)[number] | null;
 }
 
 function parseOne(b: Record<string, unknown>, kind: (typeof KINDS)[number], listId: string): Row {
   const row: Row = { listId, roleId: null, kind, position: pos(b.position), ranker: null, asOf: null, reason: null, factGroup: null, verdict: null, undoes: null, level: null, pinGroup: null, pinValue: null, roleIds: null,
-    weights: null };
+    weights: null, sort: null };
   if (b.ranker !== undefined && b.ranker !== null) row.ranker = str(b.ranker, 'ranker');
   if (b.asOf !== undefined && b.asOf !== null) {
     if (typeof b.asOf !== 'string' || !/^\d{4}-\d{2}-\d{2}/.test(b.asOf)) throw new Bad('Invalid asOf');
     row.asOf = b.asOf.slice(0, 10);
   }
+  if (kind === 'shown' && b.sort !== undefined && b.sort !== null) row.sort = oneOf(b.sort, SORT_KEYS, 'sort');
   if (kind === 'alert_level') {
     if (b.level !== null && (typeof b.level !== 'number' || !Number.isFinite(b.level))) throw new Bad('Invalid level');
     row.level = b.level as number | null;
@@ -125,7 +128,7 @@ export async function POST(req: Request) {
       rows = b.items.map((it) => {
         if (!it || typeof it !== 'object') throw new Bad('Invalid item');
         const o = it as Record<string, unknown>;
-        return parseOne({ ...o, ranker: o.ranker ?? b.ranker, asOf: o.asOf ?? b.asOf }, 'shown', listId);
+        return parseOne({ ...o, ranker: o.ranker ?? b.ranker, asOf: o.asOf ?? b.asOf, sort: o.sort ?? b.sort }, 'shown', listId);
       });
     } else {
       rows = [parseOne(b, kind, listId)];
@@ -178,9 +181,9 @@ export async function POST(req: Request) {
         const [{ id }] = await tx<{ id: string }[]>`
           insert into matching.recommendation_event
             (list_id, recruiter_id, role_id, kind, position, ranker, as_of, reason, fact_group, verdict, undoes, level, pin_group, pin_value,
-             weights, role_ids)
+             weights, role_ids, sort)
           values (${r.listId}, ${recruiterId}, ${r.roleId}, ${r.kind}, ${r.position}, ${r.ranker}, ${r.asOf}, ${r.reason}, ${r.factGroup}, ${r.verdict}, ${r.undoes}, ${r.level}, ${r.pinGroup}, ${r.pinValue},
-             ${r.weights ? sql.json(r.weights as never) : null}, ${r.roleIds})
+             ${r.weights ? sql.json(r.weights as never) : null}, ${r.roleIds}, ${r.sort})
           returning id`;
         ids.push(Number(id));
       }

@@ -13,6 +13,8 @@ import { ANNOUNCE, announce } from '../cart/fly';
 import type { RankResponse, RecruiterDetail, RecruiterSummary } from '@/app/_data/types';
 import MatchLine, { type LineDot, type RangeWindow } from './MatchLine';
 import RoleRow from './RoleRow';
+import SortControl from './SortControl';
+import { ordinal, recommendedLabel, sortRoles, type SortKey } from './sort';
 import { type PinBarProps } from './PinBar';
 import type { LevelProps } from './LevelLine';
 import { bookmarkedIds, sameIds, toggleBookmark, type useFeedback } from './useFeedback';
@@ -39,7 +41,7 @@ const NUMBERED = 10;
 
 /** A card only redraws when its own role, number, outline or the saved answers change, not when the window moves. */
 const Row = memo(RoleRow, (a, b) =>
-  a.role === b.role && a.order === b.order && a.flash === b.flash && a.historyRoles === b.historyRoles && a.prefsStated === b.prefsStated && a.pinGroups === b.pinGroups && a.onHover === b.onHover
+  a.role === b.role && a.order === b.order && a.flash === b.flash && a.historyRoles === b.historyRoles && a.prefsStated === b.prefsStated && a.pinGroups === b.pinGroups && a.placeNote === b.placeNote && a.onHover === b.onHover
   && a.fb.events === b.fb.events && a.fb.send === b.fb.send && a.fb.undo === b.fb.undo);
 /** A card counts as shown once this much of it is above the bottom of the window. */
 const SEEN_PX = 120;
@@ -88,9 +90,11 @@ export default function RecommendedTab({
   level?: LevelProps | null;
 }) {
   const data = ranking.recruiterId === recruiter?.id ? ranking.data : null;
-  const all = useMemo(() => data?.results ?? [], [data]);
+  const ranked = useMemo(() => data?.results ?? [], [data]);
   // The window: places listed as cards. It belongs to one recruiter; another recruiter starts at the default.
   const [win, setWin] = useState<{ rid: string | undefined; range: Range }>({ rid: undefined, range: DEFAULT_RANGE });
+  // The sort belongs to one recruiter too; another recruiter starts at the recommended order. Never stored.
+  const [sortState, setSortState] = useState<{ rid: string | undefined; key: SortKey }>({ rid: undefined, key: 'recommended' });
   const [selected, setSelected] = useState<string | null>(null);
   const selectTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [hovered, setHovered] = useState<string | null>(null);
@@ -100,9 +104,16 @@ export default function RecommendedTab({
   const scrollTo = useRef<string | null>(null);
 
   const recruiterKey = recruiter?.id;
+  const sort = sortState.rid === recruiterKey ? sortState.key : 'recommended';
+  const all = useMemo(() => sortRoles(ranked, sort), [ranked, sort]);
+  const byRecommended = sort === 'recommended';
   const n = all.length;
   const range = useMemo(() => clampRange(win.rid === recruiterKey ? win.range : DEFAULT_RANGE, n), [win, recruiterKey, n]);
   const setRange = (r: Range) => setWin((w) => (w.rid === recruiterKey && w.range.from === r.from && w.range.to === r.to ? w : { rid: recruiterKey, range: r }));
+  const chooseSort = (key: SortKey) => {
+    setSortState({ rid: recruiterKey, key });
+    setWin({ rid: recruiterKey, range: DEFAULT_RANGE });
+  };
   useEffect(() => { setSelected(null); }, [recruiterKey]);
   // The rail takes the room left under it: from its own top (or the 16px sticky offset, whichever is lower) to the bottom of the window less 16px.
   const recruiterId = recruiter?.id;
@@ -139,8 +150,8 @@ export default function RecommendedTab({
   const placeOf = useMemo(() => new Map(all.map((r, i) => [r.roleId, i + 1])), [all]);
 
   const { markShown } = fb;
-  // A role counts as shown when its card comes into view, with its real place. Waits for the window to settle, so dragging past cards logs none of them.
-  const shownKey = cards.filter((r) => !passedIds.has(r.roleId)).map((r) => `${r.roleId}:${r.rank}`).join(',');
+  // A role counts as shown when its card comes into view, with its place in the list as sorted. Waits for the window to settle, so dragging past cards logs none of them.
+  const shownKey = cards.filter((r) => !passedIds.has(r.roleId)).map((r) => `${r.roleId}:${placeOf.get(r.roleId)}`).join(',');
   useEffect(() => {
     if (!shownKey) return;
     const rankOf = new Map(shownKey.split(',').map((s) => { const [id, rank] = s.split(':'); return [id, Number(rank)] as const; }));
@@ -150,7 +161,7 @@ export default function RecommendedTab({
         const items = entries
           .filter((e) => e.isIntersecting)
           .map((e) => ({ roleId: e.target.id.slice('role-'.length), position: rankOf.get(e.target.id.slice('role-'.length))! }));
-        if (items.length) markShown(items);
+        if (items.length) markShown(items, sort);
       }, { rootMargin: `0px 0px -${SEEN_PX}px 0px` });
       for (const id of rankOf.keys()) {
         const el = document.getElementById(`role-${id}`);
@@ -158,8 +169,8 @@ export default function RecommendedTab({
       }
     }, 250);
     return () => { clearTimeout(t); io?.disconnect(); };
-  }, [shownKey, markShown]);
-  const firstMiss = cards.find((r) => r.pins && !r.meetsPins && !passedIds.has(r.roleId))?.roleId;
+  }, [shownKey, markShown, sort]);
+  const firstMiss = !byRecommended ? undefined : cards.find((r) => r.pins && !r.meetsPins && !passedIds.has(r.roleId))?.roleId;
 
   // Which cards are in view: their circles on the line get a light outline.
   const cardsKey = cards.map((r) => r.roleId).join(',');
@@ -185,15 +196,15 @@ export default function RecommendedTab({
     () => all.map((r, i) => {
       const place = i + 1;
       const listed = place >= range.from && place <= range.to;
-      return { roleId: r.roleId, title: r.title, company: r.company, location: r.location, score: r.score, place, order: listed || place <= NUMBERED ? place : null, passed: passedIds.has(r.roleId), bookmarked: bookmarkedSet.has(r.roleId), missesPin: !!r.pins && !r.meetsPins };
+      return { roleId: r.roleId, title: r.title, company: r.company, location: r.location, score: r.score, place, order: listed || (byRecommended && place <= NUMBERED) ? place : null, passed: passedIds.has(r.roleId), bookmarked: bookmarkedSet.has(r.roleId), missesPin: !!r.pins && !r.meetsPins };
     }),
-    [all, range, passedIds, bookmarkedSet],
+    [all, range, byRecommended, passedIds, bookmarkedSet],
   );
 
   const pinsOn = !!all[0]?.pins;
   const anyMiss = all.some((r) => r.pins && !r.meetsPins);
   const pinGroups = useMemo(() => new Map((pinBar?.pinned ?? []).map((p) => [p.value, p.group] as [string, string])), [pinBar?.pinned]);
-  const cands = useMemo(() => snapPlaces(all.map((r) => r.meetsPins ?? null), pinsOn), [all, pinsOn]);
+  const cands = useMemo(() => snapPlaces(all.map((r) => r.meetsPins ?? null), pinsOn && byRecommended), [all, pinsOn, byRecommended]);
   const roleText = useMemo(() => (place: number) => { const r = all[place - 1]; return r ? `Place ${place}: ${r.title} at ${r.company}` : `Place ${place}`; }, [all]);
   const rangeWin: RangeWindow | null = useMemo(() => {
     if (!cards.length) return null;
@@ -292,6 +303,7 @@ export default function RecommendedTab({
   const prefsStated = prefParts.length > 0;
   const history = detail?.id === recruiter.id ? detail.historyRoles : recruiter.historyRoles;
   const personal = history > 0 || appliedGood.size > 0 || prefsStated;
+  const popular = !personal && !popularityOff;
 
   const line = (vertical: boolean) => (
     <MatchLine
@@ -299,7 +311,7 @@ export default function RecommendedTab({
       dots={dots}
       loading={!data}
       vertical={vertical}
-      range={rangeWin}
+      range={byRecommended ? rangeWin : null}
       viewing={inView}
       level={level}
       caption={`${vertical ? `Each dot is an open role, placed by ${history === 0 && !prefsStated && appliedGood.size === 0 ? 'how many recruiters picked it up' : "the model's score"}.` : ''}${pinsOn && anyMiss ? `${vertical ? ' ' : ''}Outlined roles miss a pin.` : ''}`}
@@ -310,8 +322,8 @@ export default function RecommendedTab({
 
   return (
     <Box component="section" aria-labelledby="rec-h">
-      <Box component="h2" id="rec-h" tabIndex={-1} sx={{ position: 'absolute', width: '1px', height: '1px', overflow: 'hidden', clip: 'rect(0 0 0 0)', whiteSpace: 'nowrap', m: 0, outline: 0 }}>Recommended for you</Box>
-      {!personal && <Typography variant="body2" sx={{ color: INK2, mb: 1 }}>Nothing here is personal yet.{popularityOff ? ' Popularity is off, so there is little to order the roles by.' : ' Roles are ordered by what other recruiters picked.'}</Typography>}
+      <Box component="h2" id="rec-h" tabIndex={-1} sx={{ position: 'absolute', width: '1px', height: '1px', overflow: 'hidden', clip: 'rect(0 0 0 0)', whiteSpace: 'nowrap', m: 0, outline: 0 }}>{byRecommended ? recommendedLabel(popular) : 'Open roles'}</Box>
+      {!personal && <Typography variant="body2" sx={{ color: INK2, mb: 1 }}>Nothing here is personal yet.{byRecommended && (popularityOff ? ' Popularity is off, so there is little to order the roles by.' : ' Roles are ordered by what other recruiters picked.')}</Typography>}
       <Box sx={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 1, position: 'relative' }}>
         {settings}
         {(!cartCol || actions) && (
@@ -360,6 +372,7 @@ export default function RecommendedTab({
           <Typography color="text.secondary">No open roles to recommend right now.</Typography>
         ) : (
           <>
+            <SortControl value={sort} onChange={chooseSort} count={all.length} popular={popular} />
             {cards.map((r) => (
               <Fragment key={r.roleId}>
                 {r.roleId === firstMiss && (
@@ -370,6 +383,7 @@ export default function RecommendedTab({
                 <Row
                   role={r} order={placeOf.get(r.roleId) ?? 0} flash={selected === r.roleId} historyRoles={history + appliedGood.size} prefsStated={prefsStated} fb={fb}
                   onHover={setHovered} pinGroups={pinGroups}
+                  placeNote={byRecommended ? undefined : `${ordinal(r.rank)} in ${popular ? 'Popular with other recruiters' : 'your recommendations'}`}
                 />
               </Fragment>
             ))}

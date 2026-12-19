@@ -2,6 +2,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { FeedbackEvent } from '@/app/api/feedback/route';
 import type { SignalWeights } from '@/matching/signalWeights';
+import type { SortKey } from './sort';
 
 export type { FeedbackEvent };
 
@@ -63,7 +64,7 @@ export async function toggleBookmark(fb: Writer, roleId: string, position?: numb
  * - `events`: current signals from the server (undone ones removed), so a reload keeps them.
  * - `send`: records a signal; it joins `events` only after the server confirms, otherwise `error` is set.
  * - `undo`: reverses an earlier event by id.
- * - `markShown`: records roles the recruiter has seen on screen, at most once per role per list. Call it when a card comes into view,
+ * - `markShown`: records roles the recruiter has seen on screen, at most once per role per list and sort. `position` is the place in that sort. Call it when a card comes into view,
  *   not when the list loads, so "not interested" and "never saw it" stay apart.
  */
 export function useFeedback(
@@ -105,16 +106,16 @@ export function useFeedback(
 
   const ranker = list?.ranker;
   const asOf = list?.asOf;
-  const markShown = useCallback((items: { roleId: string; position: number }[]) => {
+  const markShown = useCallback((items: { roleId: string; position: number }[], sort: SortKey) => {
     const id = listId.current?.id;
     if (!recruiterId || !id) return;
     if (seen.current.listId !== id) seen.current = { listId: id, roles: new Set() };
     const roles = seen.current.roles;
-    const fresh = items.filter((i) => !roles.has(i.roleId));
+    const fresh = items.filter((i) => !roles.has(`${sort}:${i.roleId}`));
     if (fresh.length === 0) return;
-    fresh.forEach((i) => roles.add(i.roleId));
-    post({ kind: 'shown', recruiterId, listId: id, ranker, asOf, items: fresh }).catch((e) => {
-      fresh.forEach((i) => roles.delete(i.roleId));
+    fresh.forEach((i) => roles.add(`${sort}:${i.roleId}`));
+    post({ kind: 'shown', recruiterId, listId: id, ranker, asOf, sort, items: fresh }).catch((e) => {
+      fresh.forEach((i) => roles.delete(`${sort}:${i.roleId}`));
       setError(e instanceof Error ? e.message : 'Could not record the list');
     });
     // `key` is here so a re-ranked list is logged afresh.

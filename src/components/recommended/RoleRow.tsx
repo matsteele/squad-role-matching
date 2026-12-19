@@ -8,12 +8,12 @@ import ThumbDownOutlinedIcon from '@mui/icons-material/ThumbDownOutlined';
 import ThumbUpOutlinedIcon from '@mui/icons-material/ThumbUpOutlined';
 import StarIcon from '@mui/icons-material/Star';
 import StarBorderIcon from '@mui/icons-material/StarBorder';
-import PushPinIcon from '@mui/icons-material/PushPin';
-import PushPinOutlinedIcon from '@mui/icons-material/PushPinOutlined';
 import type { RankedRole } from '@/app/_data/types';
+import type { Choices } from '@/matching/choices';
 import { formatArrangement, formatComp } from '../format';
 import type { FeedbackEvent, FeedbackInput } from './useFeedback';
 import AddToCart from '../cart/AddToCart';
+import ChoiceLine from './ChoiceLine';
 import { FIT_GROUPS, Mark, fitOf, wordOf, type Fit } from './marks';
 
 const INK2 = '#4E5665';
@@ -44,21 +44,6 @@ const quiet = {
   '&[aria-pressed=true]': { bgcolor: PRI_L, color: PRI_D, fontWeight: 600 },
 } as const;
 const card = { bgcolor: '#fff', border: `1px solid ${LINE}`, borderRadius: '16px', mb: 1.5, scrollMarginTop: 16 } as const;
-const WORDS: Record<string, string> = { location: 'location', setup: 'work setup', function: 'kind of work' };
-
-/** The one line a card shows when pins are set: why it meets them, or which it misses. Null without pins. */
-function pinLine(role: RankedRole, groupOf: Map<string, string>): { meets: boolean; text: string } | null {
-  const st = role.pins;
-  if (!st) return null;
-  if (role.meetsPins) return { meets: true, text: 'Meets your pins' };
-  const bits: string[] = [];
-  if (st.missed.length) bits.push(`${st.missed.length === 1 ? 'Misses your pin' : 'Misses your pins'}: ${st.missed.join(', ')}`);
-  if (st.unknown.length) {
-    const words = [...new Set(st.unknown.map((v) => (WORDS[groupOf.get(v) ?? ''] ?? 'value')))];
-    bits.push(`Not listed: ${words.join(', ')}`);
-  }
-  return { meets: false, text: bits.join('. ') || 'Misses your pins' };
-}
 
 const flag = {
   font: 'inherit', fontSize: 13, fontWeight: 600, height: 32, minWidth: { xs: 40, sm: 0 }, px: { xs: 0, sm: 1.25 }, borderRadius: '999px', border: `1px solid ${EDGE}`, bgcolor: '#fff', color: '#161A22', cursor: 'pointer',
@@ -95,7 +80,7 @@ function Chips({ chips }: { chips: NonNullable<Fit['chips']> }) {
 }
 
 export default function RoleRow({
-  role, order, flash, onHover, historyRoles, prefsStated, fb, pinGroups,
+  role, order, flash, onHover, historyRoles, prefsStated, fb, choices,
 }: {
   role: RankedRole;
   /** Number shown on the card: position among roles not passed. */
@@ -106,8 +91,8 @@ export default function RoleRow({
   historyRoles: number;
   prefsStated: boolean;
   fb: Feedback;
-  /** Pinned value -> its group, to word "Not listed: location". */
-  pinGroups?: Map<string, string>;
+  /** The preferences in use for this list (from the ranking), to word the one line under the location. */
+  choices?: Choices;
 }) {
   const [asking, setAsking] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -145,7 +130,6 @@ export default function RoleRow({
     );
   }
 
-  const pl = pinLine(role, pinGroups ?? new Map());
   const showFit = historyRoles > 0 || prefsStated;
   const verdictOf = (g: Fit['group']) => [...mine].reverse().find((e) => e.kind === 'fact' && e.factGroup === g);
   const press = (f: Fit, verdict: 'right' | 'not_right') => {
@@ -157,7 +141,7 @@ export default function RoleRow({
     });
   };
   return (
-    <Box component="article" id={`role-${role.roleId}`} onMouseEnter={() => onHover(role.roleId)} onMouseLeave={() => onHover(null)} sx={{ ...card, ...(pl && !pl.meets ? { border: `1px dashed ${EDGE}` } : {}), ...(flash ? { outline: `2px solid ${PRI}`, outlineOffset: 2 } : {}) }}>
+    <Box component="article" id={`role-${role.roleId}`} onMouseEnter={() => onHover(role.roleId)} onMouseLeave={() => onHover(null)} sx={{ ...card, ...(flash ? { outline: `2px solid ${PRI}`, outlineOffset: 2 } : {}) }}>
       <Box sx={{ display: 'grid', gridTemplateColumns: '28px 1fr', gap: '0 8px', px: 2, pt: 2 }}>
         <Box component="span" sx={{ fontSize: 12, fontWeight: 600, color: INK2, pt: '3px' }}>{order}</Box>
         <Box sx={{ minWidth: 0 }}>
@@ -211,12 +195,7 @@ export default function RoleRow({
               <Box component="span" title="This also affects the order." sx={{ fontWeight: 400, fontSize: 12, color: INK2 }}> · {recent} other {recent === 1 ? 'recruiter' : 'recruiters'} in the last {windowDays} days</Box>
             )}
           </Box>
-          {pl && (
-            <Box component="p" sx={{ m: 0, mt: 0.5, display: 'flex', alignItems: 'flex-start', gap: 0.5, fontSize: 13, fontWeight: 600, color: pl.meets ? PRI_D : '#161A22' }}>
-              {pl.meets ? <PushPinIcon aria-hidden sx={{ fontSize: 15, mt: '2px', flex: 'none' }} /> : <PushPinOutlinedIcon aria-hidden sx={{ fontSize: 15, mt: '2px', flex: 'none' }} />}
-              <span>{pl.text}</span>
-            </Box>
-          )}
+          <ChoiceLine verdicts={role.verdicts} choices={choices} />
         </Box>
       </Box>
 

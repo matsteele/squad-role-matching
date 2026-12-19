@@ -1,5 +1,5 @@
 'use client';
-import { Fragment, memo, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { memo, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import Alert from '@mui/material/Alert';
 import Box from '@mui/material/Box';
 import Button from '@mui/material/Button';
@@ -33,7 +33,7 @@ const NUMBERED = 10;
 
 /** A card only redraws when its own role, number, outline or the saved answers change, not when the window moves. */
 const Row = memo(RoleRow, (a, b) =>
-  a.role === b.role && a.order === b.order && a.flash === b.flash && a.historyRoles === b.historyRoles && a.prefsStated === b.prefsStated && a.pinGroups === b.pinGroups && a.onHover === b.onHover
+  a.role === b.role && a.order === b.order && a.flash === b.flash && a.historyRoles === b.historyRoles && a.prefsStated === b.prefsStated && a.choices === b.choices && a.onHover === b.onHover
   && a.fb.events === b.fb.events && a.fb.send === b.fb.send && a.fb.undo === b.fb.undo);
 /** A card counts as shown once this much of it is above the bottom of the window. */
 const SEEN_PX = 120;
@@ -56,7 +56,7 @@ function Skeletons() {
 
 /** Recruiter-facing recommendations: hybrid ranker, how good each match is, and a way to say so. */
 export default function RecommendedTab({
-  recruiter, detail, ranking, fb, goTo, onRetry, onUpdate, actions, pinBar, settings, popularityOff, level,
+  recruiter, detail, ranking, fb, goTo, onRetry, onUpdate, actions, settings, popularityOff, level,
 }: {
   recruiter: RecruiterSummary | null;
   detail: RecruiterDetail | null;
@@ -152,7 +152,6 @@ export default function RecommendedTab({
     }, 250);
     return () => { clearTimeout(t); io?.disconnect(); };
   }, [shownKey, markShown]);
-  const firstMiss = cards.find((r) => r.pins && !r.meetsPins && !passedIds.has(r.roleId))?.roleId;
 
   // Which cards are in view: their circles on the line get a light outline.
   const cardsKey = cards.map((r) => r.roleId).join(',');
@@ -178,15 +177,12 @@ export default function RecommendedTab({
     () => all.map((r, i) => {
       const place = i + 1;
       const listed = place >= range.from && place <= range.to;
-      return { roleId: r.roleId, title: r.title, company: r.company, location: r.location, score: r.score, place, order: listed || place <= NUMBERED ? place : null, passed: passedIds.has(r.roleId), saved: savedIds.has(r.roleId), good: goodIds.has(r.roleId), missesPin: !!r.pins && !r.meetsPins };
+      return { roleId: r.roleId, title: r.title, company: r.company, location: r.location, score: r.score, place, order: listed || place <= NUMBERED ? place : null, passed: passedIds.has(r.roleId), saved: savedIds.has(r.roleId), good: goodIds.has(r.roleId) };
     }),
     [all, range, passedIds, savedIds, goodIds],
   );
 
-  const pinsOn = !!all[0]?.pins;
-  const anyMiss = all.some((r) => r.pins && !r.meetsPins);
-  const pinGroups = useMemo(() => new Map((pinBar?.pinned ?? []).map((p) => [p.value, p.group] as [string, string])), [pinBar?.pinned]);
-  const cands = useMemo(() => snapPlaces(all.map((r) => r.meetsPins ?? null), pinsOn), [all, pinsOn]);
+  const cands = useMemo(() => snapPlaces(all.map(() => null), false), [all]);
   const roleText = useMemo(() => (place: number) => { const r = all[place - 1]; return r ? `Place ${place}: ${r.title} at ${r.company}` : `Place ${place}`; }, [all]);
   const rangeWin: RangeWindow | null = useMemo(() => {
     if (!cards.length) return null;
@@ -242,7 +238,7 @@ export default function RecommendedTab({
       range={rangeWin}
       viewing={inView}
       level={level}
-      caption={`${vertical ? `Each dot is an open role, placed by ${history === 0 && !prefsStated && appliedGood.size === 0 ? 'how many recruiters picked it up' : "the model's score"}.` : ''}${pinsOn && anyMiss ? `${vertical ? ' ' : ''}Outlined roles miss a pin.` : ''}`}
+      caption={`${vertical ? `Each dot is an open role, placed by ${history === 0 && !prefsStated && appliedGood.size === 0 ? 'how many recruiters picked it up' : "the model's score"}.` : ''}`}
       highlight={new Set([...(selected ? [selected] : []), ...(hovered ? [hovered] : [])])}
       onSelect={select}
     />
@@ -288,17 +284,10 @@ export default function RecommendedTab({
         ) : (
           <>
             {cards.map((r) => (
-              <Fragment key={r.roleId}>
-                {r.roleId === firstMiss && (
-                  <Box role="separator" aria-label="These miss a pin" sx={{ display: 'flex', alignItems: 'center', gap: 1.5, mt: 2, mb: 1.5, color: INK2, fontSize: 13, fontWeight: 600, '&::before, &::after': { content: '""', flex: 1, borderTop: `1px solid ${LINE}` }, '&::before': { display: 'none' } }}>
-                    <span>These miss a pin</span>
-                  </Box>
-                )}
-                <Row
-                  role={r} order={placeOf.get(r.roleId) ?? 0} flash={selected === r.roleId} historyRoles={history + appliedGood.size} prefsStated={prefsStated} fb={fb}
-                  onHover={setHovered} pinGroups={pinGroups}
-                />
-              </Fragment>
+              <Row
+                key={r.roleId} role={r} order={placeOf.get(r.roleId) ?? 0} flash={selected === r.roleId} historyRoles={history + appliedGood.size} prefsStated={prefsStated} fb={fb}
+                onHover={setHovered} choices={data?.choices}
+              />
             ))}
             {(range.to < n || range.from > 1) && (
               <Box sx={{ textAlign: 'center', mt: 1, display: 'flex', justifyContent: 'center', flexWrap: 'wrap', gap: 1 }}>

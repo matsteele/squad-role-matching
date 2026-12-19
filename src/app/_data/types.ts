@@ -1,6 +1,7 @@
 // Response shapes for the demo UI's API routes. The seam between the data layer
 // (src/app/_data, src/app/api) and the page (src/app/page.tsx, src/components).
 import type { EvalReport } from '@/matching/eval/report';
+import type { ChoiceKey, Choices, Verdicts } from '@/matching/choices';
 import type { SignalWeights } from '@/matching/signalWeights';
 import type { GroupSignal, Pin, PinGroup, PinStatus, Reason, RoleSignals } from '@/matching/types';
 
@@ -72,10 +73,8 @@ export interface RankedRole extends RoleCard {
   reasons: Reason[];
   /** Hybrid ranker only: per feature group contribution, percentile within the candidate list, availability, raw values, evidence. */
   signals?: RoleSignals;
-  /** Hybrid ranker with pins only: which pinned values this role meets, misses, or lists nothing for. */
-  pins?: PinStatus;
-  /** True when the role meets every pinned group. Such roles come first. */
-  meetsPins?: boolean;
+  /** Hybrid ranker with choices only: whether this role matches each consideration in use. */
+  verdicts?: Verdicts;
 }
 
 export interface RankResponse {
@@ -85,8 +84,8 @@ export interface RankResponse {
   candidates: number;
   /** Roles the recruiter marked a good match that this ranking counted as history (hybrid ranker only, when asked). */
   goodMatchRoleIds?: string[];
-  /** Pins this ranking applied (hybrid ranker only, when asked with feedback=1 and the recruiter has any). */
-  pins?: Pin[];
+  /** The choices this ranking applied (hybrid ranker only, when asked with feedback=1 and the recruiter has any). */
+  choices?: Choices;
   /** The recruiter's own signal weights this ranking applied (hybrid ranker only, when asked with feedback=1 and some are set). */
   signalWeights?: SignalWeights;
   results: RankedRole[];
@@ -121,4 +120,20 @@ export interface PinOptionsResponse {
   /** Open candidate roles the counts are out of. */
   candidates: number;
   groups: Record<PinGroup, PinOption[]>;
+}
+
+export interface ChoiceOptionsResponse {
+  recruiterId: string;
+  /** Open candidate roles the counts are out of. */
+  candidates: number;
+  /** Location, work setup, kind of work and skills: values with the number of candidate roles each matches. */
+  groups: Record<'location' | 'setup' | 'function' | 'skills', PinOption[]>;
+  /** Candidate roles that list nothing for the consideration (their verdict is unknown). */
+  missing: Record<ChoiceKey, number>;
+  /** Lowest and highest known top pay a year, USD; null when no candidate role lists one. */
+  pay: { min: number; max: number } | null;
+  /** Candidate roles whose pay text names equity or tokens. */
+  equity: number;
+  /** Candidate roles added within 7, 14 and 30 days of the as-of date. */
+  newer: Record<7 | 14 | 30, number>;
 }

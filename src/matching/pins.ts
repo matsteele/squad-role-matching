@@ -1,4 +1,4 @@
-// Pins: values a recruiter fixes for one request (location, work setup, kind of work).
+// Values a recruiter can name for location, work setup and kind of work: what they mean, and whether a role has them (used by choices and verdicts).
 // Matching reuses src/matching/baselines/prefsMap.ts; the only addition is a short city alias list for cities,
 // because Squad's own regions are too broad ("USA" fits most open roles).
 // Framework-free and database-free: callers pass pins in, nothing here reads feedback.
@@ -12,8 +12,9 @@ import {
   type FunctionRule,
   type LocationRule,
 } from './baselines/prefsMap';
-import { locationMatch, type RoleInfo, type UserPrefs } from './features/roles';
-import type { Pin, PinGroup, PinStatus } from './types';
+import { locationMatch } from './features/location';
+import type { RoleInfo } from './features/roles';
+import type { Pin, PinGroup } from './types';
 
 export const PIN_GROUPS: PinGroup[] = ['location', 'setup', 'function'];
 export const SETUPS = ['Remote', 'Hybrid', 'In-person'] as const;
@@ -104,47 +105,4 @@ export function resolvePin(pin: Pin, statedFunctions: FunctionRule[] = []): Reso
     return { group: 'function', value: c.value, functionRule: c.rule, test: (role) => (functionMatches(c.rule, role.haystack) ? 'met' : 'missed') };
   }
   return null;
-}
-
-export function resolvePins(pins: Pin[], statedFunctions: FunctionRule[] = []): ResolvedPin[] {
-  const seen = new Set<string>();
-  const out: ResolvedPin[] = [];
-  for (const p of pins) {
-    const r = resolvePin(p, statedFunctions);
-    if (!r || seen.has(`${r.group}:${r.value}`)) continue;
-    seen.add(`${r.group}:${r.value}`);
-    out.push(r);
-  }
-  return out;
-}
-
-/** Any of a group's values meets it; a role meets the pins when every pinned group is met. */
-export function pinStatusOf(role: RoleInfo, pins: ResolvedPin[]): PinStatus & { meetsPins: boolean; groupsMet: number; groups: number } {
-  const met: string[] = [], missed: string[] = [], unknown: string[] = [];
-  let groupsMet = 0, groups = 0;
-  for (const g of PIN_GROUPS) {
-    const ps = pins.filter((p) => p.group === g);
-    if (!ps.length) continue;
-    groups++;
-    const v = ps.map((p) => [p, p.test(role)] as const);
-    const hit = v.filter(([, t]) => t === 'met');
-    if (hit.length) {
-      groupsMet++;
-      met.push(...hit.map(([p]) => p.value));
-    } else if (v.some(([, t]) => t === 'unknown')) unknown.push(...ps.map((p) => p.value));
-    else missed.push(...ps.map((p) => p.value));
-  }
-  return { met, missed, unknown, meetsPins: groups > 0 && groupsMet === groups, groupsMet, groups };
-}
-
-/** Stated preferences with pinned location and function values taking the place of the stated ones of the same group. Setup has no model feature. */
-export function overridePrefs(base: UserPrefs | undefined, pins: ResolvedPin[]): UserPrefs {
-  const loc = pins.filter((p) => p.locationRule).map((p) => p.locationRule!);
-  const fn = pins.filter((p) => p.functionRule).map((p) => p.functionRule!);
-  return {
-    locationRules: loc.length ? loc : (base?.locationRules ?? []),
-    functionRules: fn.length ? fn : (base?.functionRules ?? []),
-    tech: base?.tech ?? false,
-    nonTech: base?.nonTech ?? false,
-  };
 }

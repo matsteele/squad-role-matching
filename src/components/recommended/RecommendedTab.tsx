@@ -66,6 +66,9 @@ function Skeletons() {
   );
 }
 
+/** Least height of the rail: the chart's 320px and the words above it. */
+const RAIL_MIN_H = 320 + 112;
+
 /** Recruiter-facing recommendations: hybrid ranker, how good each match is, and a way to say so. */
 export default function RecommendedTab({
   recruiter, detail, ranking, fb, goTo, onRetry, onUpdate, actions, settings, popularityOff, popularityReverse, level, toLevel, show, weightRow, onReveal,
@@ -159,6 +162,7 @@ export default function RecommendedTab({
     (document.getElementById('alert-level') ?? document.getElementById('rec-h'))?.focus({ preventScroll: true });
   }, [byRecommended]);
   // The rail takes the room left under it: from its own top (or the 16px sticky offset, whichever is lower) to the bottom of the window less 16px.
+  // It holds the window text and the alert words (about 112px), so a short screen still leaves the chart 320px.
   const recruiterId = recruiter?.id;
   const emptyShow = !!show && roles.length === 0 && all.length > 0;
   useEffect(() => {
@@ -169,7 +173,7 @@ export default function RecommendedTab({
     const apply = () => {
       raf = 0;
       const top = Math.max(16, el.getBoundingClientRect().top);
-      const h = Math.round(Math.max(360, window.innerHeight - top - 16));
+      const h = Math.round(Math.max(RAIL_MIN_H, window.innerHeight - top - 16));
       if (h !== last) { last = h; el.style.height = `${h}px`; }
     };
     const queue = () => { if (!raf) raf = requestAnimationFrame(apply); };

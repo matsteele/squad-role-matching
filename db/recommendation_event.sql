@@ -3,9 +3,10 @@
 -- Only the demo's /api/rank (feedback=1) reads good_match, pin, choices and weights rows and passes them to the hybrid ranker as an explicit input.
 -- The eval, training and the other rankers never read this table. Other kinds are stored and not used yet.
 -- choices: the recruiter's weight factors and filters (`choices`, jsonb like {"prefer":{"location":{"values":["New York"],"amount":"lot"}},"only":{"location":{"values":["USA"]}}}; null = none). No role. Latest row wins. While none was ever stored, live pin rows read as Prefer.
--- alert: stored by the alerts branch (level, choices, weights, alert_no). No role.
+-- alert: one alert the recruiter set (`level`, a score; `choices` jsonb as above, null = nothing; `weights` as below; `alert_no` given by the server, kept by an edit). No role.
+--   An edit is a new alert row plus an undo row for the old one, written together. Remove = undo. Nothing is sent: the page replays which roles would have raised it.
 -- good_match: the role card's star (undo = remove). save: the same signal, stored by an earlier control.
--- alert_level: the recruiter's chosen alert line (`level`, a score; null = back to the suggested level). No role. Latest row wins.
+-- alert_level: older rows, no longer written. The latest one that is not undone and has a level counts as alert 1, with the choices in use when it was stored (the latest `choices` row before it, else the pin rows live then) and the weights.
 -- weights: the recruiter's own multipliers per signal group (`weights`, jsonb like {"skills":"more"}; null = the model's own weights). No role. Latest row wins.
 -- sort: shown rows only, the order the list was in; `position` is then the place in that order; null = a row from before sorting existed, always the recommended order. 'company' is an older sort (Company A to Z), kept for older rows; the list now offers 'company_size'.
 -- On every other kind `position` is the place in the recommendations.
@@ -25,15 +26,18 @@ create table if not exists matching.recommendation_event (
   fact_group text check (fact_group in ('semantic', 'skills', 'company', 'track_record', 'preferences', 'popularity', 'comp', 'saved')),
   verdict text check (verdict in ('right', 'not_right')),
   undoes bigint references matching.recommendation_event (id),
-  level double precision,           -- alert_level only: score the alert line sits at
+  level double precision,           -- alert and alert_level rows: score the alert line sits at
   pin_group text check (pin_group in ('location', 'setup', 'function')),  -- pin rows only: a value pinned for one request
   pin_value text,
   weights jsonb,                    -- weights rows only: step per signal group; null = the model's own weights
   choices jsonb,                    -- choices rows only: what the recruiter prefers or only shows, per consideration; null = none
+  alert_no int,                     -- alert rows only: the number the recruiter sees ("Alert 2")
   sort text check (sort in ('recommended', 'newest', 'pay', 'recruiters', 'company', 'company_size')),  -- shown rows only: the order the list was in
   constraint recommendation_event_role_ck check (role_id is not null or kind in ('undo', 'pin', 'preferences', 'alert_level',
     'weights', 'choices', 'alert')),
   constraint recommendation_event_pin_ck check (kind <> 'pin' or (pin_group is not null and pin_value is not null)),
+  constraint recommendation_event_alert_ck check (kind <> 'alert' or (level is not null and alert_no is not null and alert_no >= 1
+    and (choices is null or jsonb_typeof(choices) = 'object'))),
   check (kind <> 'undo' or undoes is not null)
 );
 create index if not exists recommendation_event_recruiter_idx on matching.recommendation_event (recruiter_id, at);
@@ -45,6 +49,7 @@ alter table matching.recommendation_event add column if not exists pin_group tex
 alter table matching.recommendation_event add column if not exists pin_value text;
 alter table matching.recommendation_event add column if not exists weights jsonb;
 alter table matching.recommendation_event add column if not exists choices jsonb;
+alter table matching.recommendation_event add column if not exists alert_no int;
 alter table matching.recommendation_event add column if not exists sort text;
 alter table matching.recommendation_event drop constraint if exists recommendation_event_kind_check;
 alter table matching.recommendation_event add constraint recommendation_event_kind_check
@@ -70,6 +75,9 @@ alter table matching.recommendation_event add constraint recommendation_event_pi
 alter table matching.recommendation_event drop constraint if exists recommendation_event_pin_ck;
 alter table matching.recommendation_event add constraint recommendation_event_pin_ck
   check (kind <> 'pin' or (pin_group is not null and pin_value is not null)) not valid;
+alter table matching.recommendation_event drop constraint if exists recommendation_event_alert_ck;
+alter table matching.recommendation_event add constraint recommendation_event_alert_ck
+  check (kind <> 'alert' or (level is not null and alert_no is not null and alert_no >= 1 and (choices is null or jsonb_typeof(choices) = 'object'))) not valid;
 alter table matching.recommendation_event drop constraint if exists recommendation_event_sort_check;
 alter table matching.recommendation_event add constraint recommendation_event_sort_check
   check (sort in ('recommended', 'newest', 'pay', 'recruiters', 'company', 'company_size')) not valid;

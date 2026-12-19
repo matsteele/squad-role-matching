@@ -2,7 +2,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import Box from '@mui/material/Box';
 import Skeleton from '@mui/material/Skeleton';
-import { INK, LEVEL_GUTTER, LEVEL_LABEL, LevelHandle, type LevelProps } from './LevelLine';
+import { INK, LEVEL_GUTTER, SET_LINE, LevelHandle, SetBells, bellPlaces, type LevelProps } from './LevelLine';
 import RangeControl from './RangeControl';
 import type { Range } from './range';
 import { layoutDots } from './dotLayout';
@@ -24,8 +24,6 @@ export interface LineDot extends LineRole {
   order: number | null;
   passed: boolean;
   starred: boolean;
-  /** Pins are set and this role misses one (or lists nothing for it): drawn as an outline. */
-  missesPin?: boolean;
 }
 
 const PRI = '#6B3BF5';
@@ -238,14 +236,13 @@ export default function MatchLine({
 
   // The level line and its label.
   const posMin = A1 - 15, posMax = len - A0 + 15;
-  const levelAtD = level ? layout.levelD(level.score) : 0;
+  const draft = level?.draft ?? null;
+  const levelAtD = draft ? layout.levelD(draft.score) : 0;
   const lineD = dragPos ?? levelAtD;
-  // The words are on the line only on the horizontal chart; beside the cards they stand above the chart.
-  let label: { x: number; y: number; anchor: 'start' | 'end' } | null = null;
-  if (level && !vertical) {
-    const hx = width - lineD; // y 31: under the axis name at the left, above the circles
-    label = hx - 28 - 152 > 0 ? { x: hx - 24, y: 31, anchor: 'end' } : { x: hx + 24, y: 31, anchor: 'start' };
-  }
+  // Set alerts keep their line at the true level; their bells spread along the gutter and away from the draft's handle.
+  const setLines = level?.lines ?? [];
+  const setDs = setLines.map((l) => layout.levelD(l.score));
+  const setBells = bellPlaces(setDs, len, draft ? lineD : null);
   const lx = vertical ? 0 : width - lineD;
 
   // Popularity: nothing until the recruiter is on a card's Popularity fact, then that role only.
@@ -322,12 +319,27 @@ export default function MatchLine({
           ))}
           {level && (
             <g aria-hidden="true" style={{ pointerEvents: 'none' }}>
-              <g className={dragPos !== null ? 'lvl drag' : 'lvl'} style={{ transform: vertical ? `translate(0px, ${lineD}px)` : `translate(${lx}px, 0px)` }}>
-                {vertical
-                  ? <line x1={GUT / 2} x2={width} y1={0} y2={0} stroke={INK} strokeWidth={2} />
-                  : <line x1={0} x2={0} y1={TOP / 2} y2={lineY + 4} stroke={INK} strokeWidth={2} />}
-              </g>
-              {label && <text x={label.x} y={label.y} textAnchor={label.anchor} fontSize={font} fontWeight={600} fill={INK} stroke="#fff" strokeWidth={3} paintOrder="stroke">{LEVEL_LABEL}</text>}
+              {setLines.map((l, i) => {
+                const d = setDs[i], b = setBells[i];
+                return vertical ? (
+                  <g key={l.id}>
+                    <line x1={GUT} x2={width} y1={d} y2={d} stroke={SET_LINE} strokeWidth={1} />
+                    {Math.abs(b - d) > 1 && <line x1={GUT} x2={GUT - 10} y1={d} y2={b} stroke={SET_LINE} strokeWidth={1} />}
+                  </g>
+                ) : (
+                  <g key={l.id}>
+                    <line x1={width - d} x2={width - d} y1={TOP} y2={lineY + 4} stroke={SET_LINE} strokeWidth={1} />
+                    {Math.abs(b - d) > 1 && <line x1={width - d} x2={width - b} y1={TOP} y2={TOP - 10} stroke={SET_LINE} strokeWidth={1} />}
+                  </g>
+                );
+              })}
+              {draft && (
+                <g className={dragPos !== null ? 'lvl drag' : 'lvl'} style={{ transform: vertical ? `translate(0px, ${lineD}px)` : `translate(${lx}px, 0px)` }}>
+                  {vertical
+                    ? <line x1={GUT / 2} x2={width} y1={0} y2={0} stroke={INK} strokeWidth={2} strokeDasharray="6 4" />
+                    : <line x1={0} x2={0} y1={TOP / 2} y2={lineY + 4} stroke={INK} strokeWidth={2} strokeDasharray="6 4" />}
+                </g>
+              )}
             </g>
           )}
           {popMarks}
@@ -337,15 +349,14 @@ export default function MatchLine({
             const px = at?.x ?? base.x;
             const c = at?.y ?? base.y;
             if (p.kind === 'dot') {
-              const name = p.missesPin ? `${p.title} (misses a pin)` : p.title;
-              const tipHere = { x: px, y: c - p.d / 2 - 6, lines: [`${p.place}. ${name}`, p.company, ...(desc(p.roleId) ? [desc(p.roleId)] : [])], note: popNote(p.roleId), id: p.roleId };
+              const tipHere = { x: px, y: c - p.d / 2 - 6, lines: [`${p.place}. ${p.title}`, p.company, ...(desc(p.roleId) ? [desc(p.roleId)] : [])], note: popNote(p.roleId), id: p.roleId };
               return (
                 <g key={p.roleId} style={{ cursor: 'pointer' }} pointerEvents="all"
                   onPointerDown={(e) => { pointer.current = e.pointerType; }}
                   onMouseEnter={() => setTip(tipHere)} onMouseLeave={() => setTip((t) => (t?.id === p.roleId ? null : t))}
                   onClick={() => { if (pointer.current === 'touch' && tapped.current !== p.roleId) { tapped.current = p.roleId; setTip(tipHere); return; } tapped.current = null; onSelect(p.roleId); }}>
                   <circle cx={px} cy={c} r={layout.hitR.get(p.roleId) ?? p.d / 2} fill="transparent" />
-                  <circle cx={px} cy={c} r={p.missesPin ? p.d / 2 - 0.75 : p.d / 2} fill={p.missesPin ? '#fff' : GREY} stroke={p.missesPin ? GREY : '#fff'} strokeWidth={p.missesPin ? 1.5 : 1} paintOrder="stroke" />
+                  <circle cx={px} cy={c} r={p.d / 2} fill={GREY} stroke="#fff" strokeWidth={1} paintOrder="stroke" />
                 </g>
               );
             }
@@ -354,25 +365,25 @@ export default function MatchLine({
               return (
                 <g key={p.roleId} pointerEvents="all" onMouseEnter={() => setTip({ x: px, y: c - p.d / 2 - 6, lines: [`${p.title} (not for you)`] })} onMouseLeave={() => setTip(null)}>
                   <circle cx={px} cy={c} r={p.d / 2 - 1} fill="#fff" stroke={GREY} strokeWidth={1.5} />
-                  {/* A short strike keeps "not for you" apart from "misses a pin". */}
+                  {/* A short strike keeps "not for you" apart from "misses a filter". */}
                   <line x1={px - k} y1={c + k} x2={px + k} y2={c - k} stroke={GREY} strokeWidth={1.5} strokeLinecap="round" />
                 </g>
               );
             }
             const on = highlight.has(p.roleId);
             const showNum = p.d >= 16;
-            const show = () => setTip({ x: px, y: c - p.d / 2 - 6, id: p.roleId, lines: [`${p.place}. ${p.title}`, p.company, ...(p.location ? [p.location] : []), ...(p.missesPin ? ['Misses a pin'] : []), ...(desc(p.roleId) ? [desc(p.roleId)] : [])], note: popNote(p.roleId) });
+            const show = () => setTip({ x: px, y: c - p.d / 2 - 6, id: p.roleId, lines: [`${p.place}. ${p.title}`, p.company, ...(p.location ? [p.location] : []), ...(desc(p.roleId) ? [desc(p.roleId)] : [])], note: popNote(p.roleId) });
             return (
               <g
-                key={p.roleId} role="button" tabIndex={0} pointerEvents="all" aria-label={`Number ${p.order}: ${p.title} at ${p.company}${p.starred ? ', bookmarked' : ''}${p.missesPin ? ', misses a pin' : ''}. ${desc(p.roleId) ? `${desc(p.roleId)}. ` : ''}${popLabel(p.roleId)} Go to this role.`}
+                key={p.roleId} role="button" tabIndex={0} pointerEvents="all" aria-label={`Number ${p.order}: ${p.title} at ${p.company}${p.starred ? ', bookmarked' : ''}. ${desc(p.roleId) ? `${desc(p.roleId)}. ` : ''}${popLabel(p.roleId)} Go to this role.`}
                 style={{ cursor: 'pointer', outline: 'none' }}
                 onMouseEnter={show} onMouseLeave={() => setTip(null)} onFocus={show} onBlur={() => setTip(null)}
                 onClick={() => onSelect(p.roleId)}
                 onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onSelect(p.roleId); } }}
               >
                 {(on || viewing?.has(p.roleId)) && <circle cx={px} cy={c} r={p.d / 2 + 3} fill="none" stroke={PRI_D} strokeWidth={on ? 2 : 1.5} strokeOpacity={on ? 1 : 0.5} />}
-                <circle cx={px} cy={c} r={p.missesPin ? p.d / 2 - 0.75 : p.d / 2} fill={p.missesPin ? '#fff' : PRI} stroke={p.missesPin ? PRI : 'none'} strokeWidth={1.5} />
-                {showNum && <text x={px} y={c + 4} textAnchor="middle" fontSize={p.d >= 20 ? 12 : 10} fontWeight={600} fill={p.missesPin ? PRI_D : '#fff'}>{p.order}</text>}
+                <circle cx={px} cy={c} r={p.d / 2} fill={PRI} />
+                {showNum && <text x={px} y={c + 4} textAnchor="middle" fontSize={p.d >= 20 ? 12 : 10} fontWeight={600} fill="#fff">{p.order}</text>}
                 {p.starred && (
                   <g transform={`translate(${px + p.d / 2 - 1},${c - p.d / 2 + 1})`}>
                     <path d="M0,-7 L1.8,-2.4 6.7,-2.2 2.9,0.9 4.1,5.7 0,3 -4.1,5.7 -2.9,0.9 -6.7,-2.2 -1.8,-2.4Z" fill={GOLD} stroke={GOLD_EDGE} strokeWidth={1} strokeLinejoin="round" />
@@ -431,9 +442,12 @@ export default function MatchLine({
             onChange={range.onChange} dragging={winDrag} setDragging={setWinDrag}
           />
         )}
-        {level && (
+        {level && setLines.length > 0 && (
+          <SetBells lines={setLines} bells={setBells} vertical={vertical} width={width} len={len} onEdit={level.onEdit} onRemove={level.onRemove} onNew={level.onNew} />
+        )}
+        {draft && (
           <LevelHandle
-            level={level} vertical={vertical} width={width} len={len} lineD={lineD} posMin={posMin} posMax={posMax}
+            draft={draft} vertical={vertical} width={width} len={len} lineD={lineD} posMin={posMin} posMax={posMax}
             alongs={placed.map((p) => p.along)} scores={placed.map((p) => p.score)} dragging={dragPos !== null} setDrag={setDragPos}
           />
         )}

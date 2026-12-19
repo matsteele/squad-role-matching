@@ -7,7 +7,7 @@
 -- good_match: the role card's star (undo = remove). save: the same signal, stored by an earlier control.
 -- alert_level: the recruiter's chosen alert line (`level`, a score; null = back to the suggested level). No role. Latest row wins.
 -- weights: the recruiter's own multipliers per signal group (`weights`, jsonb like {"skills":"more"}; null = the model's own weights). No role. Latest row wins.
--- sort: shown rows only, the order the list was in; `position` is then the place in that order; null = a row from before sorting existed, always the recommended order.
+-- sort: shown rows only, the order the list was in; `position` is then the place in that order; null = a row from before sorting existed, always the recommended order. 'company' is an older sort (Company A to Z), kept for older rows; the list now offers 'company_size'.
 -- On every other kind `position` is the place in the recommendations.
 create schema if not exists matching;
 create table if not exists matching.recommendation_event (
@@ -30,7 +30,7 @@ create table if not exists matching.recommendation_event (
   pin_value text,
   weights jsonb,                    -- weights rows only: step per signal group; null = the model's own weights
   choices jsonb,                    -- choices rows only: what the recruiter prefers or only shows, per consideration; null = none
-  sort text check (sort in ('recommended', 'newest', 'pay', 'recruiters', 'company')),  -- shown rows only: the order the list was in
+  sort text check (sort in ('recommended', 'newest', 'pay', 'recruiters', 'company', 'company_size')),  -- shown rows only: the order the list was in
   constraint recommendation_event_role_ck check (role_id is not null or kind in ('undo', 'pin', 'preferences', 'alert_level',
     'weights', 'choices', 'alert')),
   constraint recommendation_event_pin_ck check (kind <> 'pin' or (pin_group is not null and pin_value is not null)),
@@ -72,4 +72,4 @@ alter table matching.recommendation_event add constraint recommendation_event_pi
   check (kind <> 'pin' or (pin_group is not null and pin_value is not null)) not valid;
 alter table matching.recommendation_event drop constraint if exists recommendation_event_sort_check;
 alter table matching.recommendation_event add constraint recommendation_event_sort_check
-  check (sort in ('recommended', 'newest', 'pay', 'recruiters', 'company')) not valid;
+  check (sort in ('recommended', 'newest', 'pay', 'recruiters', 'company', 'company_size')) not valid;

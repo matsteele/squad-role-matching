@@ -51,6 +51,8 @@ export interface RoleCard {
   roleId: string;
   title: string;
   company: string;
+  /** Role.companyId. */
+  companyId: string | null;
   /** Role.comp free text. */
   compText: string | null;
   /** Role.maxCompensation parsed to a number, USD. */

@@ -64,7 +64,7 @@ interface Row {
   asOf: string | null; reason: string | null; factGroup: string | null; verdict: string | null; undoes: number | null; level: number | null;
   pinGroup: (typeof PIN_GROUPS)[number] | null; pinValue: string | null;
   weights: SignalWeights | null; choices: Choices | null;
-  sort: (typeof SORT_KEYS)[number] | null;
+  sort: (typeof SORT_KEYS)[number] | 'company' | null;
 }
 
 function parseOne(b: Record<string, unknown>, kind: (typeof KINDS)[number], listId: string): Row {
@@ -75,7 +75,7 @@ function parseOne(b: Record<string, unknown>, kind: (typeof KINDS)[number], list
     if (typeof b.asOf !== 'string' || !/^\d{4}-\d{2}-\d{2}/.test(b.asOf)) throw new Bad('Invalid asOf');
     row.asOf = b.asOf.slice(0, 10);
   }
-  if (kind === 'shown' && b.sort !== undefined && b.sort !== null) row.sort = oneOf(b.sort, SORT_KEYS, 'sort');
+  if (kind === 'shown' && b.sort !== undefined && b.sort !== null) row.sort = oneOf(b.sort, [...SORT_KEYS, 'company'] as const, 'sort');
   if (kind === 'alert_level') {
     if (b.level !== null && (typeof b.level !== 'number' || !Number.isFinite(b.level))) throw new Bad('Invalid level');
     row.level = b.level as number | null;

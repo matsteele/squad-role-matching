@@ -72,7 +72,7 @@ function Chips({ chips }: { chips: NonNullable<Fit['chips']> }) {
 }
 
 export default function RoleRow({
-  role, order, flash, onHover, historyRoles, prefsStated, fb, choices, placeNote,
+  role, order, flash, onHover, historyRoles, prefsStated, fb, choices, placeNote, sizeNote,
 }: {
   role: RankedRole;
   /** Number shown on the card: position among roles not passed. */
@@ -87,6 +87,8 @@ export default function RoleRow({
   choices?: Choices;
   /** Set when the list is not in the recommended order: where the role sits in the recommendations. */
   placeNote?: string;
+  /** Set only on the Company size sort: "about 40 people*" (an invented example number). */
+  sizeNote?: string;
 }) {
   const [busy, setBusy] = useState(false);
   const run = async (f: () => Promise<unknown>) => {
@@ -164,6 +166,7 @@ export default function RoleRow({
             </Box>
           </Box>
           <Box component="p" sx={{ m: 0, color: INK2, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{role.company}{pay ? ` · ${pay}` : ''}</Box>
+          {sizeNote && <Box component="p" sx={{ m: 0, fontSize: 13, color: INK2 }}>{sizeNote}</Box>}
           {placeNote && <Box component="p" sx={{ m: 0, fontSize: 12, fontWeight: 600, color: INK2 }}>{placeNote}</Box>}
           <Box sx={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', columnGap: 1, rowGap: '2px', mt: '2px', minWidth: 0 }}>
             <Box component="span" sx={{ fontWeight: 600, minWidth: 0, maxWidth: '100%', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{role.location ?? 'Location not listed'}</Box>

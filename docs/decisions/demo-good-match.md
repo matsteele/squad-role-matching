@@ -38,7 +38,7 @@ The bookmarked role is never evidence for itself. If the closest role is one the
 
 At rank time the route reads the recruiter's current bookmarks (undone ones removed). The hybrid ranker asks the shared feature context for a per-recruiter overlay: that recruiter's history plus the bookmarked roles, and a semantic index rebuilt for that one recruiter from the same role vectors. Nothing shared is changed or cached.
 
-The list moves when the recruiter presses "Re-rank with my bookmarks". A pin or settings change also re-ranks with the stored bookmarks, so after one the button has nothing new to apply and stays disabled until a bookmark is added or removed.
+The list moves when the recruiter presses "Re-rank using these roles as indicative". A pin or settings change also re-ranks with the stored bookmarks, so after one the button has nothing new to apply and stays disabled until a bookmark is added or removed.
 
 ## Untested
 

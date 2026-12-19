@@ -31,7 +31,7 @@ export interface RecommendedState {
   token: number;
   /** One line saying what the last update did. */
   notice: string | null;
-  /** What the last re-rank from "Re-rank with my bookmarks" changed; shown under the bookmarks only. */
+  /** What the last re-rank from "Re-rank using these roles as indicative" changed; shown under the bookmarks only. */
   bookmarkNotice?: string | null;
 }
 

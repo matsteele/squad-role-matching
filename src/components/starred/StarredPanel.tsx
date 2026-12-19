@@ -76,11 +76,11 @@ export default function StarredPanel({ roles, onRemove, onGoTo, onRerank, canRer
         <Box
           component="button" type="button" disabled={!canRerank} onClick={onRerank}
           sx={{
-            font: 'inherit', fontSize: 13, fontWeight: 600, width: '100%', minHeight: 40, px: 0.5, py: 0.5, mt: 1.5, borderRadius: '999px', border: `1px solid ${EDGE}`, bgcolor: '#fff', color: INK, cursor: 'pointer',
+            font: 'inherit', fontWeight: 600, lineHeight: '18px', width: '100%', minHeight: 40, px: 1.5, py: 1, mt: 1.5, borderRadius: '999px', border: `1px solid ${EDGE}`, bgcolor: '#fff', color: INK, cursor: 'pointer',
             '&:hover': { bgcolor: '#F6F4FC' }, '&:focus-visible': { outline: `2px solid ${PRI}`, outlineOffset: 2 }, '&:disabled': { opacity: 0.5, cursor: 'default', bgcolor: '#fff' },
           }}
-        >Re-rank with my bookmarks</Box>
-        <Box component="p" sx={{ m: 0, mt: 1, fontSize: 13, color: INK2 }}>Uses your bookmarks as part of your history. The model itself is not retrained.</Box>
+        >Re-rank using these roles as indicative</Box>
+        <Box component="p" sx={{ m: 0, mt: 1, fontSize: 13, color: INK2 }}>Treats them as examples of roles you would pick. The model itself is not retrained.</Box>
         <Box role="status" sx={{ fontSize: 13, color: INK, mt: notice ? 1 : 0 }}>{notice}</Box>
       </Box>
       {onClose && <Box component="button" type="button" onClick={onClose} sx={{ font: 'inherit', fontWeight: 600, height: 40, px: 2, mt: 1.5, borderRadius: '999px', border: `1px solid ${EDGE}`, bgcolor: '#fff', color: INK, cursor: 'pointer', '&:hover': { bgcolor: '#F6F4FC' }, '&:focus-visible': { outline: `2px solid ${PRI}`, outlineOffset: 2 } }}>Close</Box>}

@@ -101,6 +101,10 @@ export function useFeedback(
   // One list id per recruiter + list contents.
   const key = list ? `${recruiterId}|${list.ranker}|${list.asOf}|${list.roles.map((r) => r.roleId).join(',')}` : null;
   if (recruiterId && key && listId.current?.key !== key) listId.current = { recruiterId, key, id: crypto.randomUUID() };
+  // What this render's `send` writes to, and who is on screen when its answer arrives: a save that ends after a switch must not show on the next recruiter.
+  const ownList = listId.current;
+  const onScreen = useRef(recruiterId);
+  onScreen.current = recruiterId;
 
   const ranker = list?.ranker;
   const asOf = list?.asOf;
@@ -121,23 +125,25 @@ export function useFeedback(
   }, [recruiterId, ranker, asOf, key]);
 
   const send = useCallback(async (input: FeedbackInput): Promise<FeedbackEvent | null> => {
-    if (!recruiterId || !listId.current) return null;
+    if (!recruiterId || !ownList) return null;
     try {
-      const { id } = await post({ ...input, recruiterId, listId: listId.current.id, ranker: list?.ranker, asOf: list?.asOf });
+      const { id } = await post({ ...input, recruiterId, listId: ownList.id, ranker: list?.ranker, asOf: list?.asOf });
       const ev: FeedbackEvent = {
-        id, at: new Date().toISOString(), listId: listId.current.id, roleId: input.roleId ?? null, kind: input.kind,
+        id, at: new Date().toISOString(), listId: ownList.id, roleId: input.roleId ?? null, kind: input.kind,
         position: input.position ?? null, reason: input.reason ?? null, factGroup: input.factGroup ?? null, verdict: input.verdict ?? null, level: input.level ?? null,
         ...(input.kind === 'weights' ? { weights: input.weights ?? null } : {}),
         ...(input.kind === 'pin' ? { pinGroup: input.pinGroup ?? null, pinValue: input.pinValue ?? null } : {}),
       };
-      setEvents((es) => [...es, ev]);
-      setError(null);
+      if (onScreen.current === recruiterId) {
+        setEvents((es) => (es.some((e) => e.id === id) ? es : [...es, ev]));
+        setError(null);
+      }
       return ev;
     } catch (e) {
-      setError(e instanceof Error ? e.message : 'Could not save');
+      if (onScreen.current === recruiterId) setError(e instanceof Error ? e.message : 'Could not save');
       return null;
     }
-  }, [recruiterId, list?.ranker, list?.asOf]);
+  }, [recruiterId, ownList, list?.ranker, list?.asOf]);
 
   const undo = useCallback(async (eventId: number): Promise<boolean> => {
     if (!recruiterId || !listId.current) return false;
@@ -147,7 +153,7 @@ export function useFeedback(
       setError(null);
       return true;
     } catch (e) {
-      setError(e instanceof Error ? e.message : 'Could not undo');
+      if (onScreen.current === recruiterId) setError(e instanceof Error ? e.message : 'Could not undo');
       return false;
     }
   }, [recruiterId]);

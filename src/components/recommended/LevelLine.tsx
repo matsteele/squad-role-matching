@@ -4,7 +4,7 @@ import Box from '@mui/material/Box';
 import Button from '@mui/material/Button';
 
 export const INK = '#161A22';
-/** Width of the gutter that holds the handle: to the right of the rail, or above the line under 1000px. */
+/** Width of the gutter that holds the handle: to the left of the rail, or above the line under 1000px. */
 export const LEVEL_GUTTER = 40;
 export const LEVEL_LABEL = 'Alert me above this line';
 
@@ -37,24 +37,22 @@ export function BellIcon({ size = 14, color = INK }: { size?: number; color?: st
   );
 }
 
-/** The words under the rail: what the line does, how many roles are above it, how often, and the way back. */
+/** The words above the chart: what the line does, how many roles are above it, how often, and the way back. Its height holds while the line is dragged. */
 export function LevelText({ level }: { level: LevelProps }) {
   return (
-    <Box sx={{ mt: 1, fontSize: 12, lineHeight: 1.4, color: '#4E5665' }}>
+    <Box sx={{ mb: 0.5, fontSize: 12, lineHeight: 1.4, color: '#4E5665' }}>
       <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.75, fontWeight: 600, color: INK }}>
         <BellIcon />
         {LEVEL_LABEL}
       </Box>
       <Box component="p" sx={{ m: 0, mt: 0.25 }}>{level.aboveText}</Box>
-      <Box component="p" sx={{ m: 0 }}>{level.rateText}</Box>
-      {!level.suggested && (
-        <Button
-          size="small" onClick={level.onReset}
-          sx={{ mt: 0.25, ml: -0.75, px: 0.75, py: 0.25, minHeight: 28, minWidth: 0, fontSize: 12, textTransform: 'none', color: '#5025D0', '&:hover': { bgcolor: '#F1ECFE' } }}
-        >
-          Use the suggested level
-        </Button>
-      )}
+      <Box component="p" sx={{ m: 0, minHeight: '2.8em' }}>{level.rateText}</Box>
+      <Button
+        size="small" onClick={level.onReset}
+        sx={{ mt: 0.25, ml: -0.75, px: 0.75, py: 0.25, minHeight: 28, minWidth: 0, fontSize: 12, textTransform: 'none', color: '#5025D0', '&:hover': { bgcolor: '#F1ECFE' }, visibility: level.suggested ? 'hidden' : 'visible' }}
+      >
+        Use the suggested level
+      </Button>
     </Box>
   );
 }
@@ -176,7 +174,7 @@ export function LevelHandle({
       onKeyDown={onKeyDown} onBlur={flush}
       sx={{
         position: 'absolute', left: 0, top: 0, width: LEVEL_GUTTER, height: LEVEL_GUTTER, zIndex: 2,
-        transform: vertical ? `translate(${width - LEVEL_GUTTER}px, ${lineD - LEVEL_GUTTER / 2}px)` : `translate(${width - lineD - LEVEL_GUTTER / 2}px, 0px)`,
+        transform: vertical ? `translate(0px, ${lineD - LEVEL_GUTTER / 2}px)` : `translate(${width - lineD - LEVEL_GUTTER / 2}px, 0px)`,
         transition: dragging ? 'none' : 'transform 150ms ease-out',
         '@media (prefers-reduced-motion: reduce)': { transition: 'none' },
         touchAction: 'none', cursor: vertical ? 'ns-resize' : 'ew-resize', outline: 'none', userSelect: 'none',

@@ -15,21 +15,12 @@ import {
 import { locationMatch } from './features/location';
 import type { RoleInfo } from './features/roles';
 import type { Pin, PinGroup } from './types';
+import { CITY_ALIASES } from './cities';
+
+export { CITY_ALIASES };
 
 export const PIN_GROUPS: PinGroup[] = ['location', 'setup', 'function'];
 export const SETUPS = ['Remote', 'Hybrid', 'In-person'] as const;
-
-/** City label -> whole-word terms looked for in Role.requiredLocation. Checked by hand against the open roles' location text. */
-export const CITY_ALIASES: Record<string, string[]> = {
-  'New York': ['new york', 'new york city', 'nyc', 'ny'],
-  'San Francisco': ['san francisco', 'sf', 'sf bay area', 'bay area'],
-  Boston: ['boston'],
-  Madrid: ['madrid'],
-  London: ['london'],
-  Singapore: ['singapore'],
-  Seattle: ['seattle'],
-  Paris: ['paris'],
-};
 
 /** Broad regions offered besides cities (labels of LOCATION_RULES entries). */
 export const REGION_WORDS = ['USA', 'Canada', 'Europe', 'Latam', 'Asia', 'MENA', 'Australia', 'Argentina'];

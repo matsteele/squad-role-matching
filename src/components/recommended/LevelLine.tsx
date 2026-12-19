@@ -75,6 +75,13 @@ function useExclusive(owner: string, open: boolean, close: () => void) {
     return () => window.removeEventListener(POPUP_EVENT, on);
   }, [owner]);
   useEffect(() => { if (open) announce(owner); }, [open, owner]);
+  // Escape closes an open popup wherever focus is: a popup opened by the pointer never took it.
+  useEffect(() => {
+    if (!open) return;
+    const on = (e: KeyboardEvent) => { if (e.key === 'Escape') closeRef.current(); };
+    document.addEventListener('keydown', on);
+    return () => document.removeEventListener('keydown', on);
+  }, [open]);
 }
 
 /**

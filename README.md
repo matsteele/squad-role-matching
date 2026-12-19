@@ -46,7 +46,7 @@ With a key, setup sends the text of 537 roles (title, company, skills, requireme
    - **Weight factors** ("+ Add a weight factor") add weight to roles that match, such as a location or a minimum pay. Nothing is hidden.
    - **"Bookmark"** a role, then press "Re-rank using these roles as indicative" to treat bookmarks as examples of roles this recruiter would pick.
    - **"Not for me"** opens a short popup that asks why. The answer is stored and not used for ranking.
-   - **Sort by** reorders the list without changing any score. **Company size\* uses invented example numbers**, because Squad's data has no company size. They are not the companies' real sizes, and nothing else reads them.
+   - **Sort by** reorders the list without changing any score, and the chart follows the sort. **Company size\* uses invented example numbers**, because Squad's data has no company size. They are not the companies' real sizes, and nothing else reads them.
    - **The alert line** on the chart sets which roles would alert this recruiter. The bell shows the alerts they would have had from 8 February to 9 March 2026, with the score on 10 March. Nothing is sent.
    - **"Matching Model Settings"** sets how much each signal counts, with a reset to the model's own weights. Its second part, "How it performs", shows the test results for the model as it ships. They do not cover a recruiter's own settings.
 

@@ -1,34 +1,47 @@
 # demo-alerts: a bell that replays which roles would have raised an alert
 
-State: chosen, untested. Decider: Mat Steele. Raised 18 Dec 2026.
+State: chosen, untested. Decider: Mat Steele. Raised 18 Dec 2026, revised 18 Dec 2026 (several alerts, drafted then set).
 
 ## Context
 
-A recruiter cannot watch the list all day. The question was whether the screen can show, without sending anything, how often a chosen line on the score scale would have interrupted them.
+A recruiter cannot watch the list all day. The question was whether the screen can show, without sending anything, how often a chosen line on the score scale would have interrupted them, and let them keep more than one such line.
 
 ## What an alert is
 
-An open role on the recruiter's list, posted from 8 Feb to 9 Mar (the 30 days before the demo's "now", 10 March), whose score is above the recruiter's line. When pins are set, the role must also meet them. Nothing is sent: the bell replays what would have happened.
+An open role on the recruiter's list, posted from 8 Feb to 9 Mar (the 30 days before the demo's "now", 10 March), whose score is above the alert's line. When the alert has pins, the role must also meet them. Nothing is sent: the bell replays what would have happened.
 
-## The level
+## Draft, then set
 
-The level is a score on the ranker's own scale. It is never shown as a number or a percentage. Until the recruiter sets one, the suggested level applies: walk the list from the highest score down, keep the longest top whose alerts never pass 3 in any rolling 7 days, and cut between two different scores, midway. If the whole list fits, the line goes below the lowest score. If not even the first score fits, it goes above the highest.
+The line on the chart is a draft: dashed, with an outlined bell handle. Nothing is stored while it is dragged. The words above the chart say how many open roles are above it and about how often it would fire, and "Set alert" stores it. With no alert set a draft always sits at the suggested level. With some set there is none until "New alert".
 
-The chosen level is stored as an `alert_level` row in `matching.recommendation_event`; the latest row wins. A null level means "back to the suggested level". The ranker, training and the eval never read it.
+A set alert is a thin quiet line with a small filled bell in the gutter. Its bell offers Edit and Remove. Edit turns it back into a draft at its level with Save and Cancel. Bells of alerts with close levels are spread along the gutter and away from the draft's handle; each line stays at its true level.
+
+The level is a score on the ranker's own scale. It is never shown as a number or a percentage. The suggested level: walk the list from the highest score down, keep the longest top whose alerts never pass 3 in any rolling 7 days, cut between two different scores, midway.
+
+## Each alert keeps its own settings
+
+An alert keeps the level, the pins and the signal weights it was set with, and is always evaluated with those, whatever the recruiter's current ones are. Pins change both who qualifies and the scores, and an Off signal cannot be recovered from adjusted scores in the browser, so the server evaluates: `GET /api/alerts` ranks the list once per distinct pins and weights, by the same function `/api/rank` uses, with the recruiter's current bookmarks. The line is drawn only when its pins and weights equal the ones the shown ranking used. "Use these settings" sets the recruiter's pins and weights to an alert's, with one re-rank. Changing pins or weights, or the recruiter, ends an edit.
+
+The bell's window lists the alerts, then the replay: each role once, naming every alert that fired for it. The bell's count and the New tags come only from set alerts; a role that fits two alerts counts once.
+
+## Storage
+
+Kind `alert` in `matching.recommendation_event`: `level`, `choices` (jsonb; the pins read as Prefer while pins are live), `weights`, and `alert_no` given by the server (the highest ever for the recruiter plus one; an edit keeps its number). Saving an edit is one request with `replaces`, and the route writes the undo row and the new row in one transaction. Remove is an undo. Older `alert_level` rows are no longer written. The latest one, if not undone and with a level, counts as alert 1 with the pins and weights that were live when it was stored (worked out by row id). The ranker, training and the eval never read any of it.
 
 ## Options considered
 
-- A fixed number of alerts a week: simple, but says nothing about how the roles score, and moves with the posting rate.
-- A level the recruiter sets as a score: chosen. It keeps the ranker's own scale and the cap on interruptions is a default, not a limit.
+- One level per recruiter, stored the moment the line is dragged: simplest, but a drag changes what is stored, and one line cannot say "strict for in-person, loose for the rest".
+- Evaluate every alert in the browser from the shown scores: cheap, but wrong once pins or an Off signal differ from the alert's.
+- Drafted then set alerts, each with its own settings, evaluated on the server: chosen.
 - A percentage or a number on screen: left out. The score is not a probability and would read as one.
 
 ## Limits
 
-Scores are those of 10 March for every role, not the score on the day it was posted. A role that scored low then and high now would have raised an alert it never would have. The recruiter is told this in the window.
+Scores are those of 10 March for every role, not the score on the day it was posted. A role that scored low then and high now would have raised an alert it never would have. The recruiter is told this in the window. Alerts are ranked again by the server each time the list is.
 
 ## Untested
 
-We have not shown that these alerts are the ones a recruiter would want, or that the suggested level is a good default. Nothing here claims the ranking improves from the level.
+We have not shown that these alerts are the ones a recruiter would want, or that the suggested level is a good default. Nothing here claims the ranking improves from an alert.
 
 ## What would test it
 

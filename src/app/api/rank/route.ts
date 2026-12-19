@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server';
-import { AS_OF, AS_OF_ISO } from '@/app/_data/config';
+import { AS_OF_ISO } from '@/app/_data/config';
 import { DEFAULT_RANKER, getRanker } from '@/app/_data/rankers';
 import { rankWith } from '@/app/_data/rank';
 import { getRecruiter } from '@/app/_data/recruiters';

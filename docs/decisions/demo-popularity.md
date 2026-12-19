@@ -23,7 +23,7 @@ We tried two lines (fit and with popularity). At 232px the stacks already use th
 
 ## One scale
 
-Dots and rings share one linear scale whose ends are the highest and lowest of score and fit, so a ring is never off the axis. Roles under the axis break keep their own zone and their ring sits in it. The break is drawn only when the weakest roles would otherwise squeeze the rest at the height available (on the 192 recruiters in the data: 70 at 320px, 27 at 440px, 7 at 640px, 0 at 900px).
+Dots and rings share one linear scale whose ends are the highest and lowest of score and fit, so a ring is never off the axis. Roles under the axis break keep their own zone and their ring sits in it. The break is drawn only when the weakest roles would otherwise squeeze the rest at the height available. That is decided with the ten strongest roles numbered, as the page first draws the chart, never from the window: a scale that changed with the window made a dragged handle jump. A drag also keeps the positions it started with.
 
 ## Places moved is a description
 

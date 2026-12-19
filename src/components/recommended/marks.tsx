@@ -100,21 +100,21 @@ export function fitOf(role: RankedRole, group: FitGroup, label: string, historyR
     if (lvl(stated.length > 0 || pinned.length > 0) === null) return none('You have not told Squad your preferences.');
     const noun = (n: number, one: string, many: string) => (n === 1 ? one : many);
     const parts: string[] = [];
-    if (pinned.length) parts.push(`Matches ${pinMet.length} of your ${pinned.length} ${noun(pinned.length, 'pin', 'pins')}.`);
+    if (pinned.length) parts.push(`Matches ${pinMet.length} of your ${pinned.length} ${noun(pinned.length, 'weight factor', 'weight factors')}.`);
     if (stated.length) parts.push(`Matches ${matched.filter((m) => stated.includes(m)).length} of your ${stated.length} stated ${noun(stated.length, 'preference', 'preferences')}.`);
     const shorts: string[] = [];
-    if (pinned.length) shorts.push(`${pinMet.length} of ${pinned.length} ${noun(pinned.length, 'pin', 'pins')}`);
+    if (pinned.length) shorts.push(`${pinMet.length} of ${pinned.length} ${noun(pinned.length, 'weight factor', 'weight factors')}`);
     if (stated.length) shorts.push(`${matched.filter((m) => stated.includes(m)).length} of ${stated.length} stated`);
     const fit = mk(
       lvl(true),
       shorts.join(', '),
       parts.join(' '),
       [
-        ...pinned.map((name) => ({ name: `Pinned: ${name}`, on: pinMet.includes(name) })),
+        ...pinned.map((name) => ({ name: `Weight factor: ${name}`, on: pinMet.includes(name) })),
         ...stated.map((name) => ({ name, on: matched.includes(name) })),
       ],
     );
-    // The question asks about stated preferences; a pin the recruiter just set needs no verdict.
+    // The question asks about stated preferences; a weight factor the recruiter just set needs no verdict.
     return stated.length === 0 ? { ...fit, stated: false } : fit;
   }
   // company

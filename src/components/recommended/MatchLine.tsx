@@ -2,7 +2,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import Box from '@mui/material/Box';
 import Skeleton from '@mui/material/Skeleton';
-import { INK, LEVEL_GUTTER, LEVEL_LABEL, LevelHandle, LevelText, type LevelProps } from './LevelLine';
+import { INK, LEVEL_GUTTER, LEVEL_LABEL, LevelHandle, type LevelProps } from './LevelLine';
 import RangeControl from './RangeControl';
 import type { Range } from './range';
 import { layoutDots } from './dotLayout';
@@ -112,6 +112,8 @@ export default function MatchLine({
   // With a level line the axis ends keep room for the line to sit just past the last dot, clear of the end texts.
   const A0 = vertical ? (level ? 42 : 30) : (level ? 30 : 16);
   const END = vertical ? 22 : 1;
+  // Vertical: the axis starts at the top of the plot, level with the first card, so the strong end keeps only room for a circle.
+  const A1 = vertical ? 16 : A0;
   // Vertical: a 14px strip for the popularity lane sits between the stacks and the bell gutter.
   const LANE_X = GUT + 7;
   const maxStack = vertical ? Math.max(40, width - DOT0 - LANE_X - 7) : width < 600 ? 120 : 110;
@@ -122,10 +124,10 @@ export default function MatchLine({
     if (!width || !len || dots.length === 0) return null;
     const fits = pop?.res.mode === 'on' ? new Map([...pop.res.roles].map(([id, r]) => [id, r.fit])) : undefined;
     const flatFit = pop?.res.mode === 'flat' ? pop.res.flatFit : null;
-    const r = layoutDots({ dots, fits, flatFit, len, A0, maxStack, dotD: DOT, scaleDots });
+    const r = layoutDots({ dots, fits, flatFit, len, A0, top: A1, maxStack, dotD: DOT, scaleDots });
     const placed: Placed[] = r.placed.map((q) => ({ ...q.dot, along: q.along, off: q.off, d: q.d, kind: q.kind }));
     return { placed, stack: r.stack, dOf: r.dOf, levelD: r.levelD, breakAt: r.breakAt, hitR: r.hitR, outIds: r.outIds, alongOf: r.alongOf };
-  }, [dots, scaleDots, width, len, maxStack, A0, pop?.res]);
+  }, [dots, scaleDots, width, len, maxStack, A0, A1, pop?.res]);
 
   const TOP = vertical ? 0 : level ? LEVEL_GUTTER : 18; // horizontal: the handle's gutter above the plot, or room for the axis name
   const lineY = (layout?.stack ?? 0) + BASE + 8 + TOP; // horizontal: distance from the top of the svg to the line
@@ -210,11 +212,12 @@ export default function MatchLine({
     : { x1: width - d0, x2: width - d1, y1: lineY, y2: lineY });
   const axisX = vertical ? AXIS_X : 0;
   const cross = (d: number) => (vertical ? { x: axisX, y: d } : { x: width - d, y: lineY });
-  const axisParts = layout.breakAt === null ? [seg(END, len - END)] : [seg(END, layout.breakAt - 3), seg(layout.breakAt + 3, len - END)];
+  const start = vertical ? 0 : END;
+  const axisParts = layout.breakAt === null ? [seg(start, len - END)] : [seg(start, layout.breakAt - 3), seg(layout.breakAt + 3, len - END)];
   const brk = layout.breakAt === null ? null : [cross(layout.breakAt - 3), cross(layout.breakAt + 3)];
 
   // The level line and its label.
-  const posMin = A0 - 15, posMax = len - A0 + 15;
+  const posMin = A1 - 15, posMax = len - A0 + 15;
   const levelAtD = level ? layout.levelD(level.score) : 0;
   const lineD = dragPos ?? levelAtD;
   // The words are on the line only on the horizontal chart; beside the cards they stand above the chart.
@@ -276,8 +279,13 @@ export default function MatchLine({
         '@media (prefers-reduced-motion: reduce)': { '& .win': { transition: 'none' }, '& .lvl': { transition: 'none' } },
       }}
     >
-      {rangeLine}
-      {level && <LevelText level={level} />}
+      {vertical ? (
+        // As tall as the "Sort by" row beside it, so the axis below starts where the first card does.
+        <Box sx={{ flex: 'none', height: 48, '@media (pointer: coarse)': { height: 56 }, display: 'flex', flexDirection: 'column', justifyContent: 'space-between', pb: 0.5, boxSizing: 'border-box' }}>
+          <Box>{rangeLine}</Box>
+          <Box component="p" sx={{ m: 0, fontSize: 12, textAlign: 'right', color: INK2 }}>Strength of match</Box>
+        </Box>
+      ) : rangeLine}
       <Box ref={ref} sx={vertical ? { position: 'relative', flex: 1, minHeight: 0 } : { position: 'relative' }}>
         <svg
           width={width} height={H} role="group"
@@ -336,7 +344,7 @@ export default function MatchLine({
             const show = () => setTip({ x: px, y: c - p.d / 2 - 6, id: p.roleId, lines: [`${p.place}. ${p.title}`, p.company, ...(p.location ? [p.location] : []), ...(p.missesPin ? ['Misses a pin'] : [])], note: popNote(p.roleId) });
             return (
               <g
-                key={p.roleId} role="button" tabIndex={0} pointerEvents="all" aria-label={`Number ${p.order}: ${p.title} at ${p.company}${p.starred ? ', starred' : ''}${p.missesPin ? ', misses a pin' : ''}. ${popLabel(p.roleId)} Go to this role.`}
+                key={p.roleId} role="button" tabIndex={0} pointerEvents="all" aria-label={`Number ${p.order}: ${p.title} at ${p.company}${p.starred ? ', bookmarked' : ''}${p.missesPin ? ', misses a pin' : ''}. ${popLabel(p.roleId)} Go to this role.`}
                 style={{ cursor: 'pointer', outline: 'none' }}
                 onMouseEnter={show} onMouseLeave={() => setTip(null)} onFocus={show} onBlur={() => setTip(null)}
                 onClick={() => onSelect(p.roleId)}
@@ -356,7 +364,6 @@ export default function MatchLine({
           })}
           {vertical ? (
             <>
-              <text x={width} y={14} fontSize={font} fill={INK2} textAnchor="end">Strength of match</text>
               <text x={width} y={H - 4} fontSize={font} fill={INK2} textAnchor="end">Weaker</text>
             </>
           ) : (
@@ -376,7 +383,7 @@ export default function MatchLine({
         )}
         {level && (
           <LevelHandle
-            level={level} vertical={vertical} width={width} lineD={lineD} posMin={posMin} posMax={posMax}
+            level={level} vertical={vertical} width={width} len={len} lineD={lineD} posMin={posMin} posMax={posMax}
             alongs={placed.map((p) => p.along)} scores={placed.map((p) => p.score)} dragging={dragPos !== null} setDrag={setDragPos}
           />
         )}

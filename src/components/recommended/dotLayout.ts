@@ -19,6 +19,8 @@ export interface LayoutIn<T extends LayoutDot> {
   len: number;
   /** Room kept at both ends of the axis. */
   A0: number;
+  /** Room at the strong end, when it differs from `A0`. */
+  top?: number;
   /** The widest a stack may grow away from the axis. */
   maxStack: number;
   /** Diameter of an unnumbered dot. */
@@ -89,7 +91,7 @@ const ZONE = 36;
 const BREAK = 16;
 
 export function layoutDots<T extends LayoutDot>(p: LayoutIn<T>) {
-  const { len, A0, maxStack, dotD } = p;
+  const { len, A0, maxStack, dotD, top = A0 } = p;
   const ordered = [...p.dots].sort((a, b) => b.score - a.score);
   const whole = [...(p.scaleDots ?? p.dots)].sort((a, b) => b.score - a.score);
   const scores = whole.map((d) => d.score);
@@ -109,7 +111,7 @@ export function layoutDots<T extends LayoutDot>(p: LayoutIn<T>) {
     /** Distance along the axis from the strong end, linear in the value; the weakest few have their own scale under the break. */
     const dOf = (s: number, zone = hasOut && s <= cutHi) => {
       if (zone) return zHi === zLo ? len - A0 - ZONE / 2 : len - A0 - ZONE + ((zHi - clamp(s, zLo, zHi)) / (zHi - zLo)) * ZONE;
-      return hi === lo ? (A0 + mainEnd) / 2 : A0 + ((hi - clamp(s, lo, hi)) / (hi - lo)) * (mainEnd - A0);
+      return hi === lo ? (top + mainEnd) / 2 : top + ((hi - clamp(s, lo, hi)) / (hi - lo)) * (mainEnd - top);
     };
     const { placed, squeezed, extent } = stackDots(
       ordered.map((dot) => ({ dot, along: dOf(dot.score, outIds.has(dot.roleId)), order: dot.order, passed: dot.passed })),
@@ -139,7 +141,7 @@ export function layoutDots<T extends LayoutDot>(p: LayoutIn<T>) {
   const mainLo = scores[best.m - 1], outLo = scores[scores.length - 1];
   /** Where a level is drawn: its place on the axis, at the break inside the gap, and just past the last dot beyond either end. */
   const levelD = (s: number) => {
-    if (s >= scores[0]) return A0 - 15;
+    if (s >= scores[0]) return top - 15;
     if (s <= outLo) return len - A0 + 15;
     if (breakAt !== null && s < mainLo && s > cutHi) return breakAt;
     return dOf(s);

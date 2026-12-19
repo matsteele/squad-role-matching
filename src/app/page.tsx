@@ -271,6 +271,7 @@ function Matcher() {
           pinBar={pinBar}
           settings={<PinBar {...pinBar} />}
           popularityOff={sw.weights.popularity === 'off'}
+          popularityReverse={sw.weights.popularity === 'reverse'}
           level={level}
           goTo={goTo}
           onRetry={() => bump('rec')}

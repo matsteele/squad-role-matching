@@ -9,15 +9,15 @@ import RecommendedTab, { type RecommendedState } from '@/components/recommended/
 import SearchBox from '@/components/search/SearchBox';
 import { useFeedback } from '@/components/recommended/useFeedback';
 import { useAlerts } from '@/components/alerts/useAlerts';
-import { WINDOW_DAYS, aboveCount, levelForCount } from '@/matching/alerts';
-import type { LevelProps } from '@/components/recommended/LevelLine';
+import { WINDOW_DAYS, sameSettings, type AlertSettings } from '@/matching/alerts';
+import { CHOICE_KEYS, noChoices, sameChoices } from '@/matching/choices';
 import FilterRow from '@/components/filters/FilterRow';
 import WeightFactors from '@/components/filters/WeightFactors';
-import { useChoices } from '@/components/filters/useChoices';
+import { storedChoices, useChoices } from '@/components/filters/useChoices';
 import { useChoiceOptions } from '@/components/filters/useChoiceOptions';
 import { filtered, useNarrow } from '@/components/filters/useNarrow';
-import ModelSettings from '@/components/settings/ModelSettings';
-import { useSignalWeights } from '@/components/settings/useSignalWeights';
+import ModelSettings, { SIGNALS } from '@/components/settings/ModelSettings';
+import { storedWeights, useSignalWeights } from '@/components/settings/useSignalWeights';
 import TopBar from '@/components/squad-shell/TopBar';
 import type { PerformanceState } from '@/components/performance/PerformanceTab';
 
@@ -170,7 +170,6 @@ function Matcher() {
     [ranked, selected, all],
   );
   const fb = useFeedback(selected?.id ?? null, list);
-  const alerts = useAlerts({ recruiterId: selected?.id ?? null, roles: filtered(all, ranked?.choices), asOf: ranked?.asOf ?? null, fb });
   // Weight factors and filters: stored as one row, shown at once, saved in order. A change of the filters alone gives no notice.
   const options = useChoiceOptions(selected?.id ?? null);
   const ch = useChoices({ recruiterId: selected?.id ?? null, events: fb.events, send: fb.send, onSaved: (layer) => { updating.current = layer === 'prefer' ? 'pin' : null; bump('rec'); } });
@@ -180,17 +179,67 @@ function Matcher() {
   // Signal weights: a change shows at once, is saved in order, and re-ranks the way a pin does.
   const sw = useSignalWeights({ recruiterId: selected?.id ?? null, events: fb.events, send: fb.send, onSaved: () => { updating.current = 'update'; bump('rec'); } });
 
-  // The level line on the rail, from the same alerts the bell uses.
-  const level: LevelProps | null = useMemo(() => {
-    if (!ranked) return null;
-    return {
-      score: alerts.level, above: aboveCount(all, alerts.level), total: all.length,
-      aboveText: `${aboveCount(all, alerts.level)} of ${all.length} open ${all.length === 1 ? 'role is' : 'roles are'} above it.`,
-      rateText: alerts.rate, suggested: alerts.isSuggested,
-      levelAt: (n) => levelForCount(all, n),
-      onDraft: alerts.setDraft, onCommit: alerts.commit, onReset: alerts.reset,
+  // Alerts: each keeps the settings it was set with (its filters, weight factors and signal weights). The draft counts the roles the chart shows.
+  const shownSettings = useMemo<AlertSettings | null>(() => (ranked ? { choices: noChoices(ranked.choices) ? null : ranked.choices!, weights: ranked.signalWeights ?? null } : null), [ranked]);
+  const liveSettings = useMemo<AlertSettings>(() => { const c = storedChoices(fb.events); return { choices: noChoices(c) ? null : c, weights: storedWeights(fb.events) }; }, [fb.events]);
+  const alertRoles = useMemo(() => filtered(all, ranked?.choices), [all, ranked]);
+  const alerts = useAlerts({ recruiterId: selected?.id ?? null, roles: alertRoles, asOf: ranked?.asOf ?? null, fb, shown: shownSettings, live: liveSettings, ranking: ranked, ready: !rec.loading });
+  const liveRef = useRef(liveSettings);
+  liveRef.current = liveSettings;
+  const applying = useRef(false);
+  // Sets the recruiter's choices and signal weights to an alert's (the filters' own `choices` row, then the weights), then one re-rank.
+  const applySettings = async (s: AlertSettings) => {
+    if (applying.current) return;
+    applying.current = true;
+    try {
+      let changed = false;
+      if (!sameChoices(liveRef.current.choices, s.choices) && (await fb.send({ kind: 'choices', choices: s.choices }))) changed = true;
+      if (!sameSettings({ choices: null, weights: liveRef.current.weights }, { choices: null, weights: s.weights }) && (await fb.send({ kind: 'weights', weights: s.weights }))) changed = true;
+      if (changed) { updating.current = 'update'; bump('rec'); }
+    } finally { applying.current = false; }
+  };
+  // The level line only exists on the recommended sort: ask for that sort, then bring the handle into view and focus it.
+  const [toLevel, setToLevel] = useState(0);
+  const focusLevel = () => {
+    setToLevel((n) => n + 1);
+    const t0 = Date.now();
+    const go = () => {
+      const el = document.getElementById('alert-level');
+      if (!el) {
+        if (Date.now() - t0 < 1500) { setTimeout(go, 60); return; }
+        document.getElementById('rec-h')?.focus({ preventScroll: true });
+        return;
+      }
+      el.scrollIntoView({ behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'center' });
+      el.focus({ preventScroll: true });
     };
-  }, [ranked, all, alerts.level, alerts.rate, alerts.isSuggested, alerts.setDraft, alerts.commit, alerts.reset]);
+    setTimeout(go, 60);
+  };
+  // Edit on an alert with other settings applies them first; the edit starts when the ranking has them.
+  const pendingEdit = useRef<number | null>(null);
+  const edit = async (id: number) => {
+    const a = alerts.alerts.find((x) => x.id === id);
+    if (!a) return;
+    if (alerts.startEdit(id)) { focusLevel(); return; }
+    pendingEdit.current = id;
+    await applySettings(a.settings);
+  };
+  useEffect(() => {
+    const id = pendingEdit.current;
+    if (id === null) return;
+    const a = alerts.alerts.find((x) => x.id === id);
+    if (!a) { pendingEdit.current = null; return; }
+    if (shownSettings && sameSettings(a.settings, shownSettings) && sameSettings(a.settings, liveSettings) && alerts.startEdit(id)) { pendingEdit.current = null; focusLevel(); }
+  });
+  const editRef = useRef(edit);
+  editRef.current = edit;
+  const onEdit = useCallback((id: number) => { void editRef.current(id); }, []);
+  // New alert and Edit, from the window or from a bell, bring the list back to the recommended sort and focus the handle.
+  const newRef = useRef(() => {});
+  newRef.current = () => { alerts.startNew(); focusLevel(); };
+  const onNew = useCallback(() => newRef.current(), []);
+  const alertLevel = alerts.level;
+  const level = useMemo(() => (alertLevel ? { ...alertLevel, onEdit, onNew } : null), [alertLevel, onEdit, onNew]);
   const passedIds = useMemo(() => new Set(fb.events.filter((e) => e.kind === 'pass' && e.roleId).map((e) => e.roleId as string)), [fb.events]);
   const [goTo, setGoTo] = useState<{ roleId: string; n: number } | null>(null);
   const anyInWindow = useMemo(() => {
@@ -199,19 +248,11 @@ function Matcher() {
     const from = new Date(Date.parse(ranked.asOf) - WINDOW_DAYS * 86_400_000).toISOString();
     return all.some((r) => r.postedAt >= from && r.postedAt < to);
   }, [ranked, all]);
-  const [toLevel, setToLevel] = useState(0);
-  const changeLevel = () => {
-    setToLevel((n) => n + 1);
-    // On another sort the level line is there once the list is back on the recommended sort.
-    let frames = 0;
-    const go = () => {
-      const el = document.getElementById('alert-level') ?? (++frames > 30 ? document.getElementById('rec-h') : null);
-      if (!el) { requestAnimationFrame(go); return; }
-      el.scrollIntoView({ behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'center' });
-      el.focus({ preventScroll: true });
-    };
-    go();
-  };
+  // An alert with filters that no role posted in the 30 days passes: said in the window when nothing would have fired.
+  const windowMeetsFilters = useMemo(() => {
+    const withFilters = alerts.alerts.filter((a) => CHOICE_KEYS.some((k) => a.settings.choices?.only?.[k]));
+    return withFilters.length > 0 && withFilters.every((a) => alerts.evalOf.get(a.id)?.posted === 0);
+  }, [alerts.alerts, alerts.evalOf]);
   const b = browse.data;
   // Worked flags belong to one recruiter: ignore the roles until the data for this one is in.
   const searchable = b && browse.rid === recruiterId ? b.roles : null;
@@ -233,10 +274,13 @@ function Matcher() {
         myCandidates={b?.myCandidates ?? null}
         mySaved={selected?.savedRoles ?? null}
         bell={ranked ? {
-          alerts, passedIds, pinned: false, anyInWindow,
+          alerts, passedIds, anyInWindow, windowMeetsFilters,
+          labelOf: (g) => SIGNALS[g].label,
           personal: (selected?.historyRoles ?? 0) > 0 || (ranked.goodMatchRoleIds?.length ?? 0) > 0 || !!selected && [selected.preferences.roleTypes, selected.preferences.locations, selected.preferences.functions].some((v) => v.length > 0),
           onGoTo: goToRole,
-          onChangeLevel: changeLevel,
+          onNew,
+          onEdit,
+          onUse: (id) => { const a = alerts.alerts.find((x) => x.id === id); if (a) void applySettings(a.settings); },
         } : undefined}
       />
       <Box component="main" sx={{ maxWidth: 1280, mx: 'auto', px: { xs: 2, md: 3 }, pt: 4, pb: 8 }}>

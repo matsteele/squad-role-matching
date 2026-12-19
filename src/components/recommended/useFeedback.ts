@@ -8,24 +8,24 @@ import type { SortKey } from './sort';
 export type { FeedbackEvent };
 
 export interface FeedbackInput {
-  kind: 'save' | 'good_match' | 'pass' | 'fact' | 'alert_level' | 'pin' | 'weights' | 'choices';
+  kind: 'save' | 'good_match' | 'pass' | 'fact' | 'alert' | 'pin' | 'weights' | 'choices';
   roleId?: string;
   position?: number;
   reason?: 'wrong_kind' | 'pay' | 'client' | 'crowded' | 'no_candidates';
   factGroup?: 'semantic' | 'skills' | 'company' | 'track_record' | 'preferences' | 'popularity' | 'comp' | 'saved';
   verdict?: 'right' | 'not_right';
-  /** alert_level only: a score, or null for the suggested level. */
+  /** alert only: the score the line sits at, what it asked for, and the id of the alert an edit replaces (written in one request). */
   level?: number | null;
+  choices?: Choices | null;
+  replaces?: number;
   /** pin only. */
   pinGroup?: 'location' | 'setup' | 'function';
   pinValue?: string;
   /** weights only: step per signal group; null = the model's own weights. */
   weights?: SignalWeights | null;
-  /** choices only: what is preferred or only shown; null = none. */
-  choices?: Choices | null;
 }
 
-async function post(body: unknown): Promise<{ id: number }> {
+async function post(body: unknown): Promise<{ id: number; alertNo?: number }> {
   const res = await fetch('/api/feedback', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
   if (!res.ok) {
     let msg = `Could not save (${res.status})`;
@@ -34,9 +34,6 @@ async function post(body: unknown): Promise<{ id: number }> {
   }
   return res.json();
 }
-
-/** The stored alert level from the latest alert_level event: a score, null (use the suggested level), or undefined (none stored). */
-export const alertLevel = (events: FeedbackEvent[]): number | null | undefined => events.filter((e) => e.kind === 'alert_level').at(-1)?.level;
 
 /**
  * A bookmark is a live `good_match` or `save` row (events already leave undone rows out). The card's star stores `good_match`;
@@ -130,16 +127,17 @@ export function useFeedback(
   const send = useCallback(async (input: FeedbackInput): Promise<FeedbackEvent | null> => {
     if (!recruiterId || !ownList) return null;
     try {
-      const { id } = await post({ ...input, recruiterId, listId: ownList.id, ranker: list?.ranker, asOf: list?.asOf });
+      const { id, alertNo } = await post({ ...input, recruiterId, listId: ownList.id, ranker: list?.ranker, asOf: list?.asOf });
       const ev: FeedbackEvent = {
         id, at: new Date().toISOString(), listId: ownList.id, roleId: input.roleId ?? null, kind: input.kind,
         position: input.position ?? null, reason: input.reason ?? null, factGroup: input.factGroup ?? null, verdict: input.verdict ?? null, level: input.level ?? null,
-        ...(input.kind === 'weights' ? { weights: input.weights ?? null } : {}),
-        ...(input.kind === 'choices' ? { choices: input.choices ?? null } : {}),
+        ...(input.kind === 'weights' || input.kind === 'alert' ? { weights: input.weights ?? null } : {}),
+        ...(input.kind === 'choices' || input.kind === 'alert' ? { choices: input.choices ?? null } : {}),
+        ...(input.kind === 'alert' ? { alertNo: alertNo ?? null } : {}),
         ...(input.kind === 'pin' ? { pinGroup: input.pinGroup ?? null, pinValue: input.pinValue ?? null } : {}),
       };
       if (onScreen.current === recruiterId) {
-        setEvents((es) => (es.some((e) => e.id === id) ? es : [...es, ev]));
+        setEvents((es) => (es.some((e) => e.id === id) ? es : [...es.filter((e) => e.id !== input.replaces), ev]));
         setError(null);
       }
       return ev;

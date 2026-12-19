@@ -66,6 +66,9 @@ function Skeletons() {
   );
 }
 
+/** Least height of the rail: the chart's 320px and the words above it. */
+const RAIL_MIN_H = 320 + 112;
+
 /** Recruiter-facing recommendations: hybrid ranker, how good each match is, and a way to say so. */
 export default function RecommendedTab({
   recruiter, detail, ranking, fb, goTo, onRetry, onUpdate, actions, settings, popularityOff, popularityReverse, level, toLevel, show, weightRow, onReveal,
@@ -159,6 +162,7 @@ export default function RecommendedTab({
     (document.getElementById('alert-level') ?? document.getElementById('rec-h'))?.focus({ preventScroll: true });
   }, [byRecommended]);
   // The rail takes the room left under it: from its own top (or the 16px sticky offset, whichever is lower) to the bottom of the window less 16px.
+  // It holds the window text and the alert words (about 112px), so a short screen still leaves the chart 320px.
   const recruiterId = recruiter?.id;
   const emptyShow = !!show && roles.length === 0 && all.length > 0;
   useEffect(() => {
@@ -169,7 +173,7 @@ export default function RecommendedTab({
     const apply = () => {
       raf = 0;
       const top = Math.max(16, el.getBoundingClientRect().top);
-      const h = Math.round(Math.max(360, window.innerHeight - top - 16));
+      const h = Math.round(Math.max(RAIL_MIN_H, window.innerHeight - top - 16));
       if (h !== last) { last = h; el.style.height = `${h}px`; }
     };
     const queue = () => { if (!raf) raf = requestAnimationFrame(apply); };
@@ -399,7 +403,7 @@ export default function RecommendedTab({
     <Box component="section" aria-labelledby="rec-h">
       <Box component="h2" id="rec-h" tabIndex={-1} sx={{ position: 'absolute', width: '1px', height: '1px', overflow: 'hidden', clip: 'rect(0 0 0 0)', whiteSpace: 'nowrap', m: 0, outline: 0 }}>{byRecommended ? recommendedLabel(popular) : 'Open roles'}</Box>
       {!personal && <Typography variant="body2" sx={{ color: INK2, mb: 1 }}>Nothing here is personal yet.{byRecommended && (popularityOff ? ' Popularity is off, so there is little to order the roles by.' : ' Roles are ordered by what other recruiters picked.')}</Typography>}
-      <Box sx={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 1, position: 'relative' }}>
+      <Box sx={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 0.75, position: 'relative' }}>
         {settings}
         {(!starCol || actions) && (
           <Box sx={{ ml: 'auto', minWidth: 0, maxWidth: '100%', display: 'flex', flexWrap: 'wrap', justifyContent: 'flex-end', alignItems: 'center', gap: 1 }}>

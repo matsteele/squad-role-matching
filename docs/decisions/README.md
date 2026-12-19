@@ -18,10 +18,11 @@
 | [demo-candidates](demo-candidates.md) | Rank open roles minus those already submitted to; saved roles stay, marked | Chosen |
 | [demo-good-match](demo-good-match.md) | A bookmarked role counts as the recruiter's own history | Chosen, untested |
 | [demo-alerts](demo-alerts.md) | A bell replays which roles would have raised an alert at the recruiter's chosen level | Chosen, untested |
-| [demo-pins](demo-pins.md) | A recruiter pins location, work setup and kind of work; pinned roles come first | Chosen, untested |
+| [demo-pins](demo-pins.md) | Weight factors add to the score of matching roles; filters hide the others | Chosen, untested |
 | [demo-settings](demo-settings.md) | A recruiter sets how much each signal counts for their own list (off, less, normal, more) | Chosen, untested |
 | [demo-reasons](demo-reasons.md) | Each reason names a concrete fact from the data | Chosen |
 | [demo-fact-answers](demo-fact-answers.md) | One plain question per match fact, answered Yes or No | Chosen, untested |
 | [demo-popularity](demo-popularity.md) | What popularity did to a role's place, one role at a time on the chart and in words on every card | Chosen, untested |
+| [demo-sort](demo-sort.md) | Sorts never change scores; Company size* replaces Company A to Z with invented, labelled numbers | Chosen, untested |
 
 Other defaults are listed in [`../design.md`](../design.md#decisions) until each needs its own record.

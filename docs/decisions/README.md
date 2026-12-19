@@ -23,5 +23,6 @@
 | [demo-reasons](demo-reasons.md) | Each reason names a concrete fact from the data | Chosen |
 | [demo-fact-answers](demo-fact-answers.md) | One plain question per match fact, answered Yes or No | Chosen, untested |
 | [demo-popularity](demo-popularity.md) | What popularity did to a role's place, one role at a time on the chart and in words on every card | Chosen, untested |
+| [demo-sort](demo-sort.md) | Sorts never change scores; Company size* replaces Company A to Z with invented, labelled numbers | Chosen, untested |
 
 Other defaults are listed in [`../design.md`](../design.md#decisions) until each needs its own record.

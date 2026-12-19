@@ -42,6 +42,7 @@ interface CardRow {
   roleId: string;
   title: string | null;
   company: string | null;
+  companyId: string | null;
   comp: string | null;
   maxComp: string | null;
   location: string | null;
@@ -56,7 +57,7 @@ export async function roleCards(roleIds: string[], recruiterId: string): Promise
   const out = new Map<string, RoleCard>();
   if (roleIds.length === 0) return out;
   const rows = await sql<CardRow[]>`
-    select r.id as "roleId", r.role as title, co.name as company, r.comp,
+    select r.id as "roleId", r.role as title, co.name as company, r."companyId", r.comp,
            r."maxCompensation" as "maxComp", r."requiredLocation" as location,
            r."roleType", r."rolePriority" as priority,
            to_char(r."createdAt", 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"') as "postedAt",
@@ -68,6 +69,7 @@ export async function roleCards(roleIds: string[], recruiterId: string): Promise
       roleId: r.roleId,
       title: r.title ?? '(untitled role)',
       company: r.company ?? '(unknown company)',
+      companyId: r.companyId,
       compText: r.comp?.trim() || null,
       maxComp: parseMax(r.maxComp),
       location: r.location?.trim() || null,

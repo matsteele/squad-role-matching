@@ -13,7 +13,7 @@ import type { RankResponse, RecruiterDetail, RecruiterSummary } from '@/app/_dat
 import MatchLine, { type LineDot, type RangeWindow } from './MatchLine';
 import RoleRow from './RoleRow';
 import SortControl from './SortControl';
-import { ordinal, recommendedLabel, sortRoles, type SortKey } from './sort';
+import { ordinal, recommendedLabel, sizeFor, sortRoles, type SortKey } from './sort';
 import type { LevelProps } from './LevelLine';
 import { bookmarkedIds, sameIds, toggleBookmark, type useFeedback } from './useFeedback';
 import { PopularityContext, useCardFocus } from './PopularityFact';
@@ -42,7 +42,7 @@ const NUMBERED = 10;
 
 /** A card only redraws when its own role, number, outline or the saved answers change, not when the window moves. */
 const Row = memo(RoleRow, (a, b) =>
-  a.role === b.role && a.order === b.order && a.flash === b.flash && a.historyRoles === b.historyRoles && a.prefsStated === b.prefsStated && a.choices === b.choices && a.placeNote === b.placeNote && a.onHover === b.onHover
+  a.role === b.role && a.order === b.order && a.flash === b.flash && a.historyRoles === b.historyRoles && a.prefsStated === b.prefsStated && a.choices === b.choices && a.placeNote === b.placeNote && a.sizeNote === b.sizeNote && a.onHover === b.onHover
   && a.fb.events === b.fb.events && a.fb.send === b.fb.send && a.fb.undo === b.fb.undo);
 /** A card counts as shown once this much of it is above the bottom of the window. */
 const SEEN_PX = 120;
@@ -439,6 +439,7 @@ export default function RecommendedTab({
               <Row
                 key={r.roleId} role={r} order={placeOf.get(r.roleId) ?? 0} flash={selected === r.roleId} historyRoles={history + appliedGood.size} prefsStated={prefsStated} fb={fb}
                 onHover={setHovered} choices={data?.choices}
+                sizeNote={sort === 'company_size' && sizeFor(r) !== null ? `about ${sizeFor(r)} people*` : undefined}
                 placeNote={byRecommended ? undefined : `${ordinal(r.rank)} in ${popular ? 'Popular with other recruiters' : 'your recommendations'}`}
               />
             ))}

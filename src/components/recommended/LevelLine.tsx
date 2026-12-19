@@ -147,6 +147,11 @@ function usePopupSpot(open: boolean, vertical: boolean, width: number, len: numb
     if (place !== 'beside') tall.current = pop.offsetHeight; // its height at full width
     const top = bell.parentElement.getBoundingClientRect().top;
     const grips = ['window-start', 'window-end'].flatMap((id) => { const r = document.getElementById(id)?.getBoundingClientRect(); return r ? [[r.top - top, r.bottom - top]] : []; });
+    // The other controls in the gutter (the draft's handle, other bells) stay uncovered too; this popup's own control is the one centred on d.
+    for (const el of document.querySelectorAll('#alert-level, [data-set-bell]')) {
+      const r = el.getBoundingClientRect();
+      if (Math.abs((r.top + r.bottom) / 2 - top - d) > 2) grips.push([r.top - top, r.bottom - top]);
+    }
     const clear = (from: number, to: number) => grips.every(([a, b]) => b <= from || a >= to);
     const half = LEVEL_GUTTER / 2;
     const under = d + half;

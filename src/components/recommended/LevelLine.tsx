@@ -270,7 +270,7 @@ export function LevelHandle({
     const no = d.editingNo;
     hide();
     if (kind === 'set') await d.onSet(); else d.onCancel();
-    if (kind === 'set') focusSoon(() => !document.getElementById('alert-level') && bellCount() > before, lastBell);
+    if (kind === 'set') focusSoon(() => !document.getElementById('alert-level') && bellCount() > before, (els) => (no ? els.find((x) => x.dataset.setBell === String(no)) : undefined) ?? lastBell(els));
     else focusSoon(() => !document.getElementById('alert-level'), (els) => (no ? els.find((b) => b.dataset.setBell === String(no)) : undefined) ?? els[0]);
   };
 

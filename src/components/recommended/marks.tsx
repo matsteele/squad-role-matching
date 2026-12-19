@@ -65,7 +65,7 @@ export function fitOf(role: RankedRole, group: FitGroup, label: string, historyR
     if (lvl(!!title) === null) return none('We have no past role to compare this one with yet.');
     const co = str(ev.company);
     const marked = ev.viaGoodMatch === true;
-    return mk(lvl(true), co ? `${title}, ${co}` : title, `${title}${co ? ` at ${co}` : ''}. ${marked ? 'You starred this.' : 'The closest role you have worked.'}`);
+    return mk(lvl(true), co ? `${title}, ${co}` : title, `${title}${co ? ` at ${co}` : ''}. ${marked ? 'You bookmarked this.' : 'The closest role you have worked.'}`);
   }
   if (group === 'skills') {
     const matched = (dt.matched as string[] | undefined) ?? [];
@@ -74,7 +74,7 @@ export function fitOf(role: RankedRole, group: FitGroup, label: string, historyR
     const level = lvl(of > 0);
     if (level === null) return none(of === 0 && sig?.available === false && historyRoles > 0 ? 'This role lists no skills.' : 'You have no history to compare skills with yet.');
     const viaMarked = num(dt.viaMarked);
-    const verb = viaMarked > 0 ? 'worked or starred' : 'worked';
+    const verb = viaMarked > 0 ? 'worked or bookmarked' : 'worked';
     const text =
       matched.length === 0
         ? `None of the ${of} listed skills are ones you have worked.`
@@ -128,9 +128,9 @@ export function fitOf(role: RankedRole, group: FitGroup, label: string, historyR
   const mtitles = (dt.markedTitles as string[] | undefined) ?? [];
   const parts: string[] = [];
   if (n > 0) parts.push(`${n} past ${n === 1 ? 'role' : 'roles'} at ${co}${titles.length ? `: ${titles.join(', ')}` : ''}.`);
-  if (k > 0) parts.push(`You starred ${k} ${k === 1 ? 'role' : 'roles'} at ${co}${mtitles.length ? `: ${mtitles.join(', ')}` : ''}.`);
-  const fit = mk(lvl(true), n > 0 ? `${n} past ${n === 1 ? 'role' : 'roles'} here` : `${k} starred here`, parts.join(' '));
-  // The question speaks of past roles, so it is asked only when the fact states some (not for a starred role alone).
+  if (k > 0) parts.push(`You bookmarked ${k} ${k === 1 ? 'role' : 'roles'} at ${co}${mtitles.length ? `: ${mtitles.join(', ')}` : ''}.`);
+  const fit = mk(lvl(true), n > 0 ? `${n} past ${n === 1 ? 'role' : 'roles'} here` : `${k} bookmarked here`, parts.join(' '));
+  // The question speaks of past roles, so it is asked only when the fact states some (not for a bookmark alone).
   return n > 0 ? fit : { ...fit, stated: false };
 }
 

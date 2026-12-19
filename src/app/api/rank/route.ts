@@ -27,7 +27,7 @@ export async function GET(req: Request) {
   const recruiter = await getRecruiter(recruiterId);
   if (!recruiter) return err(`Unknown recruiter: ${recruiterId}`, 404);
 
-  // Opt-in: the demo page passes feedback=1 so the recruiter's own starred roles, choices and signal weights count. Default is off.
+  // Opt-in: the demo page passes feedback=1 so the recruiter's own bookmarks, choices and signal weights count. Default is off.
   const fb = q.get('feedback') === '1';
   const good = fb ? await goodMatchRoleIds(recruiterId) : [];
   const choices = fb ? await choicesFor(recruiterId) : null;

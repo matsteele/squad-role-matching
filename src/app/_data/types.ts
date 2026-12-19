@@ -82,7 +82,7 @@ export interface RankResponse {
   asOf: string;
   /** Number of candidate roles ranked. */
   candidates: number;
-  /** Roles the recruiter starred that this ranking counted as history (hybrid ranker only, when asked). */
+  /** Roles the recruiter bookmarked that this ranking counted as history (hybrid ranker only, when asked). */
   goodMatchRoleIds?: string[];
   /** The choices this ranking applied (hybrid ranker only, when asked with feedback=1 and the recruiter has any). */
   choices?: Choices;

@@ -39,12 +39,12 @@ async function post(body: unknown): Promise<{ id: number }> {
 export const alertLevel = (events: FeedbackEvent[]): number | null | undefined => events.filter((e) => e.kind === 'alert_level').at(-1)?.level;
 
 /**
- * A starred role has a live `good_match` or `save` row (events already leave undone rows out). The star stores `good_match`;
- * `save` rows from the earlier control count the same. A role with both counts once. The code names these "bookmarks".
+ * A bookmark is a live `good_match` or `save` row (events already leave undone rows out). The card's star stores `good_match`;
+ * `save` rows from the earlier control count the same. A role with both counts once.
  */
 export const isBookmark = (e: FeedbackEvent) => (e.kind === 'save' || e.kind === 'good_match') && !!e.roleId;
 export const bookmarkRows = (events: FeedbackEvent[], roleId: string) => events.filter((e) => isBookmark(e) && e.roleId === roleId);
-/** Starred role ids, each once, in the order they were first starred. */
+/** Bookmarked role ids, each once, in the order they were first bookmarked. */
 export const bookmarkedIds = (events: FeedbackEvent[]): string[] => [...new Set(events.filter(isBookmark).map((e) => e.roleId as string))];
 export const sameIds = (a: Iterable<string>, b: Iterable<string>) => {
   const x = new Set(a);
@@ -52,7 +52,7 @@ export const sameIds = (a: Iterable<string>, b: Iterable<string>) => {
   return x.size === y.size && [...x].every((id) => y.has(id));
 };
 type Writer = { events: FeedbackEvent[]; send: (i: FeedbackInput) => Promise<FeedbackEvent | null>; undo: (id: number) => Promise<boolean> };
-/** Star a role, or remove the star: every live row for it is undone, whichever kind it is. Returns true when it is now starred. */
+/** Bookmark a role, or remove the bookmark: every live row for it is undone, whichever kind it is. Returns true when it is now bookmarked. */
 export async function toggleBookmark(fb: Writer, roleId: string, position?: number): Promise<boolean> {
   const rows = bookmarkRows(fb.events, roleId);
   if (!rows.length) return !!(await fb.send({ kind: 'good_match', roleId, position }));

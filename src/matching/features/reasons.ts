@@ -56,7 +56,7 @@ function build(group: FeatureGroup, ev: Record<string, unknown> | undefined): { 
       return recent && days ? { kind: 'popularity', text: `Picked up by ${plural(recent, 'recruiter')} in the last ${days} days` } : null;
     }
     case 'saved': {
-      if (ev.viaGoodMatch === true) return { kind: 'preference', text: 'You starred this' };
+      if (ev.viaGoodMatch === true) return { kind: 'preference', text: 'You bookmarked this' };
       const at = str(ev.savedAt);
       const d = at ? new Date(at) : null;
       if (!d || Number.isNaN(d.getTime())) return { kind: 'preference', text: 'You saved this role' };

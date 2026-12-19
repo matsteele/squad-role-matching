@@ -171,7 +171,7 @@ export default function ModelSettings({ weights, onStep, onReset, notice, disabl
     <>
       <Box
         component="button" type="button" ref={btn} aria-haspopup="dialog" aria-expanded={open} onClick={() => onOpenChange(true, 'settings')}
-        sx={{ font: 'inherit', fontSize: 14, fontWeight: changed.length ? 600 : 500, display: 'inline-flex', alignItems: 'center', gap: 0.75, maxWidth: 'calc(100vw - 32px)', minHeight: 36, [coarse]: { minHeight: 44 }, px: 1.75, borderRadius: '999px', border: `1px solid ${changed.length ? PRI : '#8A93A3'}`, bgcolor: changed.length ? PRI_L : '#fff', color: changed.length ? PRI_D : '#161A22', cursor: 'pointer', '&:hover': { bgcolor: changed.length ? PRI_L : '#F6F4FC' }, '&:focus-visible': { outline: `2px solid ${PRI}`, outlineOffset: 2 } }}
+        sx={{ font: 'inherit', fontSize: 13, fontWeight: changed.length ? 600 : 500, display: 'inline-flex', alignItems: 'center', gap: 0.75, maxWidth: 'calc(100vw - 32px)', minHeight: 36, [coarse]: { minHeight: 44 }, px: 1.25, borderRadius: '999px', border: `1px solid ${changed.length ? PRI : '#8A93A3'}`, bgcolor: changed.length ? PRI_L : '#fff', color: changed.length ? PRI_D : '#161A22', cursor: 'pointer', '&:hover': { bgcolor: changed.length ? PRI_L : '#F6F4FC' }, '&:focus-visible': { outline: `2px solid ${PRI}`, outlineOffset: 2 } }}
       >
         <TuneIcon sx={{ fontSize: 18, flex: 'none' }} aria-hidden />
         <Box component="span" sx={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>Matching Model Settings{changed.length ? ` (${changed.length} changed)` : ''}</Box>

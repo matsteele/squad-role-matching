@@ -15,7 +15,7 @@ export default function SearchBox({ value, onChange }: { value: string; onChange
   return (
     <Box
       sx={{
-        position: 'relative', display: 'flex', alignItems: 'center', flex: { xs: '1 1 100%', sm: '1 1 240px' }, maxWidth: { sm: 340 }, minWidth: 0,
+        position: 'relative', display: 'flex', alignItems: 'center', flex: { xs: '1 1 100%', sm: '1 1 200px' }, maxWidth: { sm: 340 }, minWidth: 0,
         height: 36, [coarse]: { height: 44 }, borderRadius: '999px', border: `1px solid ${on ? PRI : '#8A93A3'}`, bgcolor: on ? '#F1ECFE' : '#fff',
         '&:focus-within': { outline: `2px solid ${PRI}`, outlineOffset: 2 },
       }}
@@ -27,7 +27,7 @@ export default function SearchBox({ value, onChange }: { value: string; onChange
         autoComplete="off" autoCorrect="off" spellCheck={false}
         onChange={(e: React.ChangeEvent<HTMLInputElement>) => onChange(e.target.value)}
         onKeyDown={(e: React.KeyboardEvent) => { if (e.key === 'Escape' && value) { e.preventDefault(); clear(); } }}
-        sx={{ font: 'inherit', fontSize: 14, [coarse]: { fontSize: 16 }, flex: 1, minWidth: 0, height: '100%', border: 0, outline: 0, bgcolor: 'transparent', color: '#161A22', pl: 1, pr: on ? 0 : 1.5, '&::placeholder': { color: '#4E5665', opacity: 1 } }}
+        sx={{ font: 'inherit', fontSize: 13, [coarse]: { fontSize: 16 }, flex: 1, minWidth: 0, height: '100%', border: 0, outline: 0, bgcolor: 'transparent', color: '#161A22', pl: 1, pr: on ? 0 : 1.5, '&::placeholder': { color: '#4E5665', opacity: 1 } }}
       />
       {on && (
         <Box

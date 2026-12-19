@@ -1,0 +1,33 @@
+# demo-popularity: show what popularity did to a role's place
+
+State: chosen, untested. Decider: Mat Steele. Raised 18 Dec 2026.
+
+## Context
+
+Popularity is one part of a role's score: how many other recruiters picked the role up in the last 60 days. It moves roles in the list, and the old card said only "N other recruiters in the last 60 days". A recruiter could not tell how much it mattered for a given role, and a recruiter with no history is ordered by it alone.
+
+## What it is
+
+Fit is the score minus the popularity part (after the recruiter's own signal weights). Each role has a rank by score and a rank by fit, both over all ranked roles in model order (pins ignored), fit ties keeping the score order. Places moved = fit rank minus rank; positive is up. `src/matching/popularity.ts` computes this and holds every sentence the page shows.
+
+Where it shows:
+- The card: a last fact in the strip, "Popularity", with a ring-and-line glyph (not a fit mark) and a value such as "10 recruiters, up 12 places". Its popover has the sentence and "N other recruiters picked it up in the last 60 days. That is what others did, not how well it fits you."
+- The chart: one role at a time gets a hollow ring where fit alone would place it, a dot where it is, and a thin line between them, in a 14px lane beside the stacks (vertical rail) or 8px under the axis (horizontal line).
+- Which role: the dot pointed at or focused; else the card pointed at, focused, or whose Popularity fact is open; else the listed role that moved most.
+- No history (all fits within 0.01): one ring on the axis, "Same fit for every role"; the card says "sets the order". Popularity Off: no rings; the card says "not counted". Popularity "reverse": the sentences say "You put roles with fewer recruiters first."
+
+## Why one role at a time
+
+We tried two lines (fit and with popularity). At 232px the stacks already use the full width (ten circles in about 60px of axis), a second axis needs 60px more, and for a recruiter with no history it collapses to one point. We tried lines for several roles at once. For the three cards on screen the leads and tails cross the cluster and the alert line. One role reads at this width, and every card says the same fact in words, so nothing depends on the chart, hover or colour.
+
+## One scale
+
+Dots and rings share one linear scale whose ends are the highest and lowest of score and fit, so a ring is never off the axis. Roles under the axis break keep their own zone and their ring sits in it. The break is drawn only when the weakest roles would otherwise squeeze the rest at the height available (on the 192 recruiters in the data: 70 at 320px, 27 at 440px, 7 at 640px, 0 at 900px).
+
+## Places moved is a description
+
+"Up 12 places" describes what the model did with the popularity part. It is not a claim that the role is better or worse for the recruiter, and not advice to act on it. It also says nothing about whether popularity helps; that is untested.
+
+## Checked
+
+Places against a separate computation from the raw `/api/rank` response, and counts against SQL on the interaction table, for four recruiters (one with no history) at Normal, More, Less and Off: no differences.

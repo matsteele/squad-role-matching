@@ -18,6 +18,8 @@ import { ordinal, recommendedLabel, sortRoles, type SortKey } from './sort';
 import { type PinBarProps } from './PinBar';
 import type { LevelProps } from './LevelLine';
 import { bookmarkedIds, sameIds, toggleBookmark, type useFeedback } from './useFeedback';
+import { PopularityContext, useCardFocus } from './PopularityFact';
+import { computePopularity, largestMove } from '@/matching/popularity';
 import { DEFAULT_RANGE, MORE, clampRange, include, more, snapPlaces, type Range } from './range';
 
 export interface RecommendedState {
@@ -67,7 +69,7 @@ function Skeletons() {
 
 /** Recruiter-facing recommendations: hybrid ranker, how good each match is, and a way to say so. */
 export default function RecommendedTab({
-  recruiter, detail, ranking, fb, goTo, onRetry, onUpdate, actions, pinBar, settings, popularityOff, level, show,
+  recruiter, detail, ranking, fb, goTo, onRetry, onUpdate, actions, pinBar, settings, popularityOff, popularityReverse, level, show,
 }: {
   recruiter: RecruiterSummary | null;
   detail: RecruiterDetail | null;
@@ -86,6 +88,8 @@ export default function RecommendedTab({
   settings?: ReactNode;
   /** The recruiter set Popularity to Off. */
   popularityOff?: boolean;
+  /** The recruiter set Popularity to put roles with fewer recruiters first. */
+  popularityReverse?: boolean;
   /** The alert level line on the match line. */
   level?: LevelProps | null;
   /** A narrowed view: only these roles are listed, with their real places. `key` changes with the search; null shows the whole list. */
@@ -159,6 +163,21 @@ export default function RecommendedTab({
   const cards = useMemo(() => roles.slice(range.from - 1, range.to), [roles, range]);
   const placeOf = useMemo(() => new Map(all.map((r, i) => [r.roleId, i + 1])), [all]);
   const posOf = useMemo(() => new Map(roles.map((r, i) => [r.roleId, i + 1])), [roles]);
+
+  // Popularity: fit alone against the place, per role, in model order (pins ignored).
+  const res = useMemo(() => computePopularity(
+    all.flatMap((r) => {
+      const g = r.signals?.popularity;
+      if (!g) return [];
+      const ev = g.evidence as { recent?: number; windowDays?: number } | undefined;
+      return [{ roleId: r.roleId, score: r.score, contribution: g.contribution, recent: Number(ev?.recent ?? 0), windowDays: Number(ev?.windowDays ?? 60) }];
+    }),
+    !!popularityOff, !!popularityReverse,
+  ), [all, popularityOff, popularityReverse]);
+  const [factRole, setFactRole] = useState<string | null>(null);
+  const [focusRole, setFocusRole] = useState<string | null>(null);
+  useCardFocus(setFocusRole);
+  const popCtx = useMemo(() => ({ res, setActive: setFactRole }), [res]);
 
   const { markShown } = fb;
   // A role counts as shown when its card comes into view, with its place in the list as sorted. Waits for the window to settle, so dragging past cards logs none of them.
@@ -326,6 +345,8 @@ export default function RecommendedTab({
       range={byRecommended ? rangeWin : null}
       viewing={inView}
       level={level}
+      scaleDots={all}
+      pop={res.roles.size ? { res, active: factRole ?? focusRole ?? hovered, fallback: largestMove(res, cards.map((r) => r.roleId)) } : null}
       caption={`${vertical ? `Each dot is an open role, placed by ${history === 0 && !prefsStated && appliedGood.size === 0 ? 'how many recruiters picked it up' : "the model's score"}.` : ''}${pinsOn && anyMiss ? `${vertical ? ' ' : ''}Outlined roles miss a pin.` : ''}`}
       highlight={new Set([...(selected ? [selected] : []), ...(hovered ? [hovered] : [])])}
       onSelect={select}
@@ -333,6 +354,7 @@ export default function RecommendedTab({
   );
 
   return (
+    <PopularityContext.Provider value={popCtx}>
     <Box component="section" aria-labelledby="rec-h">
       <Box component="h2" id="rec-h" tabIndex={-1} sx={{ position: 'absolute', width: '1px', height: '1px', overflow: 'hidden', clip: 'rect(0 0 0 0)', whiteSpace: 'nowrap', m: 0, outline: 0 }}>{byRecommended ? recommendedLabel(popular) : 'Open roles'}</Box>
       {!personal && <Typography variant="body2" sx={{ color: INK2, mb: 1 }}>Nothing here is personal yet.{byRecommended && (popularityOff ? ' Popularity is off, so there is little to order the roles by.' : ' Roles are ordered by what other recruiters picked.')}</Typography>}
@@ -428,5 +450,6 @@ export default function RecommendedTab({
         )}
       </Box>
     </Box>
+    </PopularityContext.Provider>
   );
 }

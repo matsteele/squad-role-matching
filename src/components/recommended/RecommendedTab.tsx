@@ -1,5 +1,5 @@
 'use client';
-import { memo, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import Alert from '@mui/material/Alert';
 import Box from '@mui/material/Box';
 import Button from '@mui/material/Button';
@@ -110,6 +110,17 @@ export default function RecommendedTab({
   const [hovered, setHovered] = useState<string | null>(null);
   const wide = useMediaQuery(`(min-width:${RAIL_MIN}px)`);
   const railBox = useRef<HTMLDivElement | null>(null);
+  // What stands above the first card (sort row, its note, weight factors); the chart's axis starts below the same height.
+  const [cardsHead, setCardsHead] = useState<HTMLDivElement | null>(null);
+  const [headH, setHeadH] = useState<number | null>(null);
+  useLayoutEffect(() => {
+    if (!cardsHead) { setHeadH(null); return; }
+    const measure = () => setHeadH(cardsHead.getBoundingClientRect().height);
+    measure();
+    const ro = new ResizeObserver(measure);
+    ro.observe(cardsHead);
+    return () => ro.disconnect();
+  }, [cardsHead]);
   const [inView, setInView] = useState<Set<string>>(new Set());
   const scrollTo = useRef<string | null>(null);
 
@@ -361,6 +372,7 @@ export default function RecommendedTab({
       dots={dots}
       loading={!data}
       vertical={vertical}
+      headHeight={headH}
       range={rangeWin}
       viewing={inView}
       level={byRecommended ? level : null}
@@ -437,8 +449,11 @@ export default function RecommendedTab({
           <Typography color="text.secondary">No open roles to recommend right now.</Typography>
         ) : (
           <>
-            <SortControl value={sort} onChange={chooseSort} count={n} popular={popular} />
-            {byRecommended && weightRow}
+            {/* flow-root keeps the rows' own margins inside, so its height is where the first card starts. */}
+            <Box ref={setCardsHead} sx={{ display: 'flow-root' }}>
+              <SortControl value={sort} onChange={chooseSort} count={n} popular={popular} />
+              {byRecommended && weightRow}
+            </Box>
             {cards.map((r) => (
               <Row
                 key={r.roleId} role={r} order={placeOf.get(r.roleId) ?? 0} flash={selected === r.roleId} historyRoles={history + appliedGood.size} prefsStated={prefsStated} fb={fb}

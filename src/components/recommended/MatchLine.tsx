@@ -7,6 +7,7 @@ import RangeControl from './RangeControl';
 import type { Range } from './range';
 import { layoutDots } from './dotLayout';
 import { chartLine, otherLine, sentence, type PopResult } from '@/matching/popularity';
+import { GOLD, GOLD_EDGE } from '../starred/StarIcon';
 
 export interface LineRole {
   roleId: string;
@@ -21,7 +22,7 @@ export interface LineDot extends LineRole {
   /** Number on the circle: every role listed as a card, and places 1 to 10 outside the window; else null. */
   order: number | null;
   passed: boolean;
-  bookmarked: boolean;
+  starred: boolean;
   /** Pins are set and this role misses one (or lists nothing for it): drawn as an outline. */
   missesPin?: boolean;
 }
@@ -347,7 +348,7 @@ export default function MatchLine({
             const show = () => setTip({ x: px, y: c - p.d / 2 - 6, id: p.roleId, lines: [`${p.place}. ${p.title}`, p.company, ...(p.location ? [p.location] : []), ...(p.missesPin ? ['Misses a pin'] : [])], note: popNote(p.roleId) });
             return (
               <g
-                key={p.roleId} role="button" tabIndex={0} pointerEvents="all" aria-label={`Number ${p.order}: ${p.title} at ${p.company}${p.bookmarked ? ', bookmarked' : ''}${p.missesPin ? ', misses a pin' : ''}. ${popLabel(p.roleId)} Go to this role.`}
+                key={p.roleId} role="button" tabIndex={0} pointerEvents="all" aria-label={`Number ${p.order}: ${p.title} at ${p.company}${p.starred ? ', starred' : ''}${p.missesPin ? ', misses a pin' : ''}. ${popLabel(p.roleId)} Go to this role.`}
                 style={{ cursor: 'pointer', outline: 'none' }}
                 onMouseEnter={show} onMouseLeave={() => setTip(null)} onFocus={show} onBlur={() => setTip(null)}
                 onClick={() => onSelect(p.roleId)}
@@ -356,10 +357,9 @@ export default function MatchLine({
                 {(on || viewing?.has(p.roleId)) && <circle cx={px} cy={c} r={p.d / 2 + 3} fill="none" stroke={PRI_D} strokeWidth={on ? 2 : 1.5} strokeOpacity={on ? 1 : 0.5} />}
                 <circle cx={px} cy={c} r={p.missesPin ? p.d / 2 - 0.75 : p.d / 2} fill={p.missesPin ? '#fff' : PRI} stroke={p.missesPin ? PRI : 'none'} strokeWidth={1.5} />
                 {showNum && <text x={px} y={c + 4} textAnchor="middle" fontSize={p.d >= 20 ? 12 : 10} fontWeight={600} fill={p.missesPin ? PRI_D : '#fff'}>{p.order}</text>}
-                {p.bookmarked && (
+                {p.starred && (
                   <g transform={`translate(${px + p.d / 2 - 1},${c - p.d / 2 + 1})`}>
-                    <circle r={5.5} fill="#fff" stroke={PRI_D} strokeWidth={1} />
-                    <path d="M-2.2,-3 H2.2 V3.2 L0,1.4 L-2.2,3.2Z" fill={PRI_D} />
+                    <path d="M0,-7 L1.8,-2.4 6.7,-2.2 2.9,0.9 4.1,5.7 0,3 -4.1,5.7 -2.9,0.9 -6.7,-2.2 -1.8,-2.4Z" fill={GOLD} stroke={GOLD_EDGE} strokeWidth={1} strokeLinejoin="round" />
                   </g>
                 )}
                 <FocusRing cx={px} cy={c} r={p.d / 2 + 4} />

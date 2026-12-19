@@ -8,7 +8,7 @@ import NotificationsNoneIcon from '@mui/icons-material/NotificationsNone';
 import { levelForScores, spreadBells } from '@/matching/alerts';
 
 export const INK = '#161A22';
-/** Width of the gutter that holds the bells: to the right of the rail, or above the line under 1000px. */
+/** Width of the gutter that holds the bells: to the left of the rail, or above the line under 1000px. */
 export const LEVEL_GUTTER = 40;
 export const LEVEL_LABEL = 'Alert me above this line';
 /** The quiet colour of a set alert's line. */
@@ -44,6 +44,8 @@ export interface LevelProps {
   lines: SetLine[];
   /** How many alerts are set, and the numbers of the ones whose line is not drawn (other settings). */
   setCount: number;
+  /** Pins are in use: the count also says how many roles meet them. */
+  pinned: boolean;
   notDrawn: number[];
   onNew: () => void;
   onEdit: (id: number) => void;
@@ -60,24 +62,25 @@ export function BellIcon({ size = 14, color = INK }: { size?: number; color?: st
   );
 }
 
-/** Rows of the text block above the chart. Its height is fixed so the chart never moves when the words change. */
-export const LEVEL_TEXT_H = 88;
+/** Height of the text block above the chart. It is fixed while the line is dragged, so the chart never moves; with pins the count takes two lines. */
+export const levelTextH = (pinned: boolean) => (pinned ? 110 : 92);
 const ROW = 20;
 const oneLine = { m: 0, height: ROW - 2, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' } as const;
+const twoLines = { m: 0, height: 2 * (ROW - 2) } as const;
 const textBtn = { px: 0.75, py: 0.25, minHeight: 28, minWidth: 0, fontSize: 12, textTransform: 'none', color: '#5025D0', '&:hover': { bgcolor: '#F1ECFE' } } as const;
 const darkBtn = { px: 1.25, py: 0, minHeight: 28, minWidth: 0, fontSize: 12, fontWeight: 600, textTransform: 'none', bgcolor: INK, color: '#fff', borderRadius: '14px', boxShadow: 'none', flex: 'none', '&:hover': { bgcolor: '#2A303C', boxShadow: 'none' }, '&.Mui-disabled': { bgcolor: '#C9CED8', color: '#fff' } } as const;
 
 /**
  * The words above the chart. Three short lines and one for the quiet buttons; the main button sits at the end of the first line.
- * Draft:    "Alert me above this line" [Set alert] / "9 of 70 open roles are above it." / "About 2 a week" / [Use the suggested level] [Cancel]
- * Editing:  "Editing Alert 2" [Save] / same / same / [Use the suggested level] [Cancel]
+ * Draft:    "Alert me above this line" [Set alert] / "9 of 70 open roles are above it." / "About 2 a week" / [Cancel] [Use the suggested level]
+ * Editing:  "Editing Alert 2" [Save] / same / same / [Cancel] [Use the suggested level]
  * No draft: "Your alerts" [New alert] / "2 alerts are set." / "Alert 2 has other settings: open the bell." / blank
  */
 export function LevelText({ level }: { level: LevelProps }) {
   const d = level.draft;
   const title = d ? (d.editingNo ? `Editing Alert ${d.editingNo}` : LEVEL_LABEL) : 'Your alerts';
   return (
-    <Box sx={{ height: LEVEL_TEXT_H, flex: 'none', mb: 0.5, fontSize: 12, lineHeight: `${ROW - 2}px`, color: '#4E5665', overflow: 'hidden' }}>
+    <Box sx={{ height: levelTextH(level.pinned), flex: 'none', mb: 0.5, fontSize: 12, lineHeight: `${ROW - 2}px`, color: '#4E5665', overflow: 'hidden' }}>
       <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 1, height: ROW + 6, fontWeight: 600, color: INK }}>
         <Box component="span" sx={{ whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', minWidth: 0 }}>{title}</Box>
         {d ? (
@@ -88,18 +91,19 @@ export function LevelText({ level }: { level: LevelProps }) {
       </Box>
       {d ? (
         <>
-          <Box component="p" sx={oneLine}>{d.aboveText}</Box>
+          <Box component="p" sx={level.pinned ? twoLines : oneLine}>{d.aboveText}</Box>
           <Box component="p" sx={oneLine}>{d.rateText.replace(' at this level', '')}</Box>
           <Box sx={{ height: 28, display: 'flex', alignItems: 'center', gap: 0.5, ml: -0.75 }}>
-            {!d.atSuggested && <Button size="small" onClick={d.onSuggested} sx={textBtn}>Use the suggested level</Button>}
+            {/* Cancel first: the other button comes and goes while the line moves, and must not push it aside. */}
             {d.canCancel && <Button size="small" onClick={d.onCancel} sx={textBtn}>Cancel</Button>}
+            {!d.atSuggested && <Button size="small" onClick={d.onSuggested} sx={textBtn}>Use the suggested level</Button>}
           </Box>
         </>
       ) : (
         <>
           <Box component="p" sx={oneLine}>{level.setCount} {level.setCount === 1 ? 'alert is' : 'alerts are'} set.</Box>
-          <Box component="p" sx={oneLine}>
-            {level.notDrawn.length > 0 ? `${level.notDrawn.map((n) => `Alert ${n}`).join(', ')} ${level.notDrawn.length === 1 ? 'has' : 'have'} other settings: open the bell.` : ''}
+          <Box component="p" sx={twoLines}>
+            {level.notDrawn.length > 0 ? `${level.notDrawn.length === 1 ? `Alert ${level.notDrawn[0]} has` : `${level.notDrawn.length} alerts have`} other settings: open the bell.` : ''}
           </Box>
         </>
       )}
@@ -213,7 +217,7 @@ export function LevelHandle({
       onKeyDown={onKeyDown}
       sx={{
         position: 'absolute', left: 0, top: 0, width: LEVEL_GUTTER, height: LEVEL_GUTTER, zIndex: 3,
-        transform: vertical ? `translate(${width - LEVEL_GUTTER}px, ${lineD - LEVEL_GUTTER / 2}px)` : `translate(${width - lineD - LEVEL_GUTTER / 2}px, 0px)`,
+        transform: vertical ? `translate(0px, ${lineD - LEVEL_GUTTER / 2}px)` : `translate(${width - lineD - LEVEL_GUTTER / 2}px, 0px)`,
         transition: dragging ? 'none' : 'transform 150ms ease-out',
         '@media (prefers-reduced-motion: reduce)': { transition: 'none' },
         touchAction: 'none', cursor: vertical ? 'ns-resize' : 'ew-resize', outline: 'none', userSelect: 'none',
@@ -255,7 +259,7 @@ export function SetBells({
           onClick={(e: React.MouseEvent<HTMLElement>) => setOpen({ id: l.id, el: e.currentTarget })}
           sx={{
             position: 'absolute', left: 0, top: 0, width: LEVEL_GUTTER, height: LEVEL_GUTTER, p: 0, zIndex: 2, border: 0, bgcolor: 'transparent', cursor: 'pointer',
-            transform: vertical ? `translate(${width - LEVEL_GUTTER}px, ${bells[i] - LEVEL_GUTTER / 2}px)` : `translate(${width - bells[i] - LEVEL_GUTTER / 2}px, 0px)`,
+            transform: vertical ? `translate(0px, ${bells[i] - LEVEL_GUTTER / 2}px)` : `translate(${width - bells[i] - LEVEL_GUTTER / 2}px, 0px)`,
             transition: 'transform 150ms ease-out', '@media (prefers-reduced-motion: reduce)': { transition: 'none' },
             display: 'flex', alignItems: 'center', justifyContent: 'center', outline: 'none',
             '&:hover .bell, &[aria-expanded=true] .bell': { bgcolor: '#E3E6EC' },

@@ -49,7 +49,7 @@ export function useAlerts({
   const alerts = useMemo<SetAlert[]>(
     () => fb.events.filter((e) => e.kind === 'alert' && typeof e.level === 'number').map((e) => ({
       id: e.id, no: e.alertNo ?? 0, level: e.level as number, settings: { choices: e.choices ?? null, weights: e.weights ?? null },
-    })),
+    })).sort((x, y) => x.no - y.no),
     [fb.events],
   );
   const idsKey = alerts.map((a) => a.id).join(',');
@@ -150,7 +150,7 @@ export function useAlerts({
         onDraft, onSet, onCancel, onSuggested,
       };
     }
-    return { draft, lines, setCount: alerts.length, notDrawn, onNew: startNew, onEdit: () => {}, onRemove: remove };
+    return { draft, lines, setCount: alerts.length, pinned: filtered, notDrawn, onNew: startNew, onEdit: () => {}, onRemove: remove };
   }, [shown, alerts, editing, drawn, draftLevel, sources, filtered, draftFired, suggested, mode, hasSet, ready, asOf, saving, onDraft, onSet, onCancel, onSuggested, startNew, remove]);
 
   return { alerts, evalOf, past, newIds, markSeen, level, drawn, startNew, startEdit, remove, ready };

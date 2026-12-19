@@ -68,6 +68,9 @@ function Skeletons() {
 }
 
 /** Recruiter-facing recommendations: hybrid ranker, how good each match is, and a way to say so. */
+/** Least height of the rail: the chart's 320px and the words above it. */
+const RAIL_MIN_H = 320 + 112;
+
 export default function RecommendedTab({
   recruiter, detail, ranking, fb, goTo, onRetry, onUpdate, actions, pinBar, settings, popularityOff, popularityReverse, level,
 }: {
@@ -103,7 +106,6 @@ export default function RecommendedTab({
   const selectTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [hovered, setHovered] = useState<string | null>(null);
   const wide = useMediaQuery(`(min-width:${RAIL_MIN}px)`);
-  const RAIL_MIN_H = 320 + 112;
   const railBox = useRef<HTMLDivElement | null>(null);
   const [inView, setInView] = useState<Set<string>>(new Set());
   const scrollTo = useRef<string | null>(null);
@@ -337,7 +339,7 @@ export default function RecommendedTab({
       level={level}
       scaleDots={all}
       pop={res.roles.size ? { res, active: factRole ?? focusRole ?? hovered, fallback: largestMove(res, cards.map((r) => r.roleId)) } : null}
-      caption={`${vertical ? `Each dot is an open role, placed by ${history === 0 && !prefsStated && appliedGood.size === 0 ? 'how many recruiters picked it up' : "the model's score"}.` : ''}${pinsOn && anyMiss ? `${vertical ? ' ' : ''}Outlined roles miss a pin.` : ''}`}
+      caption={pinsOn && anyMiss ? 'Outlined roles miss a pin.' : ''}
       highlight={new Set([...(selected ? [selected] : []), ...(hovered ? [hovered] : [])])}
       onSelect={select}
     />

@@ -101,7 +101,7 @@ export function useAlerts({
   const suggested = useMemo(() => (asOf ? suggestedLevel(sources, asOf, filtered) : 0), [sources, asOf, filtered]);
   const hasSet = alerts.length > 0;
   const editing = mode?.kind === 'edit' ? mode : null;
-  // A change of pins or weights, or the alert being gone, ends an edit.
+  // A change of weight factors or weights, or the alert being gone, ends an edit.
   const editOk = !editing || (alerts.some((a) => a.id === editing.id) && sameSettings(live, editing.settings));
   useEffect(() => { if (!editOk) setMode(null); }, [editOk]);
 
@@ -133,14 +133,20 @@ export function useAlerts({
 
   const level: LevelProps | null = useMemo(() => {
     if (!shown) return null;
-    const lines = alerts.filter((a) => a.id !== editing?.id && drawn(a)).map((a) => ({ id: a.id, no: a.no, score: a.level, name: `Alert ${a.no}` }));
-    const notDrawn = alerts.filter((a) => a.id !== editing?.id && !drawn(a)).map((a) => a.no);
+    const lines = alerts.filter((a) => a.id !== editing?.id && drawn(a)).map((a) => {
+      const ev = evalOf.get(a.id);
+      return {
+        id: a.id, no: a.no, score: a.level, name: `Alert ${a.no}`,
+        aboveText: ev ? aboveWords(ev.above, ev.total, a.settings.choices ? ev.aboveMeeting : null, 'its') : null,
+        rateText: ev ? `${ev.rate}.` : null,
+      };
+    });
     let draft: LevelProps['draft'] = null;
     if (draftLevel !== null) {
       const above = sources.filter((r) => r.score > draftLevel).length;
       const meeting = sources.filter((r) => r.score > draftLevel && r.passes).length;
       draft = {
-        score: draftLevel,
+        score: draftLevel, above, total: sources.length,
         aboveText: aboveWords(above, sources.length, filtered ? meeting : null),
         rateText: rateText(draftFired),
         editingNo: editing ? alerts.find((a) => a.id === editing.id)?.no ?? null : null,
@@ -150,8 +156,8 @@ export function useAlerts({
         onDraft, onSet, onCancel, onSuggested,
       };
     }
-    return { draft, lines, setCount: alerts.length, pinned: filtered, notDrawn, onNew: startNew, onEdit: () => {}, onRemove: remove };
-  }, [shown, alerts, editing, drawn, draftLevel, sources, filtered, draftFired, suggested, mode, hasSet, ready, asOf, saving, onDraft, onSet, onCancel, onSuggested, startNew, remove]);
+    return { draft, lines, onNew: startNew, onEdit: () => {}, onRemove: remove };
+  }, [shown, alerts, evalOf, editing, drawn, draftLevel, sources, filtered, draftFired, suggested, mode, hasSet, ready, asOf, saving, onDraft, onSet, onCancel, onSuggested, startNew, remove]);
 
   return { alerts, evalOf, past, newIds, markSeen, level, drawn, startNew, startEdit, remove, ready };
 }

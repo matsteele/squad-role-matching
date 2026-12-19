@@ -26,7 +26,7 @@ const small = { fontSize: 13, minHeight: 40, minWidth: 0, px: 1.5, textTransform
 type Alerts = ReturnType<typeof useAlerts>;
 
 export default function AlertsWindow({
-  open, anchorEl, onClose, alerts, newIds, passedIds, personal, anyInWindow, windowMeetsPins, labelOf, onGoTo, onNew, onEdit, onUse,
+  open, anchorEl, onClose, alerts, newIds, passedIds, personal, anyInWindow, windowMeetsFactors, labelOf, onGoTo, onNew, onEdit, onUse,
 }: {
   open: boolean;
   anchorEl: HTMLElement | null;
@@ -40,14 +40,14 @@ export default function AlertsWindow({
   personal: boolean;
   /** At least one open role was posted in the 30 days. */
   anyInWindow: boolean;
-  /** Pins are set and no role posted in the 30 days meets them. */
-  windowMeetsPins: boolean;
+  /** Weight factors are set and no role posted in the 30 days matches them. */
+  windowMeetsFactors: boolean;
   labelOf: (g: WeightGroup) => string;
   onGoTo: (roleId: string) => void;
   onNew: () => void;
   /** Applies the alert's settings first when they are not the ones in use. */
   onEdit: (id: number) => void;
-  /** Sets pins and signal weights to the alert's, with one re-rank at the end. */
+  /** Sets weight factors and signal weights to the alert's, with one re-rank at the end. */
   onUse: (id: number) => void;
 }) {
   const popover = useMediaQuery('(min-width:600px)', { noSsr: true });
@@ -108,7 +108,7 @@ export default function AlertsWindow({
               <Box component="p" sx={{ m: 0, fontWeight: 600 }}>No alert would have fired.</Box>
               <Box component="p" sx={{ m: 0, mt: 0.5, fontSize: 14, color: INK2 }}>
                 {!anyInWindow ? 'None of your open roles were posted in these 30 days.'
-                  : windowMeetsPins ? 'No role posted in these 30 days meets your pins.'
+                  : windowMeetsFactors ? 'No role posted in these 30 days matches your weight factors.'
                   : 'A role posted in these 30 days would show here once an alert line sits below its score.'}
               </Box>
             </Box>

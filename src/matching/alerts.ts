@@ -1,7 +1,7 @@
 // Alerts: which roles would have raised an alert at a chosen level. Pure TypeScript; nothing is ever sent.
 // A role is above a level when its score is greater than it. Dates are ISO strings in UTC, never local time.
-// Type only: choices.ts reaches the database, and this file also runs in the browser.
-import type { Choices } from './choices';
+// Pure, so it also runs in the browser (choices.ts has no database import).
+import { CHOICE_KEYS, choiceText, noChoices, sameChoices, type Choices } from './choices';
 import type { Pin, PinGroup } from './types';
 import { WEIGHT_GROUPS, type SignalWeights, type WeightGroup } from './signalWeights';
 
@@ -10,7 +10,7 @@ export interface AlertRole {
   score: number;
   /** ISO string in UTC, e.g. 2026-02-14T09:30:00.000Z. */
   postedAt: string;
-  /** Set only when an Only show choice is in use: the role passes every one of them. */
+  /** Set only when a weight factor is in use: the role matches every one of them. */
   passes?: boolean;
 }
 
@@ -100,48 +100,29 @@ export function rateText(alerts: AlertRole[]): string {
   return `About ${n} a week at this level${busy > n ? `, ${busy} in the busiest week` : ''}`;
 }
 
-// ---- Several alerts: each keeps the level, pins and signal weights it was set with. ----
+// ---- Several alerts: each keeps the level, weight factors and signal weights it was set with. ----
 
 export interface AlertSettings { choices: Choices | null; weights: SignalWeights | null }
-
-const CHOICE_WORDS: Record<string, string> = { location: 'Location', setup: 'Work setup', function: 'Kind of work' };
-const choiceKeys = (c: Choices | null | undefined) => Object.keys(c ?? {}).filter((k) => (c as Record<string, unknown>)[k]).sort();
-export const noChoices = (c: Choices | null | undefined) => choiceKeys(c).length === 0;
-
-/** Choices as the pins of an earlier version: each group's values read as Prefer. */
-export function fromPins(pins: { group: PinGroup; value: string }[]): Choices {
-  const out: Choices = {};
-  for (const p of pins) (out[p.group] ??= { layer: 'prefer', values: [] }).values!.push(p.value);
-  return out;
-}
-
-/** Same effect on the list: key and value order do not matter, and a kept amount does not count under only. */
-export function sameChoices(a: Choices | null | undefined, b: Choices | null | undefined): boolean {
-  const form = (c: Choices | null | undefined) => JSON.stringify(choiceKeys(c).map((k) => {
-    const x = (c as Record<string, NonNullable<Choices[keyof Choices]>>)[k];
-    return [k, x.layer, x.layer === 'prefer' ? (x.amount ?? 'some') : '', [...(x.values ?? [])].sort(), x.min ?? 0, x.days ?? 0];
-  }));
-  return form(a) === form(b);
-}
 
 const weightKey = (w: SignalWeights | null | undefined) => WEIGHT_GROUPS.filter((g) => (w?.[g] ?? 'normal') !== 'normal').map((g) => `${g}=${w![g]}`).join('|');
 
 /** Same list and scores: choices have the same effect (order of values does not matter) and the weights agree (default weights equal none). */
 export const sameSettings = (a: AlertSettings, b: AlertSettings) => sameChoices(a.choices, b.choices) && weightKey(a.weights) === weightKey(b.weights);
 
-/** "Work setup: prefers In-person. Popularity off." or "All roles, the model's own weights." `labelOf` gives a signal group its name on screen. */
+/** "Work setup: Remote. Popularity off." or "All roles, the model's own weights." `labelOf` gives a signal group its name on screen. */
 export function settingsWords(s: AlertSettings, labelOf: (g: WeightGroup) => string): string {
-  const c = s.choices as Record<string, { layer: string; values?: string[] }> | null;
-  const parts = noChoices(s.choices) ? ['All roles'] : choiceKeys(s.choices).map((k) => `${CHOICE_WORDS[k] ?? k}: ${c![k].layer === 'only' ? 'only' : 'prefers'} ${(c![k].values ?? []).join(' or ')}`);
+  const parts = noChoices(s.choices)
+    ? ['All roles']
+    : (['prefer', 'only'] as const).flatMap((layer) => CHOICE_KEYS.flatMap((k) => { const c = s.choices?.[layer]?.[k]; return c ? [choiceText(k, c, layer, true)] : []; }));
   const w = WEIGHT_GROUPS.filter((g) => (s.weights?.[g] ?? 'normal') !== 'normal').map((g) => `${labelOf(g)} ${s.weights![g]}`);
   const lead = parts.join('. ');
   if (w.length) return `${lead}. ${w.join(', ')}.`;
   return lead === 'All roles' ? "All roles, the model's own weights." : `${lead}. The model's own weights.`;
 }
 
-/** "9 of 70 open roles are above it." and, with pins, ", 5 meet your pins" (`whose`: your / its). */
+/** "9 of 70 open roles are above it." and, with weight factors, ", 5 match your weight factors" (`whose`: your / its). */
 export function aboveWords(above: number, total: number, meeting: number | null, whose = 'your'): string {
-  return `${above} of ${total} open ${total === 1 ? 'role is' : 'roles are'} above it${meeting === null ? '' : `, ${meeting} meet ${whose} pins`}.`;
+  return `${above} of ${total} open ${total === 1 ? 'role is' : 'roles are'} above it${meeting === null ? '' : `, ${meeting} ${meeting === 1 ? 'matches' : 'match'} ${whose} weight factors`}.`;
 }
 
 /** "Alert 1", "Alert 1 and Alert 2", "Alert 1, Alert 2 and Alert 3". */
@@ -161,7 +142,7 @@ export interface AlertEvaluation {
   /** Open roles above the level, whatever their date. */
   above: number;
   total: number;
-  /** Of those above, how many meet the pins (equals `above` with none). */
+  /** Of those above, how many match the weight factors (equals `above` with none). */
   aboveMeeting: number;
   rate: string;
   fired: FiredRole[];
@@ -237,9 +218,9 @@ export function spreadBells(pos: number[], gap: number, lo: number, hi: number, 
   return out;
 }
 
-/** The pins in a recruiter's choices, for the ranker. While pins are live only Prefer on location, setup and kind of work exist. */
+/** The pins in a recruiter's choices, for the ranker. While pins are live only the weight factors (prefer) on location, setup and kind of work exist. */
 export function choicesToPins(c: Choices | null | undefined): Pin[] {
   const out: Pin[] = [];
-  for (const g of ['location', 'setup', 'function'] as PinGroup[]) for (const value of c?.[g]?.values ?? []) out.push({ group: g, value });
+  for (const g of ['location', 'setup', 'function'] as PinGroup[]) for (const value of c?.prefer?.[g]?.values ?? []) out.push({ group: g, value });
   return out;
 }

@@ -9,7 +9,8 @@ import RecommendedTab, { type RecommendedState } from '@/components/recommended/
 import AllRoles, { type BrowseState } from '@/components/squad-shell/AllRoles';
 import { useFeedback } from '@/components/recommended/useFeedback';
 import { useAlerts } from '@/components/alerts/useAlerts';
-import { WINDOW_DAYS, choicesToPins, fromPins, sameSettings, type AlertSettings } from '@/matching/alerts';
+import { WINDOW_DAYS, choicesToPins, sameSettings, type AlertSettings } from '@/matching/alerts';
+import { fromPins } from '@/matching/choices';
 import PinBar from '@/components/recommended/PinBar';
 import ModelSettings from '@/components/settings/ModelSettings';
 import { SIGNALS } from '@/components/settings/ModelSettings';
@@ -228,11 +229,18 @@ function Matcher() {
       if (changed) { updating.current = want.length || have.length ? 'pin' : 'update'; bump('rec'); }
     } finally { applying.current = false; }
   };
+  // The level line only exists on the recommended sort: ask for that sort, then bring the handle into view and focus it.
+  const [toLevel, setToLevel] = useState(0);
   const focusLevel = () => {
+    setToLevel((n) => n + 1);
     const t0 = Date.now();
     const go = () => {
       const el = document.getElementById('alert-level');
-      if (!el) { if (Date.now() - t0 < 1500) setTimeout(go, 60); return; }
+      if (!el) {
+        if (Date.now() - t0 < 1500) { setTimeout(go, 60); return; }
+        document.getElementById('rec-h')?.focus({ preventScroll: true });
+        return;
+      }
       el.scrollIntoView({ behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'center' });
       el.focus({ preventScroll: true });
     };
@@ -258,7 +266,11 @@ function Matcher() {
   editRef.current = edit;
   const onEdit = useCallback((id: number) => { void editRef.current(id); }, []);
   const alertLevel = alerts.level;
-  const level = useMemo(() => (alertLevel ? { ...alertLevel, onEdit } : null), [alertLevel, onEdit]);
+  // New alert and Edit, from the window or from a bell, bring the list back to the recommended sort and focus the handle.
+  const newRef = useRef(() => {});
+  newRef.current = () => { alerts.startNew(); focusLevel(); };
+  const onNew = useCallback(() => newRef.current(), []);
+  const level = useMemo(() => (alertLevel ? { ...alertLevel, onEdit, onNew } : null), [alertLevel, onEdit, onNew]);
   const passedIds = useMemo(() => new Set(fb.events.filter((e) => e.kind === 'pass' && e.roleId).map((e) => e.roleId as string)), [fb.events]);
   const [goTo, setGoTo] = useState<{ roleId: string; n: number } | null>(null);
   const inWindow = useMemo(() => {
@@ -282,11 +294,11 @@ function Matcher() {
         myCandidates={b?.myCandidates ?? null}
         mySaved={selected?.savedRoles ?? null}
         bell={ranked ? {
-          alerts, passedIds, anyInWindow: inWindow.any, windowMeetsPins: pinned && !inWindow.meets,
+          alerts, passedIds, anyInWindow: inWindow.any, windowMeetsFactors: pinned && !inWindow.meets,
           labelOf: (g) => SIGNALS[g].label,
           personal: (selected?.historyRoles ?? 0) > 0 || (ranked.goodMatchRoleIds?.length ?? 0) > 0 || !!selected && [selected.preferences.roleTypes, selected.preferences.locations, selected.preferences.functions].some((v) => v.length > 0),
           onGoTo: (roleId) => setGoTo((g) => ({ roleId, n: (g?.n ?? 0) + 1 })),
-          onNew: () => { alerts.startNew(); focusLevel(); },
+          onNew,
           onEdit: onEdit,
           onUse: (id) => { const a = alerts.alerts.find((x) => x.id === id); if (a) void applySettings(a.settings); },
         } : undefined}
@@ -310,6 +322,7 @@ function Matcher() {
           popularityOff={sw.weights.popularity === 'off'}
           popularityReverse={sw.weights.popularity === 'reverse'}
           level={level}
+          toLevel={toLevel}
           goTo={goTo}
           onRetry={() => bump('rec')}
           onUpdate={() => { updating.current = 'bookmarks'; bump('rec'); }}

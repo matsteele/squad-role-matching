@@ -2,7 +2,7 @@ import { NextResponse } from 'next/server';
 import { AS_OF, AS_OF_ISO } from '@/app/_data/config';
 import { choicesToPins, settingsKey, storedAlerts } from '@/app/_data/alertStore';
 import { goodMatchRoleIds } from '@/app/_data/feedback';
-import { rankWith, type RankedList } from '@/app/_data/rank';
+import { rankWith, type RankedList } from '@/app/_data/rankList';
 import { getRanker } from '@/app/_data/rankers';
 import { getRecruiter } from '@/app/_data/recruiters';
 import { candidateRoleIds, roleCards } from '@/app/_data/roles';

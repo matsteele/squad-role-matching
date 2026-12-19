@@ -2,10 +2,11 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import Box from '@mui/material/Box';
 import Skeleton from '@mui/material/Skeleton';
-import { INK, LEVEL_GUTTER, SET_LINE, LevelHandle, LevelText, SetBells, bellPlaces, type LevelProps } from './LevelLine';
+import { INK, LEVEL_GUTTER, SET_LINE, LevelHandle, SetBells, bellPlaces, type LevelProps } from './LevelLine';
 import RangeControl from './RangeControl';
 import type { Range } from './range';
 import { layoutDots } from './dotLayout';
+import { layoutAxis, spreadPlaces, type SortAxis } from './sortAxis';
 import { chartLine, otherLine, sentence, type PopResult } from '@/matching/popularity';
 import { GOLD, GOLD_EDGE } from '../starred/StarIcon';
 
@@ -74,7 +75,7 @@ function useBox<T extends HTMLElement>(): [(el: T | null) => void, number, numbe
 }
 
 export default function MatchLine({
-  dots, loading, caption, highlight, onSelect, animateToken = 0, vertical = false, range = null, level = null, viewing, pop = null, scaleDots,
+  dots, loading, caption, highlight, onSelect, animateToken = 0, vertical = false, range = null, level = null, viewing, pop = null, scaleDots, axis = null, corner,
 }: {
   dots: LineDot[];
   loading: boolean;
@@ -96,6 +97,10 @@ export default function MatchLine({
   pop?: PopChart | null;
   /** The whole ranked list, for the scale: it stays put when roles are hidden. Default: the dots given. */
   scaleDots?: { roleId: string; score: number }[];
+  /** A sort other than the recommended one: the dots sit on this axis. The parent then passes no level and no pop. */
+  axis?: SortAxis | null;
+  /** Vertical: bottom left of the plot, on the line of the bottom word. Horizontal: under the chart, at the left. */
+  corner?: ReactNode;
 }) {
   const [ref, width, height] = useBox<HTMLDivElement>();
   const [tip, setTip] = useState<{ x: number; y: number; lines: string[]; id?: string; note?: string[] } | null>(null);
@@ -105,33 +110,42 @@ export default function MatchLine({
   const len = vertical ? height : width;
   /** Vertical: the axis is the chart's right edge, next to the cards; dots grow left from just beside it. */
   const AXIS_X = width - 1;
-  const DOT0 = 8;
+  /** Tick gutter between the axis and the dots on a sorted vertical chart. */
+  const TG = 44;
+  const DOT0 = axis && vertical ? 8 + TG : 8;
   /** Horizontal chart: gap between the line and the first dot. */
   const BASE = 5;
   const GUT = level ? LEVEL_GUTTER : 0;
   // With a level line the axis ends keep room for the line to sit just past the last dot, clear of the end texts.
   const A0 = vertical ? (level ? 42 : 30) : (level ? 30 : 16);
   const END = vertical ? 22 : 1;
+  // Vertical: the axis starts at the top of the plot, level with the first card, so the strong end keeps only room for a circle.
+  const A1 = vertical ? 16 : A0;
   // Vertical: a 14px strip for the popularity lane sits between the stacks and the bell gutter.
   const LANE_X = GUT + 7;
-  const maxStack = vertical ? Math.max(40, width - DOT0 - LANE_X - 7) : width < 600 ? 120 : 110;
+  const maxStack = vertical ? (axis ? Math.min(150, Math.max(40, width - DOT0 - 34)) : Math.max(40, width - DOT0 - LANE_X - 7)) : width < 600 ? 120 : 110;
   const [dragPos, setDragPos] = useState<number | null>(null);
   const [winDrag, setWinDrag] = useState(false);
 
   const layout = useMemo(() => {
     if (!width || !len || dots.length === 0) return null;
+    if (axis) {
+      const ax = layoutAxis({ dots, values: axis.values, len, A0, top: A1, maxStack, dotD: DOT, zone: vertical ? 46 : 80 }); // vertical: room for the group's label above its circles
+      const placed: Placed[] = ax.placed.map((q) => ({ ...q.dot, along: q.along, off: q.off, d: q.d, kind: q.kind }));
+      return { placed, stack: ax.stack, dOf: (v: number) => ax.dOf(v), levelD: (v: number) => ax.dOf(v), breakAt: ax.breakAt, hitR: ax.hitR, outIds: new Set<string>(), alongOf: ax.alongOf, missingAt: ax.missingAt };
+    }
     const fits = pop?.res.mode === 'on' ? new Map([...pop.res.roles].map(([id, r]) => [id, r.fit])) : undefined;
     const flatFit = pop?.res.mode === 'flat' ? pop.res.flatFit : null;
-    const r = layoutDots({ dots, fits, flatFit, len, A0, maxStack, dotD: DOT, scaleDots });
+    const r = layoutDots({ dots, fits, flatFit, len, A0, top: A1, maxStack, dotD: DOT, scaleDots });
     const placed: Placed[] = r.placed.map((q) => ({ ...q.dot, along: q.along, off: q.off, d: q.d, kind: q.kind }));
-    return { placed, stack: r.stack, dOf: r.dOf, levelD: r.levelD, breakAt: r.breakAt, hitR: r.hitR, outIds: r.outIds, alongOf: r.alongOf };
-  }, [dots, scaleDots, width, len, maxStack, A0, pop?.res]);
+    return { placed, stack: r.stack, dOf: r.dOf, levelD: r.levelD, breakAt: r.breakAt, hitR: r.hitR, outIds: r.outIds, alongOf: r.alongOf, missingAt: null as number | null };
+  }, [dots, scaleDots, width, len, maxStack, A0, A1, pop?.res, axis, vertical]);
 
   const TOP = vertical ? 0 : level ? LEVEL_GUTTER : 18; // horizontal: the handle's gutter above the plot, or room for the axis name
   const lineY = (layout?.stack ?? 0) + BASE + 8 + TOP; // horizontal: distance from the top of the svg to the line
   const pt = useCallback((p: Placed) => (vertical
     ? { x: width - DOT0 - p.off - p.d / 2, y: p.along }
-    : { x: width - p.along, y: lineY - BASE - p.off - p.d / 2 }), [vertical, width, lineY]);
+    : { x: width - p.along, y: lineY - BASE - p.off - p.d / 2 }), [vertical, width, lineY, DOT0]);
 
   // Re-rank animation: positions are interpolated in state so the DOM order (tab order) never changes.
   const shown = useRef<Map<string, { x: number; y: number }>>(new Map());
@@ -187,7 +201,10 @@ export default function MatchLine({
   const { placed } = layout;
   const font = 12;
   const flatRow = !vertical && pop?.res.mode === 'flat' && pop.res.flatFit !== null;
-  const axisY = lineY + 51 + (flatRow ? 16 : 0); // below the window's grips, which hang under the popularity lane
+  // Sorted chart: the roles with no value sit in their own group; its words show only when a dot is in it.
+  const missingDots = axis && axis.missing ? placed.filter((q) => axis.values.get(q.roleId) == null) : [];
+  const tickRow = !!axis && !vertical && (axis.ticks.length > 0 || missingDots.length > 0);
+  const axisY = lineY + 51 + (flatRow ? 16 : 0) + (tickRow ? 16 : 0); // below the window's grips, which hang under the popularity lane
   const BOT = lineY + 15; // horizontal: bottom of the window band, under the lane
   const H = vertical ? height : axisY + 8;
   const nums = placed.filter((p) => p.kind === 'num').sort((a, b) => (a.order ?? 0) - (b.order ?? 0));
@@ -195,12 +212,17 @@ export default function MatchLine({
   // The window: a soft band over the score range in view, at least one circle tall, padded so circles sit inside it.
   let band: { a0: number; a1: number } | null = null;
   if (range) {
-    const dA = layout.dOf(range.hi), dB = layout.dOf(range.lo);
+    let dA = layout.dOf(range.hi), dB = layout.dOf(range.lo);
+    if (axis) {
+      const inR = dots.filter((d) => d.place >= range.range.from && d.place <= range.range.to).map((d) => layout.alongOf.get(d.roleId) ?? 0);
+      if (inR.length) { dA = Math.min(...inR); dB = Math.max(...inR); }
+    }
     let a0 = Math.min(dA, dB) - R - 5, a1 = Math.max(dA, dB) + R + 5;
     if (a1 - a0 < 2 * R + 6) { const c = (a0 + a1) / 2; a0 = c - R - 3; a1 = c + R + 3; }
     band = { a0, a1 };
   }
   const alongs = dots.map((d) => layout.alongOf.get(d.roleId) ?? 0);
+  const desc = (id: string) => axis?.describe.get(id) ?? '';
   const bandRect = band && (vertical
     ? { x: GUT, y: band.a0, w: width - 1 - GUT, h: band.a1 - band.a0 }
     : { x: width - band.a1, y: TOP, w: band.a1 - band.a0, h: BOT - TOP });
@@ -210,11 +232,12 @@ export default function MatchLine({
     : { x1: width - d0, x2: width - d1, y1: lineY, y2: lineY });
   const axisX = vertical ? AXIS_X : 0;
   const cross = (d: number) => (vertical ? { x: axisX, y: d } : { x: width - d, y: lineY });
-  const axisParts = layout.breakAt === null ? [seg(END, len - END)] : [seg(END, layout.breakAt - 3), seg(layout.breakAt + 3, len - END)];
+  const start = vertical ? 0 : END;
+  const axisParts = layout.breakAt === null ? [seg(start, len - END)] : [seg(start, layout.breakAt - 3), seg(layout.breakAt + 3, len - END)];
   const brk = layout.breakAt === null ? null : [cross(layout.breakAt - 3), cross(layout.breakAt + 3)];
 
   // The level line and its label.
-  const posMin = A0 - 15, posMax = len - A0 + 15;
+  const posMin = A1 - 15, posMax = len - A0 + 15;
   const draft = level?.draft ?? null;
   const levelAtD = draft ? layout.levelD(draft.score) : 0;
   const lineD = dragPos ?? levelAtD;
@@ -275,12 +298,17 @@ export default function MatchLine({
         '@media (prefers-reduced-motion: reduce)': { '& .win': { transition: 'none' }, '& .lvl': { transition: 'none' } },
       }}
     >
-      {rangeLine}
-      {level && <LevelText level={level} />}
+      {vertical ? (
+        // As tall as the "Sort by" row beside it, so the axis below starts where the first card does.
+        <Box sx={{ flex: 'none', height: 48, '@media (pointer: coarse)': { height: 56 }, display: 'flex', flexDirection: 'column', justifyContent: 'space-between', pb: 0.5, boxSizing: 'border-box' }}>
+          <Box>{rangeLine}</Box>
+          <Box component="p" sx={{ m: 0, fontSize: 12, textAlign: 'right', color: INK2 }}>{axis ? axis.name : 'Strength of match'}</Box>
+        </Box>
+      ) : rangeLine}
       <Box ref={ref} sx={vertical ? { position: 'relative', flex: 1, minHeight: 0 } : { position: 'relative' }}>
         <svg
           width={width} height={H} role="group"
-          aria-label={`Your ${dots.length} open roles on a line for strength of match, from ${vertical ? 'stronger at the top to weaker at the bottom' : 'weaker on the left to stronger on the right'}. The top ${nums.length} are numbered buttons in order; the rest are small dots.`}
+          aria-label={`Your ${dots.length} open roles on a line for ${axis ? `${axis.name}, from ${axis.top} at the ${vertical ? 'top' : 'right'} to ${axis.bottom} at the ${vertical ? 'bottom' : 'left'}` : `strength of match, from ${vertical ? 'stronger at the top to weaker at the bottom' : 'weaker on the left to stronger on the right'}`}. The top ${nums.length} are numbered buttons in order; the rest are small dots.`}
           style={{ display: 'block', overflow: 'visible', pointerEvents: 'none', zIndex: 1, ...(vertical ? { position: 'absolute', inset: 0 } : { position: 'relative' }) }}
         >
           {bandRect && (
@@ -324,7 +352,7 @@ export default function MatchLine({
             const c = at?.y ?? base.y;
             if (p.kind === 'dot') {
               const name = p.missesPin ? `${p.title} (misses a pin)` : p.title;
-              const tipHere = { x: px, y: c - p.d / 2 - 6, lines: [`${p.place}. ${name}`, p.company], note: popNote(p.roleId), id: p.roleId };
+              const tipHere = { x: px, y: c - p.d / 2 - 6, lines: [`${p.place}. ${name}`, p.company, ...(desc(p.roleId) ? [desc(p.roleId)] : [])], note: popNote(p.roleId), id: p.roleId };
               return (
                 <g key={p.roleId} style={{ cursor: 'pointer' }} pointerEvents="all"
                   onPointerDown={(e) => { pointer.current = e.pointerType; }}
@@ -347,10 +375,10 @@ export default function MatchLine({
             }
             const on = highlight.has(p.roleId);
             const showNum = p.d >= 16;
-            const show = () => setTip({ x: px, y: c - p.d / 2 - 6, id: p.roleId, lines: [`${p.place}. ${p.title}`, p.company, ...(p.location ? [p.location] : []), ...(p.missesPin ? ['Misses a pin'] : [])], note: popNote(p.roleId) });
+            const show = () => setTip({ x: px, y: c - p.d / 2 - 6, id: p.roleId, lines: [`${p.place}. ${p.title}`, p.company, ...(p.location ? [p.location] : []), ...(p.missesPin ? ['Misses a pin'] : []), ...(desc(p.roleId) ? [desc(p.roleId)] : [])], note: popNote(p.roleId) });
             return (
               <g
-                key={p.roleId} role="button" tabIndex={0} pointerEvents="all" aria-label={`Number ${p.order}: ${p.title} at ${p.company}${p.starred ? ', bookmarked' : ''}${p.missesPin ? ', misses a pin' : ''}. ${popLabel(p.roleId)} Go to this role.`}
+                key={p.roleId} role="button" tabIndex={0} pointerEvents="all" aria-label={`Number ${p.order}: ${p.title} at ${p.company}${p.starred ? ', bookmarked' : ''}${p.missesPin ? ', misses a pin' : ''}. ${desc(p.roleId) ? `${desc(p.roleId)}. ` : ''}${popLabel(p.roleId)} Go to this role.`}
                 style={{ cursor: 'pointer', outline: 'none' }}
                 onMouseEnter={show} onMouseLeave={() => setTip(null)} onFocus={show} onBlur={() => setTip(null)}
                 onClick={() => onSelect(p.roleId)}
@@ -368,35 +396,65 @@ export default function MatchLine({
               </g>
             );
           })}
+          {axis && (
+            <g aria-hidden="true">
+              {axis.ticks.map((t, i) => {
+                const d = layout.dOf(t.value);
+                if (vertical) {
+                  return (
+                    <g key={i}>
+                      <line x1={AXIS_X - 4} x2={AXIS_X} y1={d} y2={d} stroke={LINE} strokeWidth={1.5} />
+                      <text x={AXIS_X - 8} y={d + 4} textAnchor="end" fontSize={font} fill={INK2} stroke="#fff" strokeWidth={3} paintOrder="stroke">{t.label}</text>
+                    </g>
+                  );
+                }
+                return <line key={i} x1={width - d} x2={width - d} y1={lineY} y2={lineY + 4} stroke={LINE} strokeWidth={1.5} />;
+              })}
+              {!vertical && (() => {
+                // Labels centred on their tick, kept inside the chart; one that would touch the one before it is dropped.
+                let right = -Infinity;
+                return [...axis.ticks].sort((a, b) => layout.dOf(b.value) - layout.dOf(a.value)).map((t, i) => {
+                  const w = t.label.length * 6.6;
+                  const x = Math.min(Math.max(width - layout.dOf(t.value), w / 2), width - w / 2);
+                  if (x - w / 2 < right + 8) return null;
+                  right = x + w / 2;
+                  return <text key={i} x={x} y={lineY + 51} textAnchor="middle" fontSize={font} fill={INK2}>{t.label}</text>;
+                });
+              })()}
+              {missingDots.length > 0 && layout.missingAt !== null && (vertical
+                ? <text x={AXIS_X - 9} y={layout.missingAt - 14} textAnchor="end" fontSize={font} fill={INK2} stroke="#fff" strokeWidth={3} paintOrder="stroke">{axis.missing}</text>
+                : <text x={0} y={lineY + 51} fontSize={font} fill={INK2}>{axis.missing}</text>)}
+            </g>
+          )}
           {vertical ? (
             <>
-              <text x={width} y={14} fontSize={font} fill={INK2} textAnchor="end">Strength of match</text>
-              <text x={width} y={H - 4} fontSize={font} fill={INK2} textAnchor="end">Weaker</text>
+              <text x={width} y={H - 4} fontSize={font} fill={INK2} textAnchor="end">{axis ? axis.bottom : 'Weaker'}</text>
             </>
           ) : (
             <>
-              <text x={0} y={12} fontSize={font} fill={INK2}>Strength of match</text>
-              <text x={0} y={axisY} fontSize={font} fill={INK2}>Weaker</text>
-              <text x={width} y={axisY} fontSize={font} fill={INK2} textAnchor="end">Stronger</text>
+              <text x={0} y={12} fontSize={font} fill={INK2}>{axis ? axis.name : 'Strength of match'}</text>
+              <text x={0} y={axisY} fontSize={font} fill={INK2}>{axis ? axis.bottom : 'Weaker'}</text>
+              <text x={width} y={axisY} fontSize={font} fill={INK2} textAnchor="end">{axis ? axis.top : 'Stronger'}</text>
             </>
           )}
         </svg>
         {range && band && (
           <RangeControl
-            vertical={vertical} width={width} a0={band.a0} a1={band.a1} bandTop={TOP} bandBottom={BOT}
-            range={range.range} total={range.total} alongs={alongs} cands={range.cands} roleText={range.roleText}
+            vertical={vertical} width={width} a0={band.a0} a1={band.a1} bandTop={TOP} bandBottom={BOT} gutter={axis && vertical ? 0 : undefined}
+            range={range.range} total={range.total} alongs={axis ? spreadPlaces(alongs) : alongs} cands={range.cands} roleText={range.roleText}
             onChange={range.onChange} dragging={winDrag} setDragging={setWinDrag}
           />
         )}
         {level && setLines.length > 0 && (
-          <SetBells lines={setLines} bells={setBells} vertical={vertical} width={width} onEdit={level.onEdit} onRemove={level.onRemove} />
+          <SetBells lines={setLines} bells={setBells} vertical={vertical} width={width} len={len} onEdit={level.onEdit} onRemove={level.onRemove} onNew={level.onNew} />
         )}
         {draft && (
           <LevelHandle
-            draft={draft} vertical={vertical} width={width} lineD={lineD} posMin={posMin} posMax={posMax}
+            draft={draft} vertical={vertical} width={width} len={len} lineD={lineD} posMin={posMin} posMax={posMax}
             alongs={placed.map((p) => p.along)} scores={placed.map((p) => p.score)} dragging={dragPos !== null} setDrag={setDragPos}
           />
         )}
+        {vertical && corner && <Box sx={{ position: 'absolute', left: 0, bottom: 0, zIndex: 2, display: 'flex', alignItems: 'center', minHeight: 24 }}>{corner}</Box>}
         {tip && (() => {
           const note = tip.note ?? [];
           const box = { position: 'absolute', bgcolor: '#161A22', color: '#fff', fontSize: 12, lineHeight: 1.33, px: 1, py: 0.5, borderRadius: '6px', pointerEvents: 'none', zIndex: 3 } as const;
@@ -410,6 +468,7 @@ export default function MatchLine({
           return <Box role="tooltip" sx={{ ...box, left: 8, width: width - 16, py: 1, top: below ? tip.y + 22 : tip.y - 10, transform: below ? 'none' : 'translateY(-100%)' }}>{body}</Box>;
         })()}
       </Box>
+      {!vertical && corner && <Box sx={{ mt: 0.5, textAlign: 'left' }}>{corner}</Box>}
       {pop && <Box component="p" sx={{ position: 'absolute', width: '1px', height: '1px', overflow: 'hidden', clip: 'rect(0 0 0 0)', whiteSpace: 'nowrap', m: 0 }}>{chartLine(pop.res)}</Box>}
       {caption && <Box component="p" sx={{ m: 0, mt: level ? 1 : 0.5, color: INK2, fontSize: 12, lineHeight: level ? 1.35 : undefined }}>{caption}</Box>}
     </Box>

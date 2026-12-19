@@ -19,6 +19,7 @@ import type { LevelProps } from './LevelLine';
 import { bookmarkedIds, sameIds, toggleBookmark, type useFeedback } from './useFeedback';
 import { PopularityContext, useCardFocus } from './PopularityFact';
 import { computePopularity, largestMove } from '@/matching/popularity';
+import { axisFor } from './sortAxis';
 import { DEFAULT_RANGE, MORE, clampRange, include, more, snapPlaces, type Range } from './range';
 
 export interface RecommendedState {
@@ -31,7 +32,7 @@ export interface RecommendedState {
   token: number;
   /** One line saying what the last update did. */
   notice: string | null;
-  /** What the last re-rank from "Re-rank with my bookmarks" changed; shown under the bookmarks only. */
+  /** What the last re-rank from "Re-rank using these roles as indicative" changed; shown under the bookmarks only. */
   bookmarkNotice?: string | null;
 }
 
@@ -71,7 +72,7 @@ function Skeletons() {
 const RAIL_MIN_H = 320 + 112;
 
 export default function RecommendedTab({
-  recruiter, detail, ranking, fb, goTo, onRetry, onUpdate, actions, pinBar, settings, popularityOff, popularityReverse, level,
+  recruiter, detail, ranking, fb, goTo, onRetry, onUpdate, actions, pinBar, settings, popularityOff, popularityReverse, level, toLevel,
 }: {
   recruiter: RecruiterSummary | null;
   detail: RecruiterDetail | null;
@@ -94,6 +95,8 @@ export default function RecommendedTab({
   popularityReverse?: boolean;
   /** The alert level line on the match line. */
   level?: LevelProps | null;
+  /** Changes when the alert level is asked for: a sorted list goes back to the recommended sort. */
+  toLevel?: number;
 }) {
   const data = ranking.recruiterId === recruiter?.id ? ranking.data : null;
   const ranked = useMemo(() => data?.results ?? [], [data]);
@@ -113,6 +116,7 @@ export default function RecommendedTab({
   const sort = sortState.rid === recruiterKey ? sortState.key : 'recommended';
   const all = useMemo(() => sortRoles(ranked, sort), [ranked, sort]);
   const byRecommended = sort === 'recommended';
+  const axis = useMemo(() => (sort === 'recommended' ? null : axisFor(sort, all)), [sort, all]);
   const n = all.length;
   const range = useMemo(() => clampRange(win.rid === recruiterKey ? win.range : DEFAULT_RANGE, n), [win, recruiterKey, n]);
   const setRange = (r: Range) => setWin((w) => (w.rid === recruiterKey && w.range.from === r.from && w.range.to === r.to ? w : { rid: recruiterKey, range: r }));
@@ -121,6 +125,20 @@ export default function RecommendedTab({
     setWin({ rid: recruiterKey, range: DEFAULT_RANGE });
   };
   useEffect(() => { setSelected(null); }, [recruiterKey]);
+  const lastToLevel = useRef(toLevel);
+  useEffect(() => {
+    if (toLevel === lastToLevel.current) return;
+    lastToLevel.current = toLevel;
+    if (toLevel && toLevel > 0 && !byRecommended) chooseSort('recommended');
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [toLevel]);
+  // "Alerts use strength of match": once the recommended sort is drawn, the keyboard goes on from the alert line.
+  const focusLevel = useRef(false);
+  useEffect(() => {
+    if (!byRecommended || !focusLevel.current) return;
+    focusLevel.current = false;
+    (document.getElementById('alert-level') ?? document.getElementById('rec-h'))?.focus({ preventScroll: true });
+  }, [byRecommended]);
   // The rail takes the room left under it: from its own top (or the 16px sticky offset, whichever is lower) to the bottom of the window less 16px.
   // It holds the window text and the alert words (about 112px), so a short screen still leaves the chart 320px.
   const recruiterId = recruiter?.id;
@@ -218,9 +236,9 @@ export default function RecommendedTab({
     () => all.map((r, i) => {
       const place = i + 1;
       const listed = place >= range.from && place <= range.to;
-      return { roleId: r.roleId, title: r.title, company: r.company, location: r.location, score: r.score, place, order: listed || (byRecommended && place <= NUMBERED) ? place : null, passed: passedIds.has(r.roleId), starred: starredSet.has(r.roleId), missesPin: !!r.pins && !r.meetsPins };
+      return { roleId: r.roleId, title: r.title, company: r.company, location: r.location, score: r.score, place, order: listed || place <= NUMBERED ? place : null, passed: passedIds.has(r.roleId), starred: starredSet.has(r.roleId), missesPin: !!r.pins && !r.meetsPins };
     }),
-    [all, range, byRecommended, passedIds, starredSet],
+    [all, range, passedIds, starredSet],
   );
 
   const pinsOn = !!all[0]?.pins;
@@ -333,11 +351,21 @@ export default function RecommendedTab({
       dots={dots}
       loading={!data}
       vertical={vertical}
-      range={byRecommended ? rangeWin : null}
+      range={rangeWin}
       viewing={inView}
-      level={level}
+      level={byRecommended ? level : null}
+      axis={axis}
+      corner={byRecommended ? undefined : (
+        <Button
+          variant="text" size="small"
+          onClick={() => { focusLevel.current = true; chooseSort('recommended'); }}
+          sx={{ px: 0, py: 0, minHeight: 24, lineHeight: 1.4, minWidth: 0, fontSize: 12, fontWeight: 600, textTransform: 'none', color: '#5025D0', '&:hover': { bgcolor: '#F1ECFE' }, '&:focus-visible': { outline: '2px solid #161A22', outlineOffset: 2 }, '@media (pointer: coarse)': { minHeight: 44 } }}
+        >
+          Alerts use strength of match
+        </Button>
+      )}
       scaleDots={all}
-      pop={res.roles.size ? { res, active: factRole ?? focusRole ?? hovered, fallback: largestMove(res, cards.map((r) => r.roleId)) } : null}
+      pop={byRecommended && res.roles.size ? { res, active: factRole ?? focusRole ?? hovered, fallback: largestMove(res, cards.map((r) => r.roleId)) } : null}
       caption={pinsOn && anyMiss ? 'Outlined roles miss a pin.' : ''}
       highlight={new Set([...(selected ? [selected] : []), ...(hovered ? [hovered] : [])])}
       onSelect={select}

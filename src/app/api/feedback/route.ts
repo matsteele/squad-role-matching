@@ -5,7 +5,7 @@ import type { ApiError } from '@/app/_data/types';
 import { canonicalPin } from '@/app/_data/pins';
 import { pinsFor } from '@/app/_data/feedback';
 import { nextAlertNo, replaceableLegacy, storedAlerts } from '@/app/_data/alertStore';
-import { CHOICE_KEYS, parseChoices, type Choices } from '@/matching/choices';
+import { CHOICE_KEYS, noChoices, parseChoices, type Choices } from '@/matching/choices';
 import { SORT_KEYS } from '@/components/recommended/sort';
 import { isDefault, parseWeights, type SignalWeights } from '@/matching/signalWeights';
 
@@ -176,20 +176,26 @@ export async function POST(req: Request) {
       const r = rows[0];
       if (r.choices) {
         const out: Choices = {};
-        for (const k of CHOICE_KEYS) {
-          const c = r.choices[k];
-          if (!c) continue;
-          if (k === 'location' || k === 'setup' || k === 'function') {
-            const vals: string[] = [];
-            for (const v of c.values ?? []) {
-              const cv = await canonicalPin(recruiterId, k, v);
-              if (!cv) throw new Bad('Invalid choices');
-              if (!vals.includes(cv)) vals.push(cv);
-            }
-            out[k] = { ...c, values: vals };
-          } else out[k] = c;
+        for (const layer of ['prefer', 'only'] as const) {
+          const set = r.choices[layer];
+          if (!set) continue;
+          const kept: NonNullable<Choices['prefer']> = {};
+          for (const k of CHOICE_KEYS) {
+            const c = set[k];
+            if (!c) continue;
+            if (k === 'location' || k === 'setup' || k === 'function') {
+              const vals: string[] = [];
+              for (const v of c.values ?? []) {
+                const cv = await canonicalPin(recruiterId, k, v);
+                if (!cv) throw new Bad('Invalid choices');
+                if (!vals.includes(cv)) vals.push(cv);
+              }
+              kept[k] = { ...c, values: vals };
+            } else kept[k] = c;
+          }
+          if (Object.keys(kept).length) out[layer] = kept;
         }
-        r.choices = Object.keys(out).length ? out : null;
+        r.choices = noChoices(out) ? null : out;
       }
       const replaces = typeof b.replaces === 'number' ? b.replaces : null;
       // One transaction: the number, the undo row of the alert an edit replaces, and the new row. The lock keeps two saves from sharing a number.

@@ -2,13 +2,29 @@ import { sql } from '@/matching/db';
 import type { Choices } from '@/matching/choices';
 import { isDefault, parseWeights, type SignalWeights } from '@/matching/signalWeights';
 import type { Pin, PinGroup } from '@/matching/types';
-import { choicesToPins, fromPins } from '@/matching/alerts';
+import { choicesToPins } from '@/matching/alerts';
+import { fromPins, noChoices, parseChoices, type Choice, type ChoiceKey } from '@/matching/choices';
 
 export { choicesToPins };
 
 /** One text for settings that have the same effect: alerts sharing it share one ranking. */
 export const settingsKey = (a: { choices: Choices | null; weights: SignalWeights | null }) =>
   JSON.stringify([choicesToPins(a.choices).map((p) => `${p.group}:${p.value}`).sort(), Object.entries(a.weights ?? {}).filter(([, v]) => v !== 'normal').sort()]);
+
+/** Rows stored before the two layers: each consideration held its own `layer`. They are read as weight factors (prefer) or filters (only). */
+function readChoices(raw: unknown): Choices | null {
+  const c = parseChoices(raw);
+  if (c && !noChoices(c)) return c;
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null;
+  const out: Choices = {};
+  for (const [k, v] of Object.entries(raw as Record<string, { layer?: string }>)) {
+    if (!v || typeof v !== 'object' || !(v.layer === 'prefer' || v.layer === 'only')) continue;
+    const { layer, ...rest } = v as { layer: 'prefer' | 'only' } & Record<string, unknown>;
+    (out[layer] ??= {})[k as ChoiceKey] = rest as Choice;
+  }
+  const again = parseChoices(out);
+  return again && !noChoices(again) ? again : null;
+}
 
 /** One alert a recruiter has set and not removed. */
 export interface StoredAlert {
@@ -20,7 +36,7 @@ export interface StoredAlert {
   weights: SignalWeights | null;
 }
 
-/** Pins that were live just before row `beforeId` was written: undone only counts when the undo came first. Oldest first, no repeats. */
+/** Pin rows that were live just before row `beforeId` was written: undone only counts when the undo came first. Oldest first, no repeats. */
 async function pinsBefore(recruiterId: string, beforeId: number): Promise<Pin[]> {
   const rows = await sql<{ pin_group: PinGroup; pin_value: string }[]>`
     select e.pin_group, e.pin_value from matching.recommendation_event e
@@ -49,7 +65,7 @@ async function latestLegacy(recruiterId: string) {
 
 /**
  * The alerts set and not removed, oldest first: the `alert` rows, and the older `alert_level` row when it is the latest, not undone and has
- * a level. That one is alert 1, with the pins (as Prefer) and weights that were live when it was stored.
+ * a level. That one is alert 1, with the weight factors (from the pin rows) and weights that were live when it was stored.
  */
 export async function storedAlerts(recruiterId: string): Promise<StoredAlert[]> {
   const rows = await sql<{ id: string; level: number; alert_no: number; choices: unknown; weights: unknown }[]>`
@@ -61,11 +77,11 @@ export async function storedAlerts(recruiterId: string): Promise<StoredAlert[]> 
   const legacy = await latestLegacy(recruiterId);
   if (legacy && !legacy.undone && legacy.level !== null) {
     const pins = await pinsBefore(recruiterId, legacy.id);
-    out.push({ id: legacy.id, no: 1, level: legacy.level, choices: pins.length ? fromPins(pins as never) : null, weights: await weightsBefore(recruiterId, legacy.id) });
+    out.push({ id: legacy.id, no: 1, level: legacy.level, choices: pins.length ? fromPins(pins) : null, weights: await weightsBefore(recruiterId, legacy.id) });
   }
   for (const r of rows) {
     const w = parseWeights(r.weights);
-    out.push({ id: Number(r.id), no: r.alert_no, level: r.level, choices: (r.choices as Choices | null) ?? null, weights: w && !isDefault(w) ? w : null });
+    out.push({ id: Number(r.id), no: r.alert_no, level: r.level, choices: readChoices(r.choices), weights: w && !isDefault(w) ? w : null });
   }
   return out.sort((a, b) => a.id - b.id);
 }

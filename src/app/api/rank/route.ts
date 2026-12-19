@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server';
 import { AS_OF_ISO } from '@/app/_data/config';
 import { DEFAULT_RANKER, getRanker } from '@/app/_data/rankers';
-import { rankWith } from '@/app/_data/rank';
+import { rankWith } from '@/app/_data/rankList';
 import { getRecruiter } from '@/app/_data/recruiters';
 import { roleCards } from '@/app/_data/roles';
 import type { ApiError, RankedRole, RankResponse } from '@/app/_data/types';

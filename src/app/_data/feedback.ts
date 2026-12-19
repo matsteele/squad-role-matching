@@ -3,7 +3,7 @@ import type { Pin, PinGroup } from '@/matching/types';
 import { isDefault, parseWeights, type SignalWeights } from '@/matching/signalWeights';
 
 /**
- * Roles this recruiter currently has bookmarked: `save` rows, and `good_match` rows from before the single Bookmark control (undone ones removed). A role with both is listed once.
+ * Roles this recruiter currently has starred: `good_match` rows, and `save` rows from the earlier control (undone ones removed). A role with both is listed once.
  * Read by the API route and passed to the ranker as an explicit input; the ranker, the eval and training never read feedback.
  */
 export async function goodMatchRoleIds(recruiterId: string): Promise<string[]> {

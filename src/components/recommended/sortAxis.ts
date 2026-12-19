@@ -116,11 +116,11 @@ export function axisFor(sort: AxisSort, sorted: RankedRole[]): SortAxis {
     for (const r of sorted) {
       const pay = payFor(r);
       values.set(r.roleId, pay);
-      describe.set(r.roleId, pay === null ? 'No pay listed' : `Up to ${money(pay)}`);
+      describe.set(r.roleId, pay === null ? 'Pay not known' : `Up to ${money(pay)}`);
     }
     const rg = range();
     const ticks = rg ? niceTicks(rg.lo, rg.hi, 1).map((value) => ({ value, label: money(value) })) : [];
-    return { name: 'Pay', top: 'Higher', bottom: 'Lower', values, ticks: distinct(ticks), missing: anyNull() ? 'No pay listed' : null, describe };
+    return { name: 'Pay', top: 'Higher', bottom: 'Lower', values, ticks: distinct(ticks), missing: anyNull() ? 'Pay not known' : null, describe };
   }
 
   if (sort === 'recruiters') {

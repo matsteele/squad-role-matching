@@ -1,6 +1,7 @@
 // Types shared by the rankers, the eval and the demo.
 // See docs/contract.md before changing it.
 
+import type { ChoiceKey } from './choices';
 import type { SignalWeights } from './signalWeights';
 
 export type RecruiterId = string;
@@ -47,10 +48,10 @@ export interface GroupSignal {
   /** Extra facts for the evidence text (all matched and unmatched skills, stated preferences, past roles at the company). */
   detail?: Record<string, unknown>;
 }
-export type RoleSignals = Partial<Record<'semantic' | 'skills' | 'company' | 'track_record' | 'preferences' | 'popularity' | 'comp' | 'saved', GroupSignal>>;
+export type RoleSignals = Partial<Record<'semantic' | 'skills' | 'company' | 'track_record' | 'preferences' | 'popularity' | 'comp' | 'saved', GroupSignal>> & { [k: `choice_${string}`]: GroupSignal | undefined };
 
 export type PinGroup = 'location' | 'setup' | 'function';
-/** One value a recruiter pinned. Several values in a group mean any of them; a role must meet every pinned group. */
+/** One value a recruiter pinned (stored by earlier versions; read as Prefer by choices.ts `fromPins`). Several values in a group mean any of them; a role must meet every pinned group. */
 export interface Pin {
   group: PinGroup;
   value: string;
@@ -66,10 +67,6 @@ export interface ScoredRole {
   roleId: RoleId;
   score: number;
   reasons: Reason[];
-  /** Hybrid ranker only, and only when the context carried pins. */
-  pins?: PinStatus;
-  /** True when every pinned group is met. Absent without pins. */
-  meetsPins?: boolean;
   /** Hybrid ranker only. Additive; does not affect score, order or reasons. */
   signals?: RoleSignals;
 }
@@ -85,11 +82,11 @@ export interface RankContext {
    */
   goodMatchRoleIds?: RoleId[];
   /**
-   * Values this recruiter pinned for this request. Passed in by the caller (the demo's API route); rankers never read them
-   * from the database, and the eval and training never set it. They replace the stated preferences of the same group as
-   * input to the preference features, and roles meeting every pinned group are listed first.
+   * What the recruiter's Prefer choices add to each role's score, by consideration. Passed in by the caller (the demo's API route); rankers never read
+   * them from the database, and the eval and training never set it. The score stays the intercept plus the contributions plus these amounts, which
+   * come back in `signals` as `choice_<key>`. Absent or empty: unchanged.
    */
-  pins?: Pin[];
+  added?: Map<RoleId, Partial<Record<ChoiceKey, number>>>;
   /**
    * The recruiter's own multipliers on each group's contribution. Passed in by the caller (the demo's API route); rankers never read
    * them from the database, and the eval and training never set it. Hybrid ranker only. The score stays the intercept plus the

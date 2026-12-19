@@ -3,16 +3,18 @@ import { sql } from '@/matching/db';
 import { getRecruiter } from '@/app/_data/recruiters';
 import type { ApiError } from '@/app/_data/types';
 import { canonicalPin } from '@/app/_data/pins';
+import { canonicalChoices } from '@/app/_data/choices';
 import { pinsFor } from '@/app/_data/feedback';
+import { noChoices, parseChoices, type Choices } from '@/matching/choices';
 import { SORT_KEYS } from '@/components/recommended/sort';
 import { isDefault, parseWeights, type SignalWeights } from '@/matching/signalWeights';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
 
-// Append-only validation signals. Only good_match, pin and weights are read for ranking (by /api/rank, passed to the hybrid ranker); the rest is stored.
+// Append-only validation signals. Only good_match, pin, choices and weights are read for ranking (by /api/rank, passed to the hybrid ranker); the rest is stored.
 const KINDS = ['shown', 'save', 'pass', 'fact', 'undo', 'good_match', 'pin', 'alert_level',
-  'weights', 'cart', 'cart_order'] as const;
+  'weights', 'choices', 'cart', 'cart_order'] as const;
 const PIN_GROUPS = ['location', 'setup', 'function'] as const;
 const REASONS = ['wrong_kind', 'pay', 'client', 'crowded', 'no_candidates'] as const;
 const GROUPS = ['semantic', 'skills', 'company', 'track_record', 'preferences', 'popularity', 'comp', 'saved'] as const;
@@ -36,6 +38,8 @@ export interface FeedbackEvent {
   pinValue?: string | null;
   /** weights rows only: step per signal group; null = the model's own weights. */
   weights?: SignalWeights | null;
+  /** choices rows only: what the recruiter prefers or only shows; null = none. */
+  choices?: Choices | null;
   /** cart_order only: the cart's roles in the recruiter's order. */
   roleIds?: string[] | null;
 }
@@ -61,13 +65,13 @@ interface Row {
   listId: string; roleId: string | null; kind: (typeof KINDS)[number]; position: number | null; ranker: string | null;
   asOf: string | null; reason: string | null; factGroup: string | null; verdict: string | null; undoes: number | null; level: number | null;
   pinGroup: (typeof PIN_GROUPS)[number] | null; pinValue: string | null; roleIds: string[] | null;
-  weights: SignalWeights | null;
+  weights: SignalWeights | null; choices: Choices | null;
   sort: (typeof SORT_KEYS)[number] | null;
 }
 
 function parseOne(b: Record<string, unknown>, kind: (typeof KINDS)[number], listId: string): Row {
   const row: Row = { listId, roleId: null, kind, position: pos(b.position), ranker: null, asOf: null, reason: null, factGroup: null, verdict: null, undoes: null, level: null, pinGroup: null, pinValue: null, roleIds: null,
-    weights: null, sort: null };
+    weights: null, choices: null, sort: null };
   if (b.ranker !== undefined && b.ranker !== null) row.ranker = str(b.ranker, 'ranker');
   if (b.asOf !== undefined && b.asOf !== null) {
     if (typeof b.asOf !== 'string' || !/^\d{4}-\d{2}-\d{2}/.test(b.asOf)) throw new Bad('Invalid asOf');
@@ -86,7 +90,15 @@ function parseOne(b: Record<string, unknown>, kind: (typeof KINDS)[number], list
       row.weights = isDefault(w) ? null : w;
     }
   }
-  if (kind !== 'undo' && kind !== 'pin' && kind !== 'alert_level' && kind !== 'weights' && kind !== 'cart_order') row.roleId = str(b.roleId, 'roleId');
+  if (kind === 'choices') {
+    // null (or nothing chosen) = none. The values are made canonical by the route, which needs the recruiter.
+    if (b.choices !== null && b.choices !== undefined) {
+      const c = parseChoices(b.choices);
+      if (!c) throw new Bad('Invalid choices');
+      row.choices = noChoices(c) ? null : c;
+    }
+  }
+  if (kind !== 'undo' && kind !== 'pin' && kind !== 'alert_level' && kind !== 'weights' && kind !== 'choices' && kind !== 'cart_order') row.roleId = str(b.roleId, 'roleId');
   if (kind === 'pin') {
     row.pinGroup = oneOf(b.pinGroup, PIN_GROUPS, 'pinGroup');
     row.pinValue = str(b.pinValue, 'pinValue');
@@ -159,6 +171,11 @@ export async function POST(req: Request) {
         existingPin = Number(e.id);
       }
     }
+    if (kind === 'choices' && rows[0].choices) {
+      const c = await canonicalChoices(recruiterId, rows[0].choices);
+      if (!c) throw new Bad('Invalid choices');
+      rows[0].choices = c;
+    }
     // Adding what is already in the cart changes nothing: answer with the row that holds it.
     if (kind === 'cart') {
       const [e] = await sql<{ id: string }[]>`
@@ -181,9 +198,9 @@ export async function POST(req: Request) {
         const [{ id }] = await tx<{ id: string }[]>`
           insert into matching.recommendation_event
             (list_id, recruiter_id, role_id, kind, position, ranker, as_of, reason, fact_group, verdict, undoes, level, pin_group, pin_value,
-             weights, role_ids, sort)
+             weights, role_ids, choices, sort)
           values (${r.listId}, ${recruiterId}, ${r.roleId}, ${r.kind}, ${r.position}, ${r.ranker}, ${r.asOf}, ${r.reason}, ${r.factGroup}, ${r.verdict}, ${r.undoes}, ${r.level}, ${r.pinGroup}, ${r.pinValue},
-             ${r.weights ? sql.json(r.weights as never) : null}, ${r.roleIds}, ${r.sort})
+             ${r.weights ? sql.json(r.weights as never) : null}, ${r.roleIds}, ${r.choices ? sql.json(r.choices as never) : null}, ${r.sort})
           returning id`;
         ids.push(Number(id));
       }
@@ -195,28 +212,30 @@ export async function POST(req: Request) {
   }
 }
 
-/** Current signals for a recruiter: everything except impressions, undo rows, and the events an undo reversed. Of alert_level, weights and cart_order rows only the latest. */
+/** Current signals for a recruiter: everything except impressions, undo rows, and the events an undo reversed. Of alert_level, weights, choices and cart_order rows only the latest. */
 export async function GET(req: Request) {
   const recruiterId = new URL(req.url).searchParams.get('recruiter');
   if (!recruiterId) return err('Missing query parameter: recruiter', 400);
   const rows = await sql<
     { id: string; at: Date; list_id: string; role_id: string | null; kind: FeedbackEvent['kind']; position: number | null; reason: string | null; fact_group: string | null; verdict: string | null; level: number | null; pin_group: string | null; pin_value: string | null;
-      weights: SignalWeights | null; role_ids: string[] | null }[]
+      weights: SignalWeights | null; choices: Choices | null; role_ids: string[] | null }[]
   >`
     select e.id, e.at, e.list_id, e.role_id, e.kind, e.position, e.reason, e.fact_group, e.verdict, e.level, e.pin_group, e.pin_value,
-      e.weights, e.role_ids
+      e.weights, e.choices, e.role_ids
     from matching.recommendation_event e
     where e.recruiter_id = ${recruiterId}
       and e.kind not in ('shown', 'undo')
       and not exists (select 1 from matching.recommendation_event u where u.undoes = e.id)
       and (e.kind <> 'alert_level' or e.id = (select max(a.id) from matching.recommendation_event a where a.recruiter_id = e.recruiter_id and a.kind = 'alert_level'))
       and (e.kind <> 'weights' or e.id = (select max(a.id) from matching.recommendation_event a where a.recruiter_id = e.recruiter_id and a.kind = 'weights'))
+      and (e.kind <> 'choices' or e.id = (select max(a.id) from matching.recommendation_event a where a.recruiter_id = e.recruiter_id and a.kind = 'choices'))
       and (e.kind <> 'cart_order' or e.id = (select max(a.id) from matching.recommendation_event a where a.recruiter_id = e.recruiter_id and a.kind = 'cart_order'))
     order by e.id`;
   const events: FeedbackEvent[] = rows.map((r) => ({
     id: Number(r.id), at: r.at.toISOString(), listId: r.list_id, roleId: r.role_id, kind: r.kind,
     position: r.position, reason: r.reason, factGroup: r.fact_group, verdict: r.verdict, level: r.level, pinGroup: r.pin_group, pinValue: r.pin_value, roleIds: r.role_ids,
     ...(r.kind === 'weights' ? { weights: r.weights } : {}),
+    ...(r.kind === 'choices' ? { choices: r.choices } : {}),
   }));
   return NextResponse.json({ events });
 }

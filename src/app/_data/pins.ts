@@ -10,7 +10,7 @@ import {
 
 // Role data is a static snapshot; load it once per server process.
 let roleData: Promise<RoleData> | undefined;
-const roles = () => (roleData ??= loadRoleData().catch((e) => { roleData = undefined; throw e; }));
+export const roles = () => (roleData ??= loadRoleData().catch((e) => { roleData = undefined; throw e; }));
 
 /** A city is offered only when at least this many open roles name it (any recruiter's); below this it is not a useful filter. */
 const MIN_CITY_ROLES = 3;

@@ -130,8 +130,8 @@ function Matcher() {
           let bookmarkNotice: string | null = null;
           let token = r.token;
           if (isUpdate === 'pin' && r.data) {
-            const meet = data.results.filter((x) => x.meetsPins).length;
-            notice = !data.pins?.length ? 'Updated. No pins are set.' : meet === 0 ? 'No open role meets all your pins. Each of these misses at least one.' : `Updated. ${meet} of ${data.candidates} open roles meet your pins.`;
+            const meet = data.results.filter((x) => x.verdicts && Object.values(x.verdicts).every((v) => v === 'match')).length;
+            notice = !data.choices ? 'Updated. Nothing is preferred now.' : `Updated. ${meet} of ${data.candidates} open roles match all you prefer.`;
             token += 1;
           } else if (isUpdate && r.data) {
             const before = new Set(r.data.results.slice(0, 10).map((x) => x.roleId));
@@ -168,8 +168,7 @@ function Matcher() {
     [ranked, selected, all],
   );
   const fb = useFeedback(selected?.id ?? null, list);
-  const pinned = (ranked?.pins?.length ?? 0) > 0;
-  const alerts = useAlerts({ recruiterId: selected?.id ?? null, roles: all, asOf: ranked?.asOf ?? null, fb, pinned });
+  const alerts = useAlerts({ recruiterId: selected?.id ?? null, roles: all, asOf: ranked?.asOf ?? null, fb });
   // Pins: the values come from the stored events, so a reload keeps them. A pin or unpin re-ranks as soon as the server confirms.
   const pins = useMemo(
     () => fb.events.filter((e) => e.kind === 'pin' && e.pinGroup && e.pinValue).map((e) => ({ id: e.id, group: e.pinGroup as Pin['group'], value: e.pinValue as string })),
@@ -218,23 +217,22 @@ function Matcher() {
   // The level line on the rail, from the same alerts the bell uses.
   const level: LevelProps | null = useMemo(() => {
     if (!ranked) return null;
-    const meet = pinned ? all.filter((r) => r.score > alerts.level && r.meetsPins).length : 0;
     return {
       score: alerts.level, above: alerts.above, total: alerts.total,
-      aboveText: `${alerts.above} of ${alerts.total} open ${alerts.total === 1 ? 'role is' : 'roles are'} above it${pinned ? `, ${meet} meet your pins` : ''}.`,
+      aboveText: `${alerts.above} of ${alerts.total} open ${alerts.total === 1 ? 'role is' : 'roles are'} above it.`,
       rateText: alerts.rate, suggested: alerts.isSuggested,
       levelAt: (n) => levelForCount(all, n),
       onDraft: alerts.setDraft, onCommit: alerts.commit, onReset: alerts.reset,
     };
-  }, [ranked, all, pinned, alerts.level, alerts.above, alerts.total, alerts.rate, alerts.isSuggested, alerts.setDraft, alerts.commit, alerts.reset]);
+  }, [ranked, all, alerts.level, alerts.above, alerts.total, alerts.rate, alerts.isSuggested, alerts.setDraft, alerts.commit, alerts.reset]);
   const passedIds = useMemo(() => new Set(fb.events.filter((e) => e.kind === 'pass' && e.roleId).map((e) => e.roleId as string)), [fb.events]);
   const [goTo, setGoTo] = useState<{ roleId: string; n: number } | null>(null);
   const anyInWindow = useMemo(() => {
     if (!ranked) return false;
     const to = new Date(Date.parse(ranked.asOf)).toISOString();
     const from = new Date(Date.parse(ranked.asOf) - WINDOW_DAYS * 86_400_000).toISOString();
-    return all.some((r) => r.postedAt >= from && r.postedAt < to && (!pinned || r.meetsPins === true));
-  }, [ranked, all, pinned]);
+    return all.some((r) => r.postedAt >= from && r.postedAt < to);
+  }, [ranked, all]);
   const changeLevel = () => {
     const el = document.getElementById('alert-level') ?? document.getElementById('rec-h');
     if (!el) return;
@@ -270,7 +268,7 @@ function Matcher() {
         myCandidates={b?.myCandidates ?? null}
         mySaved={selected?.savedRoles ?? null}
         bell={ranked ? {
-          alerts, passedIds, pinned, anyInWindow,
+          alerts, passedIds, pinned: false, anyInWindow,
           personal: (selected?.historyRoles ?? 0) > 0 || (ranked.goodMatchRoleIds?.length ?? 0) > 0 || !!selected && [selected.preferences.roleTypes, selected.preferences.locations, selected.preferences.functions].some((v) => v.length > 0),
           onGoTo: goToRole,
           onChangeLevel: changeLevel,

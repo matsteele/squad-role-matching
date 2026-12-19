@@ -5,6 +5,7 @@
 import { buildFeatureContext, buildReasons } from '../features';
 import { FEATURES, FEATURE_GROUP, type FeatureGroup, type FeatureName } from '../features/types';
 import type { GroupSignal, Ranker, RoleSignals, ScoredRole } from '../types';
+import type { ChoiceKey } from '../choices';
 import { FACTOR, isDefault, type WeightGroup } from '../signalWeights';
 import { contributions, logit, type LogisticModel } from './logistic';
 import { loadLatestModel } from './weights';
@@ -70,11 +71,8 @@ export function createHybridRanker(opts: HybridOptions = {}): Ranker {
       const [model, fctx] = await Promise.all([modelFor(ctx.asOf), buildFeatureContext(ctx.asOf)]);
       const good = ctx.goodMatchRoleIds ?? [];
       const withGood = good.length && fctx.withGoodMatches ? fctx.withGoodMatches(recruiterId, good) : fctx;
-      const pins = ctx.pins ?? [];
-      const use = pins.length && withGood.withPins ? withGood.withPins(recruiterId, pins) : withGood;
-      const pinStatus = pins.length && use.pinStatus ? use.pinStatus(recruiterId, ctx.candidateRoleIds, pins) : null;
       const sw = isDefault(ctx.signalWeights) ? null : ctx.signalWeights!;
-      const rows = use.featuresFor(recruiterId, ctx.candidateRoleIds);
+      const rows = withGood.featuresFor(recruiterId, ctx.candidateRoleIds);
       const centred = centreOnList(rows.map((r) => r.x));
       const FACT_GROUPS: FeatureGroup[] = ['semantic', 'skills', 'company', 'track_record', 'preferences'];
       const groupsInModel = [...new Set([...model.features.map((f) => FEATURE_GROUP[f as FeatureName]), ...FACT_GROUPS])];
@@ -111,14 +109,13 @@ export function createHybridRanker(opts: HybridOptions = {}): Ranker {
           zz = model.intercept;
           for (const g of Object.keys(byGroup) as FeatureGroup[]) zz += byGroup[g]!;
         }
+        // The recruiter's Prefer choices: a fixed amount per match, added as groups of their own so the score stays the sum of its parts.
+        const add = ctx.added?.get(r.roleId);
+        if (add) for (const k of Object.keys(add)) zz += add[k as ChoiceKey] ?? 0;
         const logP = -Math.log1p(Math.exp(-zz));
         const score = beta ? logP + beta * Math.log(Math.max(r.x[TRACK], 1e-4)) : zz;
         byGroups.push(byGroup);
-        const st = pinStatus?.get(r.roleId);
-        return {
-          roleId: r.roleId, score, reasons: buildReasons(byGroup, r.evidence),
-          ...(st ? { pins: { met: st.met, missed: st.missed, unknown: st.unknown }, meetsPins: st.meetsPins } : {}),
-        };
+        return { roleId: r.roleId, score, reasons: buildReasons(byGroup, r.evidence) };
       });
       // Signals: percentile of each group's contribution over the whole candidate list (before any limit).
       const n = rows.length;
@@ -152,8 +149,25 @@ export function createHybridRanker(opts: HybridOptions = {}): Ranker {
           (out[j].signals ??= {} as RoleSignals)[g] = sig;
         });
       }
-      // Roles meeting every pinned group first, each part in model order. Nothing is hidden.
-      return out.sort((a, b) => Number(b.meetsPins === true) - Number(a.meetsPins === true) || b.score - a.score);
+      // The added amounts, one group per consideration in use.
+      if (ctx.added?.size) {
+        const keys = new Set<ChoiceKey>();
+        for (const m of ctx.added.values()) for (const k of Object.keys(m) as ChoiceKey[]) keys.add(k);
+        for (const k of keys) {
+          const all = rows.map((r) => ctx.added!.get(r.roleId)?.[k] ?? 0);
+          // Few distinct amounts (0, some, a lot): count them once instead of comparing every pair.
+          const counts = new Map<number, number>();
+          for (const v of all) counts.set(v, (counts.get(v) ?? 0) + 1);
+          rows.forEach((r, j) => {
+            const v = all[j];
+            let lower = 0;
+            for (const [x, c] of counts) if (x < v) lower += c;
+            const ties = (counts.get(v) ?? 1) - 1;
+            (out[j].signals ??= {} as RoleSignals)[`choice_${k}`] = { contribution: v, percentile: n > 1 ? ((lower + ties / 2) / (n - 1)) * 100 : 50, available: true, values: {} };
+          });
+        }
+      }
+      return out.sort((a, b) => b.score - a.score);
     },
   };
 }

@@ -1,8 +1,5 @@
 import { sql } from '../db';
 import {
-  LOCATION_SYNONYMS,
-  findTerm,
-  normaliseKeyword,
   functionMatches,
   isEngineeringTitle,
   lookupFunctionRule,
@@ -135,12 +132,5 @@ export async function loadRoleData(): Promise<RoleData> {
   return { roles, prefs, squadRoleIds: new Set(ex.map((e) => String(e.role_id))) };
 }
 
-export function locationMatch(rule: LocationRule, a: RoleInfo): boolean {
-  if (rule.remote) return a.remote;
-  if (rule.terms) return !!(a.requiredLocation && findTerm(a.requiredLocation, rule.terms));
-  if (rule.countries.some((c) => a.countries.has(c)) || rule.continents.some((c) => a.continents.has(c))) return true;
-  const terms = LOCATION_SYNONYMS[normaliseKeyword(rule.label)];
-  return !!(terms && a.requiredLocation && findTerm(a.requiredLocation, terms));
-}
-
+export { locationMatch } from './location';
 export { functionMatches };

@@ -1,5 +1,5 @@
 'use client';
-import { memo, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { memo, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import Alert from '@mui/material/Alert';
 import Box from '@mui/material/Box';
 import Button from '@mui/material/Button';
@@ -16,8 +16,8 @@ import SortControl from './SortControl';
 import { ordinal, recommendedLabel, sizeFor, sortRoles, type SortKey } from './sort';
 import type { LevelProps } from './LevelLine';
 import { bookmarkedIds, sameIds, toggleBookmark, type useFeedback } from './useFeedback';
-import { PopularityContext, useCardFocus } from './PopularityFact';
-import { computePopularity, largestMove } from '@/matching/popularity';
+import { PopularityContext } from './PopularityFact';
+import { computePopularity } from '@/matching/popularity';
 import { axisFor } from './sortAxis';
 import { DEFAULT_RANGE, MORE, clampRange, include, more, snapPlaces, type Range } from './range';
 
@@ -94,7 +94,7 @@ export default function RecommendedTab({
   /** The alert level line on the match line. */
   level?: LevelProps | null;
   /** A narrowed view: only these roles are listed, with their real places. `key` changes with the search; null shows the whole list. */
-  show?: { ids: Set<string>; key: string; note: ReactNode } | null;
+  show?: { ids: Set<string>; key: string; opened: number; note: ReactNode } | null;
   /** Changes when the alert level is asked for: a sorted list goes back to the recommended sort. */
   toLevel?: number;
 }) {
@@ -193,10 +193,14 @@ export default function RecommendedTab({
     }),
     !!popularityOff, !!popularityReverse,
   ), [all, popularityOff, popularityReverse]);
-  const [factRole, setFactRole] = useState<string | null>(null);
-  const [focusRole, setFocusRole] = useState<string | null>(null);
-  useCardFocus(setFocusRole);
-  const popCtx = useMemo(() => ({ res, setActive: setFactRole }), [res]);
+  // The cards whose Popularity fact is open (usually one); the chart shows the latest.
+  const [factRoles, setFactRoles] = useState<string[]>([]);
+  const setActive = useCallback((id: string, on: boolean) => setFactRoles((cur) => {
+    if (!on && !cur.includes(id)) return cur;
+    const rest = cur.filter((x) => x !== id);
+    return on ? [...rest, id] : rest;
+  }), []);
+  const popCtx = useMemo(() => ({ res, setActive }), [res, setActive]);
 
   const { markShown } = fb;
   // A role counts as shown when its card comes into view, with its place in the list as sorted. Waits for the window to settle, so dragging past cards logs none of them.
@@ -257,7 +261,7 @@ export default function RecommendedTab({
     const scores = cards.map((r) => r.score);
     return {
       lo: Math.min(...scores), hi: Math.max(...scores), range, total: n, cands, roleText, onChange: setRange,
-      text: show ? `Showing ${range.from === range.to ? range.from : `${range.from} to ${range.to}`} of ${n} ${n === 1 ? 'match' : 'matches'}` : range.from === range.to ? `Showing ${range.from} of ${n}` : `Showing ${range.from} to ${range.to} of ${n}`,
+      text: show ? `Showing ${range.from === range.to ? range.from : `${range.from} to ${range.to}`} of ${n} ${show.opened ? 'roles' : n === 1 ? 'match' : 'matches'}` : range.from === range.to ? `Showing ${range.from} of ${n}` : `Showing ${range.from} to ${range.to} of ${n}`,
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [cards, range, n, cands, roleText, recruiterKey, show]);
@@ -371,7 +375,7 @@ export default function RecommendedTab({
         </Button>
       )}
       scaleDots={all}
-      pop={byRecommended && res.roles.size ? { res, active: factRole ?? focusRole ?? hovered, fallback: largestMove(res, cards.map((r) => r.roleId)) } : null}
+      pop={byRecommended && res.roles.size ? { res, active: factRoles.at(-1) ?? null } : null}
       caption=""
       highlight={new Set([...(selected ? [selected] : []), ...(hovered ? [hovered] : [])])}
       onSelect={select}

@@ -89,6 +89,8 @@ export function stackDots<T>(items: StackItem<T>[], maxStack: number, dotD: numb
 
 const ZONE = 36;
 const BREAK = 16;
+/** The break is decided with this many of the strongest numbered, as the page first draws the chart. */
+const DECIDE_NUMBERED = 10;
 
 export function layoutDots<T extends LayoutDot>(p: LayoutIn<T>) {
   const { len, A0, maxStack, dotD, top = A0 } = p;
@@ -97,7 +99,8 @@ export function layoutDots<T extends LayoutDot>(p: LayoutIn<T>) {
   const scores = whole.map((d) => d.score);
   const cut = outlierCut(scores);
 
-  const plan = (m: number) => {
+  /** `firstDrawn`: the strongest numbered and nothing passed, whatever is listed now. */
+  const plan = (m: number, firstDrawn = false) => {
     const hasOut = m < whole.length;
     const mainEnd = hasOut ? len - A0 - ZONE - BREAK : len - A0;
     const outIds = new Set(whole.slice(m).map((d) => d.roleId));
@@ -113,16 +116,20 @@ export function layoutDots<T extends LayoutDot>(p: LayoutIn<T>) {
       if (zone) return zHi === zLo ? len - A0 - ZONE / 2 : len - A0 - ZONE + ((zHi - clamp(s, zLo, zHi)) / (zHi - zLo)) * ZONE;
       return hi === lo ? (top + mainEnd) / 2 : top + ((hi - clamp(s, lo, hi)) / (hi - lo)) * (mainEnd - top);
     };
-    const { placed, squeezed, extent } = stackDots(
-      ordered.map((dot) => ({ dot, along: dOf(dot.score, outIds.has(dot.roleId)), order: dot.order, passed: dot.passed })),
+    const along = (d: { roleId: string; score: number }) => dOf(d.score, outIds.has(d.roleId));
+    const { placed, squeezed, extent } = stackDots<T>(
+      firstDrawn
+        ? whole.map((dot, i) => ({ dot: dot as T, along: along(dot), order: i < DECIDE_NUMBERED ? i + 1 : null, passed: false }))
+        : ordered.map((dot) => ({ dot, along: along(dot), order: dot.order, passed: dot.passed })),
       maxStack, dotD,
     );
     return { placed, squeezed, m, hi, lo, dOf, mainEnd, hasOut, cutHi, extent };
   };
 
-  // The axis break is for a recruiter whose weakest roles would otherwise squeeze the rest: tried without it first.
-  let best = plan(whole.length);
-  if (best.squeezed && cut < whole.length) best = plan(cut);
+  // The axis break is for a recruiter whose weakest roles would otherwise squeeze the rest. It must not depend on which
+  // roles are numbered or passed: the window numbers them, and a scale that changes under a dragged handle makes it jump.
+  const broken = cut < whole.length && plan(whole.length, true).squeezed;
+  const best = plan(broken ? cut : whole.length);
   const { placed, dOf, hasOut, mainEnd, hi, lo, cutHi } = best;
 
   // The pointing area of a dot: as wide as its neighbours allow (half the distance to the nearest other one), 5 to 14px.

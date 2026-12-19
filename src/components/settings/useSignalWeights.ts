@@ -19,7 +19,8 @@ export function useSignalWeights({ recruiterId, events, send, onSaved }: {
   const stored = useMemo(() => storedWeights(events), [events]);
   // What the recruiter has chosen while saves are still running; undefined = follow the stored row.
   const [draft, setDraft] = useState<SignalWeights | null | undefined>(undefined);
-  const pending = useRef(0);
+  // Saves still running for the recruiter on screen; a switch starts a new count, and older saves keep their own.
+  const pending = useRef({ n: 0 });
   const chain = useRef<Promise<void>>(Promise.resolve());
   const latest = useRef({ send, onSaved, recruiterId });
   latest.current = { send, onSaved, recruiterId };
@@ -27,22 +28,21 @@ export function useSignalWeights({ recruiterId, events, send, onSaved }: {
   const shownRef = useRef(shown);
   shownRef.current = shown;
 
-  useEffect(() => { setDraft(undefined); pending.current = 0; }, [recruiterId]);
+  useEffect(() => { setDraft(undefined); pending.current = { n: 0 }; }, [recruiterId]);
 
   const save = useCallback((next: SignalWeights | null) => {
-    const rid = latest.current.recruiterId;
+    // Taken now, so a choice still waiting when the recruiter changes is stored for the one who made it.
+    const { recruiterId: rid, send: sendNow } = latest.current;
+    const mine = pending.current;
     setDraft(next);
     shownRef.current = next;
-    pending.current += 1;
+    mine.n += 1;
     chain.current = chain.current.then(async () => {
-      let ok = false;
-      if (latest.current.recruiterId === rid) {
-        const ev = await latest.current.send({ kind: 'weights', weights: next });
-        ok = !!ev;
-        if (ev) latest.current.onSaved();
-      }
-      pending.current -= 1;
-      if (pending.current <= 0 || !ok) { if (latest.current.recruiterId === rid) setDraft(undefined); }
+      const ev = await sendNow({ kind: 'weights', weights: next });
+      mine.n -= 1;
+      if (latest.current.recruiterId !== rid) return;
+      if (ev) latest.current.onSaved();
+      if (mine === pending.current && (mine.n <= 0 || !ev)) setDraft(undefined);
     });
   }, []);
 

@@ -3,7 +3,6 @@ import { useEffect, useRef, useState } from 'react';
 import Box from '@mui/material/Box';
 import ClickAwayListener from '@mui/material/ClickAwayListener';
 import Popper from '@mui/material/Popper';
-import BlockOutlinedIcon from '@mui/icons-material/BlockOutlined';
 import type { RankedRole } from '@/app/_data/types';
 import type { Choices } from '@/matching/choices';
 import { formatArrangement, formatComp } from '../format';
@@ -13,6 +12,7 @@ import { announce } from '../starred/announce';
 import Star from '../starred/StarIcon';
 import { FIT_GROUPS, Mark, QUESTIONS, fitOf, wordOf, type Fit } from './marks';
 import PopularityFact from './PopularityFact';
+import PassPopover from './PassPopover';
 
 const INK2 = '#4E5665';
 const LINE = '#E3E6EC';
@@ -88,7 +88,6 @@ export default function RoleRow({
   /** Set when the list is not in the recommended order: where the role sits in the recommendations. */
   placeNote?: string;
 }) {
-  const [asking, setAsking] = useState(false);
   const [busy, setBusy] = useState(false);
   const run = async (f: () => Promise<unknown>) => {
     setBusy(true);
@@ -154,26 +153,16 @@ export default function RoleRow({
                 <Star on={starred} size={20} />
                 <Box component="span" sx={{ display: { xs: 'none', sm: 'inline' } }}>{starred ? 'Bookmarked' : 'Bookmark'}</Box>
               </Box>
-              <Box
-                component="button" aria-expanded={asking} aria-label="Not for me" title="Not for me" sx={flag}
-                onClick={() => setAsking((x) => !x)}
-              >
-                <BlockOutlinedIcon aria-hidden sx={{ fontSize: 18 }} />
-                <Box component="span" sx={{ display: { xs: 'none', sm: 'inline' } }}>Not for me</Box>
-              </Box>
+              <PassPopover
+                roleId={role.roleId} title={role.title} reasons={REASONS} busy={busy} buttonSx={flag}
+                onPick={async (reason) => {
+                  let ok = false;
+                  await run(async () => { ok = !!(await fb.send({ kind: 'pass', roleId: role.roleId, position: role.rank, reason })); });
+                  return ok;
+                }}
+              />
             </Box>
           </Box>
-          {asking && (
-            <Box sx={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 0.75, mt: 0.5, mb: 0.5 }}>
-              <Box component="span" sx={{ color: INK2, mr: 0.25 }}>Pick a reason to save this:</Box>
-              {REASONS.map((r) => (
-                <Box key={r.key} component="button" disabled={busy} sx={{ ...btn, height: 28, px: 1.5, fontWeight: 400 }}
-                  onClick={() => run(async () => { const ok = await fb.send({ kind: 'pass', roleId: role.roleId, position: role.rank, reason: r.key }); if (ok) setAsking(false); })}>
-                  {r.label}
-                </Box>
-              ))}
-            </Box>
-          )}
           <Box component="p" sx={{ m: 0, color: INK2, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{role.company}{pay ? ` · ${pay}` : ''}</Box>
           {placeNote && <Box component="p" sx={{ m: 0, fontSize: 12, fontWeight: 600, color: INK2 }}>{placeNote}</Box>}
           <Box sx={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', columnGap: 1, rowGap: '2px', mt: '2px', minWidth: 0 }}>

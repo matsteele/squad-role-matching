@@ -1,7 +1,7 @@
 // Interface between the features and the model.
 // Everything here is computed from data known before asOf (docs/decisions/0004).
 
-import type { Pin, PinStatus, Reason } from '../types';
+import type { Reason } from '../types';
 
 /** Feature groups. Each group becomes at most one Reason and one ablation row. */
 export type FeatureGroup = 'semantic' | 'skills' | 'company' | 'track_record' | 'preferences' | 'popularity' | 'comp' | 'saved';
@@ -69,13 +69,6 @@ export interface FeatureContext {
    * Popularity, track record and saved_before are unchanged.
    */
   withGoodMatches?(recruiterId: string, roleIds: string[]): FeatureContext;
-  /**
-   * A context for one recruiter where pinned location and function values replace their stated ones as input to the
-   * preference features. Built per call; changes nothing shared. Composes with withGoodMatches (call it on that result).
-   */
-  withPins?(recruiterId: string, pins: Pin[]): FeatureContext;
-  /** Which pins each role meets (the roles the caller names; unknown roles are skipped). */
-  pinStatus?(recruiterId: string, roleIds: string[], pins: Pin[]): Map<string, PinStatus & { meetsPins: boolean }>;
 }
 
 /** Turns per-group contributions (log-odds above the average role) and evidence into reasons, top 3, positive only. */

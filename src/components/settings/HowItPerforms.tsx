@@ -11,7 +11,7 @@ export default function HowItPerforms({ ranking, perf, onRetry }: { ranking: Ran
     <Box component="section" aria-labelledby="perf-h">
       <Typography id="perf-h" variant="h6" component="h2" sx={{ fontSize: 18, fontWeight: 600 }}>How it performs</Typography>
       <Box role="note" sx={{ mt: 1, mb: 2, p: 1.5, bgcolor: '#F1ECFE', borderRadius: '10px', fontSize: 14, color: '#161A22' }}>
-        These numbers are for the model as it ships. They are not for a recruiter&apos;s own settings, pins or bookmarks.
+        These numbers are for the model as it ships. They are not for a recruiter&apos;s own settings, weight factors, filters or bookmarks.
       </Box>
       <Box component="section" aria-labelledby="about-h" sx={{ border: '1px solid #E3E6EC', borderRadius: '16px', p: 2, mb: 3 }}>
         <Typography id="about-h" variant="h6" component="h3" sx={{ fontSize: 16 }}>About the model</Typography>

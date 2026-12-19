@@ -4,11 +4,11 @@ import Box from '@mui/material/Box';
 import ClickAwayListener from '@mui/material/ClickAwayListener';
 import Popper from '@mui/material/Popper';
 import BlockOutlinedIcon from '@mui/icons-material/BlockOutlined';
-import PushPinIcon from '@mui/icons-material/PushPin';
-import PushPinOutlinedIcon from '@mui/icons-material/PushPinOutlined';
 import type { RankedRole } from '@/app/_data/types';
+import type { Choices } from '@/matching/choices';
 import { formatArrangement, formatComp } from '../format';
 import { bookmarkRows, toggleBookmark, type FeedbackEvent, type FeedbackInput } from './useFeedback';
+import ChoiceLine from './ChoiceLine';
 import { announce } from '../starred/announce';
 import Star from '../starred/StarIcon';
 import { FIT_GROUPS, Mark, QUESTIONS, fitOf, wordOf, type Fit } from './marks';
@@ -36,21 +36,6 @@ const btn = {
   '&:hover': { bgcolor: '#F6F4FC' }, '&:focus-visible': { outline: `2px solid ${PRI}`, outlineOffset: 2 }, '&:disabled': { opacity: 0.6, cursor: 'default' },
 } as const;
 const card = { bgcolor: '#fff', border: `1px solid ${LINE}`, borderRadius: '16px', mb: 1.5, scrollMarginTop: 16 } as const;
-const WORDS: Record<string, string> = { location: 'location', setup: 'work setup', function: 'kind of work' };
-
-/** The one line a card shows when pins are set: why it meets them, or which it misses. Null without pins. */
-function pinLine(role: RankedRole, groupOf: Map<string, string>): { meets: boolean; text: string } | null {
-  const st = role.pins;
-  if (!st) return null;
-  if (role.meetsPins) return { meets: true, text: 'Meets your pins' };
-  const bits: string[] = [];
-  if (st.missed.length) bits.push(`${st.missed.length === 1 ? 'Misses your pin' : 'Misses your pins'}: ${st.missed.join(', ')}`);
-  if (st.unknown.length) {
-    const words = [...new Set(st.unknown.map((v) => (WORDS[groupOf.get(v) ?? ''] ?? 'value')))];
-    bits.push(`Not listed: ${words.join(', ')}`);
-  }
-  return { meets: false, text: bits.join('. ') || 'Misses your pins' };
-}
 
 const flag = {
   font: 'inherit', fontSize: 13, fontWeight: 600, height: 32, minWidth: { xs: 40, sm: 0 }, px: { xs: 0, sm: 1.5 }, borderRadius: '999px', border: `1px solid ${EDGE}`, bgcolor: '#fff', color: '#161A22', cursor: 'pointer',
@@ -87,7 +72,7 @@ function Chips({ chips }: { chips: NonNullable<Fit['chips']> }) {
 }
 
 export default function RoleRow({
-  role, order, flash, onHover, historyRoles, prefsStated, fb, pinGroups, placeNote,
+  role, order, flash, onHover, historyRoles, prefsStated, fb, choices, placeNote,
 }: {
   role: RankedRole;
   /** Number shown on the card: position among roles not passed. */
@@ -98,8 +83,8 @@ export default function RoleRow({
   historyRoles: number;
   prefsStated: boolean;
   fb: Feedback;
-  /** Pinned value -> its group, to word "Not listed: location". */
-  pinGroups?: Map<string, string>;
+  /** The preferences in use for this list (from the ranking), to word the one line under the location. */
+  choices?: Choices;
   /** Set when the list is not in the recommended order: where the role sits in the recommendations. */
   placeNote?: string;
 }) {
@@ -117,7 +102,7 @@ export default function RoleRow({
 
   const locDetail = role.signals?.preferences?.detail;
   const locStated = (locDetail?.locationsStated as string[] | undefined) ?? [];
-  // With a location pin the matched labels may be the pinned ones; "in your locations" speaks only of stated ones.
+  // With a location weight factor the matched labels may be the chosen ones; "in your locations" speaks only of stated ones.
   const locHit = ((locDetail?.locationsMatched as string[] | undefined) ?? []).filter((l) => locStated.includes(l));
   const pay = role.compText?.trim() || (role.maxComp ? formatComp(role.compText, role.maxComp).text : null);
   const arrangement = formatArrangement(role.workArrangement);
@@ -135,7 +120,6 @@ export default function RoleRow({
     );
   }
 
-  const pl = pinLine(role, pinGroups ?? new Map());
   const showFit = historyRoles > 0 || prefsStated;
   const verdictOf = (g: Fit['group']) => [...mine].reverse().find((e) => e.kind === 'fact' && e.factGroup === g);
   const press = (f: Fit, verdict: 'right' | 'not_right') => {
@@ -152,7 +136,7 @@ export default function RoleRow({
     else if (starred) announce(`Bookmark removed: ${role.title}`);
   });
   return (
-    <Box component="article" id={`role-${role.roleId}`} onMouseEnter={() => onHover(role.roleId)} onMouseLeave={() => onHover(null)} sx={{ ...card, ...(pl && !pl.meets ? { border: `1px dashed ${EDGE}`, bgcolor: '#FAFAFB' } : {}), ...(flash ? { outline: `2px solid ${PRI}`, outlineOffset: 2 } : {}), px: '14px', py: '11px' }}>
+    <Box component="article" id={`role-${role.roleId}`} onMouseEnter={() => onHover(role.roleId)} onMouseLeave={() => onHover(null)} sx={{ ...card, ...(flash ? { outline: `2px solid ${PRI}`, outlineOffset: 2 } : {}), px: '14px', py: '11px' }}>
       <Box sx={{ display: 'grid', gridTemplateColumns: { xs: 'minmax(0, 1fr)', sm: '40px minmax(0, 1fr)' } }}>
         <Box component="span" sx={{ display: { xs: 'none', sm: 'block' }, fontSize: 12, fontWeight: 600, color: INK2, pt: '4px' }}>{order}</Box>
         <Box sx={{ minWidth: 0 }}>
@@ -195,16 +179,11 @@ export default function RoleRow({
           <Box sx={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', columnGap: 1, rowGap: '2px', mt: '2px', minWidth: 0 }}>
             <Box component="span" sx={{ fontWeight: 600, minWidth: 0, maxWidth: '100%', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{role.location ?? 'Location not listed'}</Box>
             {arrangement && <Box component="span" sx={{ fontWeight: 500, fontSize: 12, px: 1, py: '1px', borderRadius: '999px', bgcolor: '#FFF1DC', color: '#8A4B00', whiteSpace: 'nowrap' }}>{arrangement}</Box>}
-            {pl && (
-              <Box component="span" sx={{ display: 'inline-flex', alignItems: 'flex-start', gap: 0.5, fontSize: 13, fontWeight: 600, color: pl.meets ? PRI_D : '#161A22', ...(pl.meets ? {} : { border: `1px dashed ${EDGE}`, borderRadius: '999px', px: 1 }) }}>
-                {pl.meets ? <PushPinIcon aria-hidden sx={{ fontSize: 15, mt: '2px', flex: 'none' }} /> : <PushPinOutlinedIcon aria-hidden sx={{ fontSize: 15, mt: '2px', flex: 'none' }} />}
-                <span>{pl.text}</span>
-              </Box>
-            )}
             {locStated.length > 0 && (locHit.length > 0
               ? <Box component="span" sx={{ fontWeight: 400, fontSize: 12, color: OK }}>✓ in your locations ({locHit.join(', ')})</Box>
               : <Box component="span" sx={{ fontWeight: 400, fontSize: 12, color: INK2 }}>not in your stated locations</Box>)}
           </Box>
+          <ChoiceLine verdicts={role.verdicts} choices={choices} />
 
           {/* Each fact is one column; Popularity is always the last, also for a recruiter with no history. */}
             <Box sx={{ display: 'grid', gridAutoFlow: { sm: 'column' }, gridAutoColumns: { sm: 'minmax(0, 1fr)' }, gridTemplateColumns: { xs: 'repeat(2, minmax(0, 1fr))', sm: 'none' }, gap: '10px', mt: '10px', ml: '-8px' }}>

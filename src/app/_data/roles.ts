@@ -1,4 +1,5 @@
 import { sql } from '@/matching/db';
+import { parseMax } from '@/matching/pay';
 import type { RoleCard } from './types';
 
 // Open = statusInternal 'Matchmaking' (Squad's dump is a snapshot, so this is the
@@ -48,12 +49,6 @@ interface CardRow {
   priority: string | null;
   saved: boolean;
   postedAt: string;
-}
-
-function parseMax(s: string | null): number | null {
-  if (!s) return null;
-  const n = Number(s.replace(/[^0-9.]/g, ''));
-  return Number.isFinite(n) && n > 0 ? n : null;
 }
 
 /** One query for all cards. Returns a Map so callers keep their own order. */

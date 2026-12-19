@@ -41,7 +41,7 @@ export const gripCross = (vertical: boolean, width: number, bandBottom: number, 
  */
 export default function RangeControl(p: RangeControlProps) {
   const { vertical, width, a0, a1, bandTop, bandBottom, range, total, alongs, cands, roleText, onChange, dragging, setDragging, gutter = LEVEL_GUTTER } = p;
-  const grab = useRef<{ kind: 'from' | 'to' | 'mid'; d0: number; along0: number; r0: Range } | null>(null);
+  const grab = useRef<{ kind: 'from' | 'to' | 'mid'; d0: number; along0: number; r0: Range; alongs: number[] } | null>(null);
   const live = useRef(p);
   live.current = p;
   const posOf = (e: React.PointerEvent<HTMLElement>) => {
@@ -53,7 +53,9 @@ export default function RangeControl(p: RangeControlProps) {
     if (e.pointerType === 'mouse' && e.button !== 0) return;
     e.currentTarget.setPointerCapture(e.pointerId);
     const r0 = live.current.range;
-    grab.current = { kind, d0: posOf(e), along0: live.current.alongs[(kind === 'to' ? r0.to : r0.from) - 1] ?? 0, r0 };
+    // Positions as they were when the drag started: on a sorted chart, circles move a little as the window numbers them.
+    const alongs = live.current.alongs;
+    grab.current = { kind, d0: posOf(e), along0: alongs[(kind === 'to' ? r0.to : r0.from) - 1] ?? 0, r0, alongs };
     setDragging(true);
   };
   const move = (e: React.PointerEvent<HTMLElement>) => {
@@ -61,7 +63,7 @@ export default function RangeControl(p: RangeControlProps) {
     if (!g) return;
     const L = live.current;
     const target = g.along0 + (posOf(e) - g.d0);
-    const place = nearest(L.alongs, L.cands, target);
+    const place = nearest(g.alongs, L.cands, target);
     const next = g.kind === 'mid' ? slide(g.r0, place - g.r0.from, L.total) : setEnd(g.r0, g.kind, place, L.total);
     if (next.from !== L.range.from || next.to !== L.range.to) L.onChange(next);
   };
@@ -102,7 +104,8 @@ export default function RangeControl(p: RangeControlProps) {
         aria-valuemin={1} aria-valuemax={total} aria-valuenow={place} aria-valuetext={roleText(place)}
         {...common(which)} onKeyDown={onKey(which)}
         sx={{
-          position: 'absolute', left: 0, top: 0, width: vertical ? GRIP_W : GRIP_H, height: vertical ? GRIP_H : GRIP_W, zIndex: 2,
+          position: 'absolute', left: 0, top: 0, width: vertical ? GRIP_W : GRIP_H, height: vertical ? GRIP_H : GRIP_W,
+          zIndex: 3, // above the corner button: on a sorted chart the last place's handle sits on it
           transform: `translate(${x - (vertical ? GRIP_W : GRIP_H) / 2}px, ${y - (vertical ? GRIP_H : GRIP_W) / 2}px)`,
           transition: dragging ? 'none' : 'transform 150ms ease-out',
           '@media (prefers-reduced-motion: reduce)': { transition: 'none' },

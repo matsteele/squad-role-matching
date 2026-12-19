@@ -3,17 +3,20 @@ import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'rea
 import Alert from '@mui/material/Alert';
 import Box from '@mui/material/Box';
 import Button from '@mui/material/Button';
-import type { ApiError, Pin, PinOptionsResponse, PerformanceResponse, RankResponse, RecruiterDetail, RecruiterSummary } from '@/app/_data/types';
+import type { ApiError, PerformanceResponse, RankResponse, RecruiterDetail, RecruiterSummary } from '@/app/_data/types';
 import type { BrowseResponse } from '@/app/api/browse/route';
 import RecommendedTab, { type RecommendedState } from '@/components/recommended/RecommendedTab';
-import AllRoles, { type BrowseState } from '@/components/squad-shell/AllRoles';
+import SearchBox from '@/components/search/SearchBox';
 import { useFeedback } from '@/components/recommended/useFeedback';
 import { useAlerts } from '@/components/alerts/useAlerts';
-import { WINDOW_DAYS, choicesToPins, sameSettings, type AlertSettings } from '@/matching/alerts';
-import { fromPins } from '@/matching/choices';
-import PinBar from '@/components/recommended/PinBar';
-import ModelSettings from '@/components/settings/ModelSettings';
-import { SIGNALS } from '@/components/settings/ModelSettings';
+import { WINDOW_DAYS, sameSettings, type AlertSettings } from '@/matching/alerts';
+import { CHOICE_KEYS, noChoices, sameChoices } from '@/matching/choices';
+import FilterRow from '@/components/filters/FilterRow';
+import WeightFactors from '@/components/filters/WeightFactors';
+import { storedChoices, useChoices } from '@/components/filters/useChoices';
+import { useChoiceOptions } from '@/components/filters/useChoiceOptions';
+import { filtered, useNarrow } from '@/components/filters/useNarrow';
+import ModelSettings, { SIGNALS } from '@/components/settings/ModelSettings';
 import { storedWeights, useSignalWeights } from '@/components/settings/useSignalWeights';
 import TopBar from '@/components/squad-shell/TopBar';
 import type { PerformanceState } from '@/components/performance/PerformanceTab';
@@ -43,7 +46,8 @@ function Matcher() {
   const [urlRead, setUrlRead] = useState(false);
   const [detail, setDetail] = useState<{ data: RecruiterDetail | null; loading: boolean; error: string | null }>({ data: null, loading: false, error: null });
   const [rec, setRec] = useState<RecommendedState>({ recruiterId: '', data: null, loading: false, error: null, token: 0, notice: null });
-  const [browse, setBrowse] = useState<{ data: BrowseResponse | null; error: string | null }>({ data: null, error: null });
+  const [browse, setBrowse] = useState<{ data: BrowseResponse | null; error: string | null; rid: string }>({ data: null, error: null, rid: '' });
+  const [search, setSearch] = useState('');
   const [panel, setPanel] = useState<{ open: boolean; part: 'settings' | 'performance' }>({ open: false, part: 'settings' });
   const drawer = panel.open;
   const [perf, setPerf] = useState<PerformanceState>({ data: null, loading: false, error: null });
@@ -76,6 +80,9 @@ function Matcher() {
     defaulted.current = true;
     setRecruiterId((recruiters.find((r) => r.id === DEFAULT_RECRUITER_ID) ?? recruiters[0]).id);
   }, [urlRead, recruiterId, recruiters]);
+
+  // A search belongs to one recruiter's list.
+  useEffect(() => { setSearch(''); }, [recruiterId]);
 
   // Mirror state into the query string.
   useEffect(() => {
@@ -124,8 +131,9 @@ function Matcher() {
           let bookmarkNotice: string | null = null;
           let token = r.token;
           if (isUpdate === 'pin' && r.data) {
-            const meet = data.results.filter((x) => x.meetsPins).length;
-            notice = !data.pins?.length ? 'Updated. No pins are set.' : meet === 0 ? 'No open role meets all your pins. Each of these misses at least one.' : `Updated. ${meet} of ${data.candidates} open roles meet your pins.`;
+            const used = Object.keys(data.choices?.prefer ?? {}).length;
+            const meet = data.results.filter((x) => Object.values(x.verdicts?.prefer ?? {}).some((v) => v === 'match')).length;
+            notice = !used ? 'Updated. No weight factors are set.' : used === 1 ? `Updated. ${meet} of ${data.candidates} open roles match your weight factor.` : `Updated. ${meet} of ${data.candidates} open roles match at least one of your weight factors.`;
             token += 1;
           } else if (isUpdate && r.data) {
             const before = new Set(r.data.results.slice(0, 10).map((x) => x.roleId));
@@ -142,13 +150,13 @@ function Matcher() {
     return () => ac.abort();
   }, [recruiterId, nonce.rec]);
 
-  // Frame data: open-role counts and the newest roles.
+  // Frame data: open-role counts and every open role (for the search box).
   useEffect(() => {
     if (!urlRead) return;
     const ac = new AbortController();
     getJson<BrowseResponse>(`/api/browse${recruiterId ? `?recruiter=${encodeURIComponent(recruiterId)}` : ''}`, ac.signal)
-      .then((data) => setBrowse({ data, error: null }))
-      .catch((e) => { if (!isAbort(e)) setBrowse((b) => ({ data: b.data, error: errMsg(e) })); });
+      .then((data) => setBrowse({ data, error: null, rid: recruiterId }))
+      .catch((e) => { if (!isAbort(e)) setBrowse((b) => ({ ...b, error: errMsg(e) })); });
     return () => ac.abort();
   }, [urlRead, recruiterId]);
 
@@ -162,71 +170,32 @@ function Matcher() {
     [ranked, selected, all],
   );
   const fb = useFeedback(selected?.id ?? null, list);
-  const pinned = (ranked?.pins?.length ?? 0) > 0;
-  // Pins: the values come from the stored events, so a reload keeps them. A pin or unpin re-ranks as soon as the server confirms.
-  const pins = useMemo(
-    () => fb.events.filter((e) => e.kind === 'pin' && e.pinGroup && e.pinValue).map((e) => ({ id: e.id, group: e.pinGroup as Pin['group'], value: e.pinValue as string })),
-    [fb.events],
-  );
-  const pinsRef = useRef(pins);
-  pinsRef.current = pins;
-  const pinWork = useRef(new Set<string>());
-  const [pinOptions, setPinOptions] = useState<PinOptionsResponse | null>(null);
-  useEffect(() => {
-    if (!recruiterId) { setPinOptions(null); return; }
-    const ac = new AbortController();
-    setPinOptions(null);
-    getJson<PinOptionsResponse>(`/api/pins/options?recruiter=${encodeURIComponent(recruiterId)}`, ac.signal)
-      .then(setPinOptions)
-      .catch(() => {});
-    return () => ac.abort();
-  }, [recruiterId]);
-  const pinKey = (p: Pin) => `${p.group}:${p.value}`;
-  const onPin = useCallback(async (p: Pin) => {
-    const k = pinKey(p);
-    if (pinWork.current.has(k) || pinsRef.current.some((x) => pinKey(x) === k)) return;
-    pinWork.current.add(k);
-    try {
-      const ev = await fb.send({ kind: 'pin', pinGroup: p.group, pinValue: p.value });
-      if (ev) { updating.current = 'pin'; bump('rec'); }
-    } finally { pinWork.current.delete(k); }
-  }, [fb]);
-  const onUnpin = useCallback(async (p: Pin) => {
-    const k = `un:${pinKey(p)}`;
-    const mine = pinsRef.current.find((x) => pinKey(x) === pinKey(p));
-    if (!mine || pinWork.current.has(k)) return;
-    pinWork.current.add(k);
-    try {
-      if (await fb.undo(mine.id)) { updating.current = 'pin'; bump('rec'); }
-    } finally { pinWork.current.delete(k); }
-  }, [fb]);
-  const pinBar = useMemo(
-    () => ({ options: pinOptions && pinOptions.recruiterId === selected?.id ? pinOptions.groups : {}, pinned: pins.map(({ group, value }) => ({ group, value })), onPin, onUnpin, ready: fb.loaded }),
-    [pinOptions, selected?.id, pins, onPin, onUnpin, fb.loaded],
-  );
+  // Weight factors and filters: stored as one row, shown at once, saved in order. A change of the filters alone gives no notice.
+  const options = useChoiceOptions(selected?.id ?? null);
+  const ch = useChoices({ recruiterId: selected?.id ?? null, events: fb.events, send: fb.send, onSaved: (layer) => { updating.current = layer === 'prefer' ? 'pin' : null; bump('rec'); } });
+  const ctx = useMemo(() => ({ choices: ch.choices, options, setChoice: ch.setChoice, clearKeys: ch.clearKeys }), [ch.choices, options, ch.setChoice, ch.clearKeys]);
+  const clearFilters = useCallback(() => ch.clear('only'), [ch]);
 
   // Signal weights: a change shows at once, is saved in order, and re-ranks the way a pin does.
   const sw = useSignalWeights({ recruiterId: selected?.id ?? null, events: fb.events, send: fb.send, onSaved: () => { updating.current = 'update'; bump('rec'); } });
 
-  // Alerts: each keeps the settings it was set with. While pins are live they are read as Prefer choices.
-  const shownSettings = useMemo<AlertSettings | null>(() => (ranked ? { choices: ranked.pins?.length ? fromPins(ranked.pins) : null, weights: ranked.signalWeights ?? null } : null), [ranked]);
-  const liveSettings = useMemo<AlertSettings>(() => ({ choices: pins.length ? fromPins(pins) : null, weights: storedWeights(fb.events) }), [pins, fb.events]);
-  const alerts = useAlerts({ recruiterId: selected?.id ?? null, roles: all, asOf: ranked?.asOf ?? null, fb, shown: shownSettings, live: liveSettings, ranking: ranked, ready: !rec.loading });
+  // Alerts: each keeps the settings it was set with (its filters, weight factors and signal weights). The draft counts the roles the chart shows.
+  const shownSettings = useMemo<AlertSettings | null>(() => (ranked ? { choices: noChoices(ranked.choices) ? null : ranked.choices!, weights: ranked.signalWeights ?? null } : null), [ranked]);
+  const liveSettings = useMemo<AlertSettings>(() => { const c = storedChoices(fb.events); return { choices: noChoices(c) ? null : c, weights: storedWeights(fb.events) }; }, [fb.events]);
+  const alertRoles = useMemo(() => filtered(all, ranked?.choices), [all, ranked]);
+  const alerts = useAlerts({ recruiterId: selected?.id ?? null, roles: alertRoles, asOf: ranked?.asOf ?? null, fb, shown: shownSettings, live: liveSettings, ranking: ranked, ready: !rec.loading });
   const liveRef = useRef(liveSettings);
   liveRef.current = liveSettings;
   const applying = useRef(false);
-  // Sets the recruiter's pins and signal weights to an alert's, then one re-rank.
+  // Sets the recruiter's choices and signal weights to an alert's (the filters' own `choices` row, then the weights), then one re-rank.
   const applySettings = async (s: AlertSettings) => {
     if (applying.current) return;
     applying.current = true;
     try {
-      const want = choicesToPins(s.choices), have = [...pinsRef.current];
-      const key = (p: Pin) => `${p.group}:${p.value}`;
       let changed = false;
-      for (const p of have) if (!want.some((w) => key(w) === key(p)) && (await fb.undo(p.id))) changed = true;
-      for (const w of want) if (!have.some((p) => key(p) === key(w)) && (await fb.send({ kind: 'pin', pinGroup: w.group, pinValue: w.value }))) changed = true;
+      if (!sameChoices(liveRef.current.choices, s.choices) && (await fb.send({ kind: 'choices', choices: s.choices }))) changed = true;
       if (!sameSettings({ choices: null, weights: liveRef.current.weights }, { choices: null, weights: s.weights }) && (await fb.send({ kind: 'weights', weights: s.weights }))) changed = true;
-      if (changed) { updating.current = want.length || have.length ? 'pin' : 'update'; bump('rec'); }
+      if (changed) { updating.current = 'update'; bump('rec'); }
     } finally { applying.current = false; }
   };
   // The level line only exists on the recommended sort: ask for that sort, then bring the handle into view and focus it.
@@ -265,23 +234,34 @@ function Matcher() {
   const editRef = useRef(edit);
   editRef.current = edit;
   const onEdit = useCallback((id: number) => { void editRef.current(id); }, []);
-  const alertLevel = alerts.level;
   // New alert and Edit, from the window or from a bell, bring the list back to the recommended sort and focus the handle.
   const newRef = useRef(() => {});
   newRef.current = () => { alerts.startNew(); focusLevel(); };
   const onNew = useCallback(() => newRef.current(), []);
+  const alertLevel = alerts.level;
   const level = useMemo(() => (alertLevel ? { ...alertLevel, onEdit, onNew } : null), [alertLevel, onEdit, onNew]);
   const passedIds = useMemo(() => new Set(fb.events.filter((e) => e.kind === 'pass' && e.roleId).map((e) => e.roleId as string)), [fb.events]);
   const [goTo, setGoTo] = useState<{ roleId: string; n: number } | null>(null);
-  const inWindow = useMemo(() => {
-    if (!ranked) return { any: false, meets: false };
+  const anyInWindow = useMemo(() => {
+    if (!ranked) return false;
     const to = new Date(Date.parse(ranked.asOf)).toISOString();
     const from = new Date(Date.parse(ranked.asOf) - WINDOW_DAYS * 86_400_000).toISOString();
-    const posted = all.filter((r) => r.postedAt >= from && r.postedAt < to);
-    return { any: posted.length > 0, meets: posted.some((r) => r.meetsPins === true) };
+    return all.some((r) => r.postedAt >= from && r.postedAt < to);
   }, [ranked, all]);
+  // An alert with filters that no role posted in the 30 days passes: said in the window when nothing would have fired.
+  const windowMeetsFilters = useMemo(() => {
+    const withFilters = alerts.alerts.filter((a) => CHOICE_KEYS.some((k) => a.settings.choices?.only?.[k]));
+    return withFilters.length > 0 && withFilters.every((a) => alerts.evalOf.get(a.id)?.posted === 0);
+  }, [alerts.alerts, alerts.evalOf]);
   const b = browse.data;
-  const tableState: BrowseState = { rows: b?.rows ?? null, error: browse.error && !b ? browse.error : null };
+  // Worked flags belong to one recruiter: ignore the roles until the data for this one is in.
+  const searchable = b && browse.rid === recruiterId ? b.roles : null;
+  const { show, reveal } = useNarrow({ all, applied: ranked?.choices, searchable, search, setSearch, onClearFilters: clearFilters });
+  // Show this role's card: a search or filter that hides it is waived in the same event.
+  const goToRole = useCallback((roleId: string) => {
+    reveal(roleId);
+    setGoTo((g) => ({ roleId, n: (g?.n ?? 0) + 1 }));
+  }, [reveal]);
 
   return (
     <>
@@ -294,12 +274,12 @@ function Matcher() {
         myCandidates={b?.myCandidates ?? null}
         mySaved={selected?.savedRoles ?? null}
         bell={ranked ? {
-          alerts, passedIds, anyInWindow: inWindow.any, windowMeetsFactors: pinned && !inWindow.meets,
+          alerts, passedIds, anyInWindow, windowMeetsFilters,
           labelOf: (g) => SIGNALS[g].label,
           personal: (selected?.historyRoles ?? 0) > 0 || (ranked.goodMatchRoleIds?.length ?? 0) > 0 || !!selected && [selected.preferences.roleTypes, selected.preferences.locations, selected.preferences.functions].some((v) => v.length > 0),
-          onGoTo: (roleId) => setGoTo((g) => ({ roleId, n: (g?.n ?? 0) + 1 })),
+          onGoTo: goToRole,
           onNew,
-          onEdit: onEdit,
+          onEdit,
           onUse: (id) => { const a = alerts.alerts.find((x) => x.id === id); if (a) void applySettings(a.settings); },
         } : undefined}
       />
@@ -317,24 +297,25 @@ function Matcher() {
           detail={detail.data}
           ranking={rec}
           fb={fb}
-          pinBar={pinBar}
-          settings={<PinBar {...pinBar} />}
+          settings={<><SearchBox value={search} onChange={setSearch} /><FilterRow ctx={ctx} clear={clearFilters} ready={fb.loaded} /></>}
+          weightRow={<WeightFactors ctx={ctx} clear={() => ch.clear('prefer')} ready={fb.loaded} />}
+          show={show}
           popularityOff={sw.weights.popularity === 'off'}
           popularityReverse={sw.weights.popularity === 'reverse'}
           level={level}
           toLevel={toLevel}
           goTo={goTo}
+          onReveal={goToRole}
           onRetry={() => bump('rec')}
           onUpdate={() => { updating.current = 'bookmarks'; bump('rec'); }}
           actions={
             <ModelSettings
               weights={sw.weights} onStep={sw.setStep} onReset={sw.reset} notice={ranked ? rec.notice : null}
-              ranking={ranked} pinBar={pinBar} perf={perf} onRetryPerf={() => bump('perf')}
+              ranking={ranked} choices={ch.choices} perf={perf} onRetryPerf={() => bump('perf')}
               open={panel.open} part={panel.part} onOpenChange={(open, part) => setPanel({ open, part })}
             />
           }
         />
-        <AllRoles state={tableState} />
       </Box>
     </>
   );

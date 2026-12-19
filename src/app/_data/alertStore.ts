@@ -2,14 +2,17 @@ import { sql } from '@/matching/db';
 import type { Choices } from '@/matching/choices';
 import { isDefault, parseWeights, type SignalWeights } from '@/matching/signalWeights';
 import type { Pin, PinGroup } from '@/matching/types';
-import { choicesToPins } from '@/matching/alerts';
-import { fromPins, noChoices, parseChoices, type Choice, type ChoiceKey } from '@/matching/choices';
+import { CHOICE_KEYS, fromPins, noChoices, parseChoices, type Choice, type ChoiceKey } from '@/matching/choices';
 
-export { choicesToPins };
-
-/** One text for settings that have the same effect: alerts sharing it share one ranking. */
+/** One text for settings that have the same effect (order of values does not matter): alerts sharing it share one ranking. */
 export const settingsKey = (a: { choices: Choices | null; weights: SignalWeights | null }) =>
-  JSON.stringify([choicesToPins(a.choices).map((p) => `${p.group}:${p.value}`).sort(), Object.entries(a.weights ?? {}).filter(([, v]) => v !== 'normal').sort()]);
+  JSON.stringify([
+    (['prefer', 'only'] as const).map((l) => CHOICE_KEYS.filter((k) => a.choices?.[l]?.[k]).map((k) => {
+      const x = a.choices![l]![k]!;
+      return [k, l === 'prefer' ? (x.amount ?? 'some') : '', [...(x.values ?? [])].sort(), x.min ?? 0, x.days ?? 0];
+    })),
+    Object.entries(a.weights ?? {}).filter(([, v]) => v !== 'normal').sort(),
+  ]);
 
 /** Rows stored before the two layers: each consideration held its own `layer`. They are read as weight factors (prefer) or filters (only). */
 function readChoices(raw: unknown): Choices | null {
@@ -34,6 +37,18 @@ export interface StoredAlert {
   level: number;
   choices: Choices | null;
   weights: SignalWeights | null;
+}
+
+/** The choices in use just before row `beforeId` was written: the latest `choices` row before it (not undone), or, when none was ever stored, the pin rows that were live then (read as weight factors). */
+async function choicesBefore(recruiterId: string, beforeId: number): Promise<Choices | null> {
+  const rows = await sql<{ choices: unknown }[]>`
+    select e.choices from matching.recommendation_event e
+    where e.recruiter_id = ${recruiterId} and e.kind = 'choices' and e.id < ${beforeId}
+      and not exists (select 1 from matching.recommendation_event u where u.undoes = e.id and u.id < ${beforeId})
+    order by e.id desc limit 1`;
+  if (rows.length) return readChoices(rows[0].choices);
+  const pins = await pinsBefore(recruiterId, beforeId);
+  return pins.length ? fromPins(pins) : null;
 }
 
 /** Pin rows that were live just before row `beforeId` was written: undone only counts when the undo came first. Oldest first, no repeats. */
@@ -65,7 +80,7 @@ async function latestLegacy(recruiterId: string) {
 
 /**
  * The alerts set and not removed, oldest first: the `alert` rows, and the older `alert_level` row when it is the latest, not undone and has
- * a level. That one is alert 1, with the weight factors (from the pin rows) and weights that were live when it was stored.
+ * a level. That one is alert 1, with the choices (the latest `choices` row, else the pin rows) and weights that were live when it was stored.
  */
 export async function storedAlerts(recruiterId: string): Promise<StoredAlert[]> {
   const rows = await sql<{ id: string; level: number; alert_no: number; choices: unknown; weights: unknown }[]>`
@@ -76,8 +91,7 @@ export async function storedAlerts(recruiterId: string): Promise<StoredAlert[]> 
   const out: StoredAlert[] = [];
   const legacy = await latestLegacy(recruiterId);
   if (legacy && !legacy.undone && legacy.level !== null) {
-    const pins = await pinsBefore(recruiterId, legacy.id);
-    out.push({ id: legacy.id, no: 1, level: legacy.level, choices: pins.length ? fromPins(pins) : null, weights: await weightsBefore(recruiterId, legacy.id) });
+    out.push({ id: legacy.id, no: 1, level: legacy.level, choices: await choicesBefore(recruiterId, legacy.id), weights: await weightsBefore(recruiterId, legacy.id) });
   }
   for (const r of rows) {
     const w = parseWeights(r.weights);

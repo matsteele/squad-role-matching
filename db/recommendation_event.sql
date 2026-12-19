@@ -6,9 +6,9 @@
 -- alert: one alert the recruiter set (`level`, a score; `choices` jsonb as above, null = nothing; `weights` as below; `alert_no` given by the server, kept by an edit). No role.
 --   An edit is a new alert row plus an undo row for the old one, written together. Remove = undo. Nothing is sent: the page replays which roles would have raised it.
 -- good_match: the role card's star (undo = remove). save: the same signal, stored by an earlier control.
--- alert_level: older rows, no longer written. The latest one that is not undone and has a level counts as alert 1, with the weight factors (from pin rows) and weights that were live when it was stored.
+-- alert_level: older rows, no longer written. The latest one that is not undone and has a level counts as alert 1, with the choices in use when it was stored (the latest `choices` row before it, else the pin rows live then) and the weights.
 -- weights: the recruiter's own multipliers per signal group (`weights`, jsonb like {"skills":"more"}; null = the model's own weights). No role. Latest row wins.
--- sort: shown rows only, the order the list was in; `position` is then the place in that order; null = a row from before sorting existed, always the recommended order.
+-- sort: shown rows only, the order the list was in; `position` is then the place in that order; null = a row from before sorting existed, always the recommended order. 'company' is an older sort (Company A to Z), kept for older rows; the list now offers 'company_size'.
 -- On every other kind `position` is the place in the recommendations.
 create schema if not exists matching;
 create table if not exists matching.recommendation_event (
@@ -32,7 +32,7 @@ create table if not exists matching.recommendation_event (
   weights jsonb,                    -- weights rows only: step per signal group; null = the model's own weights
   choices jsonb,                    -- choices rows only: what the recruiter prefers or only shows, per consideration; null = none
   alert_no int,                     -- alert rows only: the number the recruiter sees ("Alert 2")
-  sort text check (sort in ('recommended', 'newest', 'pay', 'recruiters', 'company')),  -- shown rows only: the order the list was in
+  sort text check (sort in ('recommended', 'newest', 'pay', 'recruiters', 'company', 'company_size')),  -- shown rows only: the order the list was in
   constraint recommendation_event_role_ck check (role_id is not null or kind in ('undo', 'pin', 'preferences', 'alert_level',
     'weights', 'choices', 'alert')),
   constraint recommendation_event_pin_ck check (kind <> 'pin' or (pin_group is not null and pin_value is not null)),
@@ -80,4 +80,4 @@ alter table matching.recommendation_event add constraint recommendation_event_al
   check (kind <> 'alert' or (level is not null and alert_no is not null and alert_no >= 1 and (choices is null or jsonb_typeof(choices) = 'object'))) not valid;
 alter table matching.recommendation_event drop constraint if exists recommendation_event_sort_check;
 alter table matching.recommendation_event add constraint recommendation_event_sort_check
-  check (sort in ('recommended', 'newest', 'pay', 'recruiters', 'company')) not valid;
+  check (sort in ('recommended', 'newest', 'pay', 'recruiters', 'company', 'company_size')) not valid;

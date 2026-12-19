@@ -2,7 +2,6 @@
 // A role is above a level when its score is greater than it. Dates are ISO strings in UTC, never local time.
 // Pure, so it also runs in the browser (choices.ts has no database import).
 import { CHOICE_KEYS, choiceText, noChoices, sameChoices, type Choices } from './choices';
-import type { Pin, PinGroup } from './types';
 import { WEIGHT_GROUPS, type SignalWeights, type WeightGroup } from './signalWeights';
 
 export interface AlertRole {
@@ -10,8 +9,6 @@ export interface AlertRole {
   score: number;
   /** ISO string in UTC, e.g. 2026-02-14T09:30:00.000Z. */
   postedAt: string;
-  /** Set only when a weight factor is in use: the role matches every one of them. */
-  passes?: boolean;
 }
 
 export const WINDOW_DAYS = 30;
@@ -26,10 +23,10 @@ const asOfStr = (asOfIso: string) => new Date(Date.parse(asOfIso)).toISOString()
 const inWindow = (r: AlertRole, from: string, to: string) => r.postedAt >= from && r.postedAt < to;
 const newestFirst = (a: AlertRole, b: AlertRole) => (a.postedAt < b.postedAt ? 1 : a.postedAt > b.postedAt ? -1 : b.score - a.score || (a.roleId < b.roleId ? -1 : 1));
 
-/** Roles above the level, posted in the 30 days before asOf, passing the Only show choices when `filtered`. Newest first. */
-export function alertsAt<T extends AlertRole>(roles: T[], level: number, asOfIso: string, filtered: boolean): T[] {
+/** Roles above the level and posted in the 30 days before asOf. Newest first. The caller passes only the roles that pass the alert's filters. */
+export function alertsAt<T extends AlertRole>(roles: T[], level: number, asOfIso: string): T[] {
   const from = windowStart(asOfIso), to = asOfStr(asOfIso);
-  return roles.filter((r) => r.score > level && inWindow(r, from, to) && (!filtered || r.passes === true)).sort(newestFirst);
+  return roles.filter((r) => r.score > level && inWindow(r, from, to)).sort(newestFirst);
 }
 
 /** Most alerts in any rolling 7 days. */
@@ -56,13 +53,13 @@ const distinct = (roles: AlertRole[]) => [...new Set(roles.map((r) => r.score))]
  * The longest top of the list, cut only between two different scores, whose alerts never exceed MAX_PER_WEEK in any 7 days.
  * Midway between the last score in and the first out. Whole list fits: below the lowest score. Not even the first score fits: above the highest.
  */
-export function suggestedLevel(roles: AlertRole[], asOfIso: string, filtered: boolean): number {
+export function suggestedLevel(roles: AlertRole[], asOfIso: string): number {
   if (roles.length === 0) return 0;
   const { hi, lo, range } = scoreRange(roles);
   const scores = distinct(roles);
   // A line just under score k keeps scores 0..k above it. Alerts only grow with k, so the first failure ends the walk.
   const under = (k: number) => (k + 1 < scores.length ? (scores[k] + scores[k + 1]) / 2 : lo - range);
-  const fits = (k: number) => busiestWeek(alertsAt(roles, under(k), asOfIso, filtered)) <= MAX_PER_WEEK;
+  const fits = (k: number) => busiestWeek(alertsAt(roles, under(k), asOfIso)) <= MAX_PER_WEEK;
   let k = -1;
   while (k + 1 < scores.length && fits(k + 1)) k++;
   if (k === scores.length - 1) return lo - range;
@@ -120,9 +117,9 @@ export function settingsWords(s: AlertSettings, labelOf: (g: WeightGroup) => str
   return lead === 'All roles' ? "All roles, the model's own weights." : `${lead}. The model's own weights.`;
 }
 
-/** "9 of 70 open roles are above it." and, with weight factors, ", 5 match your weight factors" (`whose`: your / its). */
-export function aboveWords(above: number, total: number, meeting: number | null, whose = 'your'): string {
-  return `${above} of ${total} open ${total === 1 ? 'role is' : 'roles are'} above it${meeting === null ? '' : `, ${meeting} ${meeting === 1 ? 'matches' : 'match'} ${whose} weight factors`}.`;
+/** "9 of 28 open roles are above it." The roles counted are those that pass the alert's filters. */
+export function aboveWords(above: number, total: number): string {
+  return `${above} of ${total} open ${total === 1 ? 'role is' : 'roles are'} above it.`;
 }
 
 /** "Alert 1", "Alert 1 and Alert 2", "Alert 1, Alert 2 and Alert 3". */
@@ -139,11 +136,12 @@ export interface AlertEvaluation {
   level: number;
   choices: Choices | null;
   weights: SignalWeights | null;
-  /** Open roles above the level, whatever their date. */
+  /** Open roles above the level, whatever their date, among those that pass the alert's filters. */
   above: number;
+  /** Open roles that pass the alert's filters. */
   total: number;
-  /** Of those above, how many match the weight factors (equals `above` with none). */
-  aboveMeeting: number;
+  /** Roles posted in the 30 days that pass the alert's filters (whatever their score). */
+  posted: number;
   rate: string;
   fired: FiredRole[];
 }
@@ -215,12 +213,5 @@ export function spreadBells(pos: number[], gap: number, lo: number, hi: number, 
   while (below.length > capB && above.length < capA) above = [...above, below.shift()!];
   relax(above.map((i) => pos[i]), gap, lo, Math.max(lo, top)).forEach((v, k) => { out[above[k]] = v; });
   relax(below.map((i) => pos[i]), gap, Math.min(hi, bottom), hi).forEach((v, k) => { out[below[k]] = v; });
-  return out;
-}
-
-/** The pins in a recruiter's choices, for the ranker. While pins are live only the weight factors (prefer) on location, setup and kind of work exist. */
-export function choicesToPins(c: Choices | null | undefined): Pin[] {
-  const out: Pin[] = [];
-  for (const g of ['location', 'setup', 'function'] as PinGroup[]) for (const value of c?.prefer?.[g]?.values ?? []) out.push({ group: g, value });
   return out;
 }

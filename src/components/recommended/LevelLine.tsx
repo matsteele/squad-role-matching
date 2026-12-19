@@ -129,6 +129,8 @@ function usePopupSpot(open: boolean, vertical: boolean, width: number, len: numb
     ro.observe(pop);
     return () => ro.disconnect();
   }, [open]);
+  // Every render: the handles move without any of this component's own values changing. Settles, since the height it tests is fixed.
+  // eslint-disable-next-line react-hooks/exhaustive-deps
   useLayoutEffect(() => {
     const pop = box.current;
     const bell = document.getElementById('alert-level') ?? document.querySelector('[data-set-bell]');
@@ -142,8 +144,6 @@ function usePopupSpot(open: boolean, vertical: boolean, width: number, len: numb
     const over = d - half;
     const next = under + tall.current <= len && clear(under, under + tall.current) ? 'below' : clear(over - tall.current, over) ? 'above' : 'beside';
     if (next !== place) setPlace(next);
-    // Every render: the handles move without any of this component's own values changing. Settles, since the height it tests is fixed.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   });
   const panel = Math.min(232, width);
   /** Right edge of a window handle beside the cards, plus a little. */

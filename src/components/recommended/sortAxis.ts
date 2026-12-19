@@ -1,7 +1,7 @@
 // The role chart follows the list's sort. Pure (no React), so a script can run it on every recruiter.
 // axisFor says what the axis means for a sort. layoutAxis places the dots on it. spreadPlaces gives drag handles a position per place.
 import type { RankedRole } from '@/app/_data/types';
-import { payFor, recruitersOn, type SortKey } from './sort';
+import { payFor, recruitersOn, sizeFor, type SortKey } from './sort';
 
 export type AxisSort = Exclude<SortKey, 'recommended'>;
 
@@ -136,17 +136,15 @@ export function axisFor(sort: AxisSort, sorted: RankedRole[]): SortAxis {
     return { name: 'Recruiters on it, last 60 days', top: 'Fewer', bottom: 'More', values, ticks: distinct(ticks), missing: null, describe };
   }
 
-  // company: evenly spaced, one value per distinct company, in the order given
-  let v = 0;
-  let prev: string | null = null;
+  // company_size: invented example head counts
   for (const r of sorted) {
-    if (prev !== null && r.company.localeCompare(prev, 'en', { sensitivity: 'base' }) !== 0) v -= 1;
-    prev = r.company;
-    values.set(r.roleId, v);
-    describe.set(r.roleId, '');
+    const n = sizeFor(r);
+    values.set(r.roleId, n);
+    describe.set(r.roleId, n === null ? 'Size not known' : `About ${n} people (example number)`);
   }
-  const ticks = v === 0 ? [] : [{ value: 0, label: 'A' }]; // Z is the word at the end of the axis
-  return { name: 'Company', top: 'A', bottom: 'Z', values, ticks, missing: null, describe };
+  const rg = range();
+  const ticks = rg ? niceTicks(rg.lo, rg.hi, 1).map((value) => ({ value, label: String(value) })) : [];
+  return { name: 'People*', top: 'Larger', bottom: 'Smaller', values, ticks: distinct(ticks), missing: anyNull() ? 'Size not known' : null, describe };
 }
 
 // ---------------------------------------------------------------------------------------------------------------------

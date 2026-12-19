@@ -26,7 +26,7 @@ const small = { fontSize: 13, minHeight: 40, minWidth: 0, px: 1.5, textTransform
 type Alerts = ReturnType<typeof useAlerts>;
 
 export default function AlertsWindow({
-  open, anchorEl, onClose, alerts, newIds, passedIds, personal, anyInWindow, windowMeetsFactors, labelOf, onGoTo, onNew, onEdit, onUse,
+  open, anchorEl, onClose, alerts, newIds, passedIds, personal, anyInWindow, windowMeetsFilters, labelOf, onGoTo, onNew, onEdit, onUse,
 }: {
   open: boolean;
   anchorEl: HTMLElement | null;
@@ -40,14 +40,14 @@ export default function AlertsWindow({
   personal: boolean;
   /** At least one open role was posted in the 30 days. */
   anyInWindow: boolean;
-  /** Weight factors are set and no role posted in the 30 days matches them. */
-  windowMeetsFactors: boolean;
+  /** An alert has filters and no role posted in the 30 days passes them. */
+  windowMeetsFilters: boolean;
   labelOf: (g: WeightGroup) => string;
   onGoTo: (roleId: string) => void;
   onNew: () => void;
   /** Applies the alert's settings first when they are not the ones in use. */
   onEdit: (id: number) => void;
-  /** Sets weight factors and signal weights to the alert's, with one re-rank at the end. */
+  /** Sets filters, weight factors and signal weights to the alert's, with one re-rank at the end. */
   onUse: (id: number) => void;
 }) {
   const popover = useMediaQuery('(min-width:600px)', { noSsr: true });
@@ -78,7 +78,7 @@ export default function AlertsWindow({
                   <Box sx={{ fontWeight: 600 }}>Alert {a.no}</Box>
                   <Box sx={{ fontSize: 13, color: INK2 }}>{settingsWords(a.settings, labelOf)}</Box>
                   <Box sx={{ fontSize: 13, mt: 0.25 }}>
-                    {ev ? `${aboveWords(ev.above, ev.total, a.settings.choices ? ev.aboveMeeting : null, 'its')} ${ev.rate}.` : 'Counting roles...'}
+                    {ev ? `${aboveWords(ev.above, ev.total)} ${ev.rate}.` : 'Counting roles...'}
                   </Box>
                   <Box sx={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 0.5, mt: 0.75, ml: -1 }}>
                     <Button size="small" onClick={() => onEdit(a.id)} sx={{ ...small, color: PRI_D }}>Edit</Button>
@@ -108,7 +108,7 @@ export default function AlertsWindow({
               <Box component="p" sx={{ m: 0, fontWeight: 600 }}>No alert would have fired.</Box>
               <Box component="p" sx={{ m: 0, mt: 0.5, fontSize: 14, color: INK2 }}>
                 {!anyInWindow ? 'None of your open roles were posted in these 30 days.'
-                  : windowMeetsFactors ? 'No role posted in these 30 days matches your weight factors.'
+                  : windowMeetsFilters ? 'No role posted in these 30 days matches your filters.'
                   : 'A role posted in these 30 days would show here once an alert line sits below its score.'}
               </Box>
             </Box>

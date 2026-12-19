@@ -95,19 +95,18 @@ export function useAlerts({
     try { localStorage.setItem(seenKey(recruiterId), JSON.stringify([...next])); } catch {}
   }, [recruiterId, seen, past]);
 
-  // The draft, from the whole ranked list.
-  const filtered = !!shown && (shown.choices !== null && Object.keys(shown.choices).length > 0);
-  const sources = useMemo<AlertRole[]>(() => roles.map((r) => ({ roleId: r.roleId, score: r.score, postedAt: r.postedAt, passes: r.meetsPins === true })), [roles]);
-  const suggested = useMemo(() => (asOf ? suggestedLevel(sources, asOf, filtered) : 0), [sources, asOf, filtered]);
+  // The draft, from the roles the chart shows (the caller leaves out the ones the filters hide).
+  const sources = useMemo<AlertRole[]>(() => roles.map((r) => ({ roleId: r.roleId, score: r.score, postedAt: r.postedAt })), [roles]);
+  const suggested = useMemo(() => (asOf ? suggestedLevel(sources, asOf) : 0), [sources, asOf]);
   const hasSet = alerts.length > 0;
   const editing = mode?.kind === 'edit' ? mode : null;
-  // A change of weight factors or weights, or the alert being gone, ends an edit.
+  // A change of choices or weights, or the alert being gone, ends an edit.
   const editOk = !editing || (alerts.some((a) => a.id === editing.id) && sameSettings(live, editing.settings));
   useEffect(() => { if (!editOk) setMode(null); }, [editOk]);
 
   const draftOn = editOk && (!!mode || !hasSet);
   const draftLevel = !draftOn ? null : mode?.kind === 'edit' ? mode.level : mode?.level ?? suggested;
-  const draftFired = useMemo(() => (draftLevel !== null && asOf ? alertsAt(sources, draftLevel, asOf, filtered) : []), [sources, draftLevel, asOf, filtered]);
+  const draftFired = useMemo(() => (draftLevel !== null && asOf ? alertsAt(sources, draftLevel, asOf) : []), [sources, draftLevel, asOf]);
 
   const onDraft = useCallback((score: number) => setMode((m) => (m?.kind === 'edit' ? { ...m, level: score } : { kind: 'new', level: score })), []);
   const onSuggested = useCallback(() => setMode((m) => (m?.kind === 'edit' ? { ...m, level: suggested } : { kind: 'new', level: null })), [suggested]);
@@ -137,17 +136,16 @@ export function useAlerts({
       const ev = evalOf.get(a.id);
       return {
         id: a.id, no: a.no, score: a.level, name: `Alert ${a.no}`,
-        aboveText: ev ? aboveWords(ev.above, ev.total, a.settings.choices ? ev.aboveMeeting : null, 'its') : null,
+        aboveText: ev ? aboveWords(ev.above, ev.total) : null,
         rateText: ev ? `${ev.rate}.` : null,
       };
     });
     let draft: LevelProps['draft'] = null;
     if (draftLevel !== null) {
       const above = sources.filter((r) => r.score > draftLevel).length;
-      const meeting = sources.filter((r) => r.score > draftLevel && r.passes).length;
       draft = {
         score: draftLevel, above, total: sources.length,
-        aboveText: aboveWords(above, sources.length, filtered ? meeting : null),
+        aboveText: aboveWords(above, sources.length),
         rateText: rateText(draftFired),
         editingNo: editing ? alerts.find((a) => a.id === editing.id)?.no ?? null : null,
         atSuggested: Math.abs(draftLevel - suggested) < 1e-9,
@@ -157,7 +155,7 @@ export function useAlerts({
       };
     }
     return { draft, lines, onNew: startNew, onEdit: () => {}, onRemove: remove };
-  }, [shown, alerts, evalOf, editing, drawn, draftLevel, sources, filtered, draftFired, suggested, mode, hasSet, ready, asOf, saving, onDraft, onSet, onCancel, onSuggested, startNew, remove]);
+  }, [shown, alerts, evalOf, editing, drawn, draftLevel, sources, draftFired, suggested, mode, hasSet, ready, asOf, saving, onDraft, onSet, onCancel, onSuggested, startNew, remove]);
 
   return { alerts, evalOf, past, newIds, markSeen, level, drawn, startNew, startEdit, remove, ready };
 }

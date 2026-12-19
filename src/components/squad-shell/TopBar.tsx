@@ -45,7 +45,7 @@ export default function TopBar({
     passedIds: Set<string>;
     personal: boolean;
     anyInWindow: boolean;
-    windowMeetsFactors: boolean;
+    windowMeetsFilters: boolean;
     labelOf: (g: WeightGroup) => string;
     onGoTo: (roleId: string) => void;
     onNew: () => void;
@@ -118,7 +118,7 @@ export default function TopBar({
       {bell && (
         <AlertsWindow
           open={alertsOpen} anchorEl={bellRef.current} onClose={() => setAlertsOpen(false)}
-          alerts={bell.alerts} newIds={newAtOpen} passedIds={bell.passedIds} personal={bell.personal} anyInWindow={bell.anyInWindow} windowMeetsFactors={bell.windowMeetsFactors}
+          alerts={bell.alerts} newIds={newAtOpen} passedIds={bell.passedIds} personal={bell.personal} anyInWindow={bell.anyInWindow} windowMeetsFilters={bell.windowMeetsFilters}
           labelOf={bell.labelOf} onGoTo={(id) => after(() => bell.onGoTo(id))} onNew={() => after(bell.onNew)} onEdit={(id) => after(() => bell.onEdit(id))} onUse={bell.onUse}
         />
       )}

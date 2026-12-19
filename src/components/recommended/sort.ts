@@ -1,7 +1,8 @@
 import type { RankedRole } from '@/app/_data/types';
 import { payOf } from '@/matching/pay';
+import { exampleCompanySize } from '@/app/_data/example-company-size';
 
-export const SORT_KEYS = ['recommended', 'newest', 'pay', 'recruiters', 'company'] as const;
+export const SORT_KEYS = ['recommended', 'newest', 'pay', 'recruiters', 'company_size'] as const;
 export type SortKey = (typeof SORT_KEYS)[number];
 
 /** Name of the default order: by what other recruiters picked, or by the model once the recruiter has a history. */
@@ -11,8 +12,14 @@ export const SORT_LABEL: Record<Exclude<SortKey, 'recommended'>, string> = {
   newest: 'Newest',
   pay: 'Highest pay',
   recruiters: 'Fewest recruiters on it',
-  company: 'Company A to Z',
+  company_size: 'Company size*',
 };
+
+/** Shown under the sort control and read by the sort button while Company size is on. */
+export const EXAMPLE_SIZE_NOTE = "*Example numbers, not real company sizes. Squad's data does not include size yet; it is something the model could account for.";
+
+/** Invented example head count, or null when none; see example-company-size.ts. */
+export const sizeFor = (role: RankedRole): number | null => exampleCompanySize(role.companyId);
 
 /** Other recruiters on the role in the popularity window; the same number the card shows. */
 export const recruitersOn = (role: RankedRole): number => Number(role.signals?.popularity?.evidence?.recent ?? 0);
@@ -32,7 +39,10 @@ export function sortRoles(roles: RankedRole[], key: SortKey): RankedRole[] {
       return x === null ? (y === null ? 0 : 1) : y === null ? -1 : y - x;
     },
     recruiters: (a, b) => recruitersOn(a) - recruitersOn(b),
-    company: (a, b) => a.company.localeCompare(b.company, 'en', { sensitivity: 'base' }),
+    company_size: (a, b) => {
+      const x = sizeFor(a), y = sizeFor(b);
+      return x === null ? (y === null ? 0 : 1) : y === null ? -1 : y - x;
+    },
   };
   const cmp = by[key];
   return [...roles].sort((a, b) => cmp(a, b) || a.rank - b.rank);

@@ -1,9 +1,11 @@
 import { NextResponse } from 'next/server';
-import { AS_OF_ISO } from '@/app/_data/config';
 import { DEFAULT_RANKER, getRanker } from '@/app/_data/rankers';
-import { rankWith } from '@/app/_data/rankList';
+import { choicesFor } from '@/app/_data/choices';
+import { goodMatchRoleIds, signalWeightsFor } from '@/app/_data/feedback';
+import { rankFor } from '@/app/_data/rank';
 import { getRecruiter } from '@/app/_data/recruiters';
 import { roleCards } from '@/app/_data/roles';
+import { AS_OF_ISO } from '@/app/_data/config';
 import type { ApiError, RankedRole, RankResponse } from '@/app/_data/types';
 
 export const runtime = 'nodejs';
@@ -25,24 +27,28 @@ export async function GET(req: Request) {
   const recruiter = await getRecruiter(recruiterId);
   if (!recruiter) return err(`Unknown recruiter: ${recruiterId}`, 404);
 
-  // Opt-in: the demo page passes feedback=1 so the recruiter's own bookmarks, pins and weights count. Default is off.
-  const { candidateIds, good, pins, signalWeights, top } = await rankWith(ranker, recruiterId, { feedback: q.get('feedback') === '1', limit });
+  // Opt-in: the demo page passes feedback=1 so the recruiter's own bookmarks, choices and signal weights count. Default is off.
+  const fb = q.get('feedback') === '1';
+  const good = fb ? await goodMatchRoleIds(recruiterId) : [];
+  const choices = fb ? await choicesFor(recruiterId) : null;
+  const signalWeights = fb ? await signalWeightsFor(recruiterId) : null;
+  const ranked = await rankFor(recruiterId, { choices, weights: signalWeights, bookmarks: good }, ranker);
+  const top = ranked.roles.slice(0, limit);
   const cards = await roleCards(top.map((s) => s.roleId), recruiterId);
 
   const results: RankedRole[] = [];
-  top.forEach((s, i) => {
+  for (const s of top) {
     const card = cards.get(s.roleId);
-    if (!card) return;
-    const reasons = [...s.reasons].sort((a, b) => b.contribution - a.contribution).slice(0, 3);
-    results.push({ ...card, rank: i + 1, score: s.score, reasons, ...(s.signals ? { signals: s.signals } : {}), ...(s.pins ? { pins: s.pins, meetsPins: s.meetsPins === true } : {}) });
-  });
+    if (!card) continue;
+    results.push({ ...card, rank: s.rank, score: s.score, reasons: s.reasons, ...(s.signals ? { signals: s.signals } : {}), ...(s.verdicts ? { verdicts: s.verdicts } : {}) });
+  }
 
   const body: RankResponse = {
     ranker: ranker.name,
     asOf: AS_OF_ISO,
-    candidates: candidateIds.length,
+    candidates: ranked.candidates,
     ...(good.length ? { goodMatchRoleIds: good } : {}),
-    ...(pins.length && results.some((r) => r.pins) ? { pins } : {}),
+    ...(choices && results.some((r) => r.verdicts) ? { choices } : {}),
     ...(signalWeights && results.some((r) => r.signals) ? { signalWeights } : {}),
     results,
     ms: Math.round(performance.now() - t0),

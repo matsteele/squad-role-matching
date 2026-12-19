@@ -1,14 +1,14 @@
 'use client';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { FeedbackEvent } from '@/app/api/feedback/route';
-import type { SignalWeights } from '@/matching/signalWeights';
 import type { Choices } from '@/matching/choices';
+import type { SignalWeights } from '@/matching/signalWeights';
 import type { SortKey } from './sort';
 
 export type { FeedbackEvent };
 
 export interface FeedbackInput {
-  kind: 'save' | 'good_match' | 'pass' | 'fact' | 'alert' | 'pin' | 'weights';
+  kind: 'save' | 'good_match' | 'pass' | 'fact' | 'alert' | 'pin' | 'weights' | 'choices';
   roleId?: string;
   position?: number;
   reason?: 'wrong_kind' | 'pay' | 'client' | 'crowded' | 'no_candidates';
@@ -132,7 +132,8 @@ export function useFeedback(
         id, at: new Date().toISOString(), listId: ownList.id, roleId: input.roleId ?? null, kind: input.kind,
         position: input.position ?? null, reason: input.reason ?? null, factGroup: input.factGroup ?? null, verdict: input.verdict ?? null, level: input.level ?? null,
         ...(input.kind === 'weights' || input.kind === 'alert' ? { weights: input.weights ?? null } : {}),
-        ...(input.kind === 'alert' ? { choices: input.choices ?? null, alertNo: alertNo ?? null } : {}),
+        ...(input.kind === 'choices' || input.kind === 'alert' ? { choices: input.choices ?? null } : {}),
+        ...(input.kind === 'alert' ? { alertNo: alertNo ?? null } : {}),
         ...(input.kind === 'pin' ? { pinGroup: input.pinGroup ?? null, pinValue: input.pinValue ?? null } : {}),
       };
       if (onScreen.current === recruiterId) {

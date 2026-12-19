@@ -5,7 +5,7 @@ import Menu from '@mui/material/Menu';
 import MenuItem from '@mui/material/MenuItem';
 import CheckIcon from '@mui/icons-material/Check';
 import KeyboardArrowDownIcon from '@mui/icons-material/KeyboardArrowDown';
-import { SORT_KEYS, SORT_LABEL, recommendedLabel, type SortKey } from './sort';
+import { EXAMPLE_SIZE_NOTE, SORT_KEYS, SORT_LABEL, recommendedLabel, type SortKey } from './sort';
 
 const INK2 = '#4E5665';
 const PRI = '#6B3BF5';
@@ -18,15 +18,18 @@ export default function SortControl({ value, onChange, count, popular }: {
   const [open, setOpen] = useState(false);
   const btn = useRef<HTMLButtonElement | null>(null);
   const id = useId();
+  const noteId = `${id}-size-note`;
+  const sized = value === 'company_size';
   const label = (k: SortKey) => (k === 'recommended' ? recommendedLabel(popular) : SORT_LABEL[k]);
   return (
-    <Box sx={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', columnGap: 1, rowGap: 0.5, mb: 1.5 }}>
+    <>
+    <Box sx={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', columnGap: 1, rowGap: 0.5, mb: sized ? 0.5 : 1.5 }}>
       <Box component="span" sx={{ fontSize: 14, color: INK2 }}>Sort by:</Box>
       <Box
         component="button" type="button" ref={btn}
         onClick={() => setOpen((o) => !o)}
         aria-haspopup="menu" aria-expanded={open} aria-controls={open ? id : undefined}
-        aria-label={`Sort by: ${label(value)}`}
+        aria-label={`Sort by: ${label(value)}`} aria-describedby={sized ? noteId : undefined}
         sx={{
           font: 'inherit', fontSize: 14, display: 'inline-flex', alignItems: 'center', gap: 0.5, maxWidth: '100%', minHeight: 36, [coarse]: { minHeight: 44 }, pl: 1.75, pr: 1, borderRadius: '999px',
           border: '1px solid #8A93A3', bgcolor: '#fff', color: '#161A22', fontWeight: 500, cursor: 'pointer',
@@ -59,5 +62,7 @@ export default function SortControl({ value, onChange, count, popular }: {
         })}
       </Menu>
     </Box>
+    {sized && <Box id={noteId} sx={{ fontSize: 13, fontWeight: 600, color: '#161A22', mb: 1.5 }}>{EXAMPLE_SIZE_NOTE}</Box>}
+    </>
   );
 }

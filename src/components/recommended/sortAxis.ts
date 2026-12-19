@@ -168,6 +168,7 @@ const MAX_SHIFT = 28;
  * smallest move first, and the stack becomes a compact block around its true place.
  */
 export function layoutAxis<T extends AxisDot>(p: {
+  /** The roles drawn, in place order. May be fewer than `values` when filters hide some. */
   dots: T[];
   values: Map<string, number | null>;
   len: number;
@@ -178,8 +179,9 @@ export function layoutAxis<T extends AxisDot>(p: {
 }) {
   const { dots, values, len, A0, maxStack, dotD, zone } = p;
   const vOf = (d: T) => values.get(d.roleId) ?? null;
-  const listed = dots.map(vOf).filter((x): x is number => x !== null);
-  const anyNull = listed.length < dots.length;
+  // The scale covers every value given, so it stays put when a filter hides roles.
+  const listed = [...values.values()].filter((x): x is number => x !== null);
+  const anyNull = listed.length < values.size;
   const hasBreak = anyNull && listed.length > 0;
   const mainEnd = hasBreak ? len - A0 - zone - BREAK : len - A0;
   const missingAt = anyNull ? len - A0 - zone / 2 : null;

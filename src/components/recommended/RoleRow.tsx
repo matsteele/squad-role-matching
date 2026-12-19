@@ -4,15 +4,13 @@ import Box from '@mui/material/Box';
 import ClickAwayListener from '@mui/material/ClickAwayListener';
 import Popper from '@mui/material/Popper';
 import BlockOutlinedIcon from '@mui/icons-material/BlockOutlined';
-import BookmarkIcon from '@mui/icons-material/Bookmark';
-import BookmarkBorderIcon from '@mui/icons-material/BookmarkBorder';
 import type { RankedRole } from '@/app/_data/types';
 import type { Choices } from '@/matching/choices';
 import { formatArrangement, formatComp } from '../format';
 import { bookmarkRows, toggleBookmark, type FeedbackEvent, type FeedbackInput } from './useFeedback';
-import AddToCart from '../cart/AddToCart';
 import ChoiceLine from './ChoiceLine';
-import { announce, arriving, land } from '../cart/fly';
+import { announce } from '../starred/announce';
+import Star from '../starred/StarIcon';
 import { FIT_GROUPS, Mark, QUESTIONS, fitOf, wordOf, type Fit } from './marks';
 import PopularityFact from './PopularityFact';
 
@@ -98,7 +96,7 @@ export default function RoleRow({
   };
 
   const mine = fb.events.filter((e) => e.roleId === role.roleId);
-  const bookmarked = bookmarkRows(mine, role.roleId).length > 0;
+  const starred = bookmarkRows(mine, role.roleId).length > 0;
   const passed = [...mine].reverse().find((e) => e.kind === 'pass');
   const strip = FIT_GROUPS.map((g) => fitOf(role, g.key, g.label, historyRoles)).filter((f) => f.group !== 'company' || (f.level !== null && f.level !== 0));
 
@@ -132,17 +130,10 @@ export default function RoleRow({
       if (next && ev) await fb.undo(ev.id);
     });
   };
-  const bookmark = () => run(async () => {
-    const key = `bookmark:${role.roleId}`;
-    if (!bookmarked) arriving.add(key);
+  const star = () => run(async () => {
     const now = await toggleBookmark(fb, role.roleId, role.rank);
-    if (now) {
-      announce(`Bookmarked: ${role.title}`);
-      await land(key, null, role.title, false);
-    } else {
-      arriving.delete(key);
-      if (bookmarked) announce(`Bookmark removed: ${role.title}`);
-    }
+    if (now) announce(`Starred: ${role.title}`);
+    else if (starred) announce(`Star removed: ${role.title}`);
   });
   return (
     <Box component="article" id={`role-${role.roleId}`} onMouseEnter={() => onHover(role.roleId)} onMouseLeave={() => onHover(null)} sx={{ ...card, ...(flash ? { outline: `2px solid ${PRI}`, outlineOffset: 2 } : {}), px: '14px', py: '11px' }}>
@@ -150,18 +141,17 @@ export default function RoleRow({
         <Box component="span" sx={{ display: { xs: 'none', sm: 'block' }, fontSize: 12, fontWeight: 600, color: INK2, pt: '4px' }}>{order}</Box>
         <Box sx={{ minWidth: 0 }}>
           <Box sx={{ display: 'flex', flexWrap: 'wrap', alignItems: 'flex-start', justifyContent: 'space-between', gap: '6px 10px' }}>
-            <Box component="h3" sx={{ fontSize: 16, lineHeight: '24px', fontWeight: 600, m: 0, overflowWrap: 'anywhere', minWidth: 0, flex: { xs: '1 1 100%', sm: '1 1 0' }, display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', overflow: 'hidden' }}>
+            <Box component="h3" sx={{ fontSize: 16, lineHeight: '24px', fontWeight: 600, m: 0, overflowWrap: 'anywhere', minWidth: 0, flex: '1 1 0', display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', overflow: 'hidden' }}>
               <Box component="span" aria-hidden sx={{ display: { xs: 'inline', sm: 'none' }, fontSize: 12, color: INK2, mr: 1 }}>{order}</Box>{role.title}
             </Box>
             <Box sx={{ display: 'flex', alignItems: 'center', gap: '8px', flex: 'none', mt: { xs: 0, sm: '-2px' }, ml: { xs: 0, sm: 'auto' } }}>
-              <AddToCart role={role} />
+              {/* aria-disabled, not disabled: a disabled button would drop keyboard focus while the star is saved. */}
               <Box
-                component="button" disabled={busy} aria-pressed={bookmarked} aria-label={`${bookmarked ? 'Bookmarked' : 'Bookmark'}: ${role.title}`} title={bookmarked ? 'Bookmarked. Press to remove' : 'Bookmark'}
-                sx={{ ...flag, ...(bookmarked ? { bgcolor: PRI, borderColor: PRI, color: '#fff', '&:hover': { bgcolor: PRI_D } } : {}) }}
-                onClick={bookmark}
+                component="button" type="button" aria-disabled={busy} aria-pressed={starred} aria-label={`Star: ${role.title}`} title={starred ? 'Starred. Press to remove' : 'Star this role'}
+                onClick={() => { if (!busy) void star(); }}
+                sx={{ all: 'unset', boxSizing: 'border-box', width: 40, height: 40, display: 'grid', placeItems: 'center', borderRadius: '999px', cursor: 'pointer', color: INK2, flex: 'none', my: { sm: '-4px' }, '&:hover': { bgcolor: '#F6F4FC' }, '&:focus-visible': { outline: `2px solid ${PRI}`, outlineOffset: -2 } }}
               >
-                {bookmarked ? <BookmarkIcon aria-hidden sx={{ fontSize: 18 }} /> : <BookmarkBorderIcon aria-hidden sx={{ fontSize: 18 }} />}
-                <Box component="span" sx={{ display: { xs: 'none', sm: 'inline' } }}>{bookmarked ? 'Bookmarked' : 'Bookmark'}</Box>
+                <Star on={starred} />
               </Box>
               <Box
                 component="button" aria-expanded={asking} aria-label="Not for me" title="Not for me" sx={flag}

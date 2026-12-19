@@ -16,7 +16,6 @@ import WeightFactors from '@/components/filters/WeightFactors';
 import { useChoices } from '@/components/filters/useChoices';
 import { useChoiceOptions } from '@/components/filters/useChoiceOptions';
 import { filtered, useNarrow } from '@/components/filters/useNarrow';
-import { CartContext, useCart } from '@/components/cart/useCart';
 import ModelSettings from '@/components/settings/ModelSettings';
 import { useSignalWeights } from '@/components/settings/useSignalWeights';
 import TopBar from '@/components/squad-shell/TopBar';
@@ -55,7 +54,7 @@ function Matcher() {
   const [nonce, setNonce] = useState({ list: 0, rec: 0, perf: 0 });
   const bump = (k: keyof typeof nonce) => setNonce((n) => ({ ...n, [k]: n[k] + 1 }));
   const defaulted = useRef(false);
-  /** Why the next ranking request is a re-rank: the bookmarks button, a settings change, or a pin change. */
+  /** Why the next ranking request is a re-rank: the starred-roles button, a settings change, or a pin change. */
   const updating = useRef<'update' | 'pin' | 'bookmarks' | null>(null);
 
   // Read the query string once on mount. Old links (compare, ranker) are ignored; tab=performance opens the settings panel at its second part.
@@ -118,7 +117,7 @@ function Matcher() {
     return () => ac.abort();
   }, [recruiterId]);
 
-  // The whole candidate list from the hybrid ranker, counting the recruiter's stored bookmarks (feedback=1).
+  // The whole candidate list from the hybrid ranker, counting the recruiter's starred roles (feedback=1).
   useEffect(() => {
     if (!recruiterId) { setRec({ recruiterId: '', data: null, loading: false, error: null, token: 0, notice: null }); return; }
     const ac = new AbortController();
@@ -141,7 +140,7 @@ function Matcher() {
             const entered = data.results.slice(0, 10).filter((x) => !before.has(x.roleId)).length;
             notice = entered > 0 ? `Updated. ${entered} ${entered === 1 ? 'role' : 'roles'} entered your top 10.` : 'Updated. Your top 10 did not change.';
             token += 1;
-            // The bookmarks button shows its own result in the cart column; the others show theirs near the cards.
+            // The starred-roles button shows its own result under that list; the others show theirs near the cards.
             if (isUpdate === 'bookmarks') { bookmarkNotice = notice; notice = null; }
           }
           return { recruiterId, data, loading: false, error: null, token, notice, bookmarkNotice };
@@ -215,10 +214,9 @@ function Matcher() {
     reveal(roleId);
     setGoTo((g) => ({ roleId, n: (g?.n ?? 0) + 1 }));
   }, [reveal]);
-  const cart = useCart({ recruiterId: selected?.id ?? null, roles: all, fb, goTo: goToRole });
 
   return (
-    <CartContext.Provider value={cart}>
+    <>
       <TopBar
         recruiters={recruiters}
         selected={selected}
@@ -255,6 +253,7 @@ function Matcher() {
           popularityReverse={sw.weights.popularity === 'reverse'}
           level={level}
           goTo={goTo}
+          onReveal={goToRole}
           onRetry={() => bump('rec')}
           onUpdate={() => { updating.current = 'bookmarks'; bump('rec'); }}
           actions={
@@ -266,7 +265,7 @@ function Matcher() {
           }
         />
       </Box>
-    </CartContext.Provider>
+    </>
   );
 }
 

@@ -6,10 +6,9 @@ import Button from '@mui/material/Button';
 import Skeleton from '@mui/material/Skeleton';
 import Typography from '@mui/material/Typography';
 import useMediaQuery from '@mui/material/useMediaQuery';
-import ShoppingCartOutlinedIcon from '@mui/icons-material/ShoppingCartOutlined';
-import CartPanel from '../cart/CartPanel';
-import { useCartContext } from '../cart/useCart';
-import { ANNOUNCE, announce } from '../cart/fly';
+import StarredPanel from '../starred/StarredPanel';
+import Star from '../starred/StarIcon';
+import { ANNOUNCE, announce } from '../starred/announce';
 import type { RankResponse, RecruiterDetail, RecruiterSummary } from '@/app/_data/types';
 import MatchLine, { type LineDot, type RangeWindow } from './MatchLine';
 import RoleRow from './RoleRow';
@@ -31,7 +30,7 @@ export interface RecommendedState {
   token: number;
   /** One line saying what the last update did. */
   notice: string | null;
-  /** What the last re-rank from "Re-rank with my bookmarks" changed; shown in the cart column only. */
+  /** What the last re-rank from "Re-rank with my starred roles" changed; shown under the starred list only. */
   bookmarkNotice?: string | null;
 }
 
@@ -48,8 +47,8 @@ const Row = memo(RoleRow, (a, b) =>
 const SEEN_PX = 120;
 /** From this window width the match line becomes a sticky rail beside the cards. */
 const RAIL_MIN = 1000;
-/** From this width the cart is a column beside the cards; below it a "Cart (n)" button opens it as a drop-down. */
-const CART_COL_MIN = 1200;
+/** From this width the starred roles are a column beside the cards; below it a "Starred (n)" button opens them as a drop-down. */
+const STAR_COL_MIN = 1200;
 const DROP_MIN = 600;
 
 function Skeletons() {
@@ -68,7 +67,7 @@ function Skeletons() {
 
 /** Recruiter-facing recommendations: hybrid ranker, how good each match is, and a way to say so. */
 export default function RecommendedTab({
-  recruiter, detail, ranking, fb, goTo, onRetry, onUpdate, actions, settings, popularityOff, popularityReverse, level, show, weightRow,
+  recruiter, detail, ranking, fb, goTo, onRetry, onUpdate, actions, settings, popularityOff, popularityReverse, level, show, weightRow, onReveal,
 }: {
   recruiter: RecruiterSummary | null;
   detail: RecruiterDetail | null;
@@ -76,8 +75,10 @@ export default function RecommendedTab({
   fb: ReturnType<typeof useFeedback>;
   /** Show this role's card, growing the list to reach it. `n` changes on each request. */
   goTo: { roleId: string; n: number } | null;
+  /** Show a role that the search or the filters hide, then go to it. */
+  onReveal?: (roleId: string) => void;
   onRetry: () => void;
-  /** Re-rank with the recruiter's current bookmarks. */
+  /** Re-rank with the recruiter's current starred roles. */
   onUpdate: () => void;
   /** Shown at the right end of the controls row. */
   actions?: ReactNode;
@@ -153,9 +154,9 @@ export default function RecommendedTab({
 
   const passedIds = useMemo(() => new Set(fb.events.filter((e) => e.kind === 'pass' && e.roleId).map((e) => e.roleId as string)), [fb.events]);
   const bmIds = useMemo(() => bookmarkedIds(fb.events), [fb.events]);
-  const bookmarkedSet = useMemo(() => new Set(bmIds), [bmIds]);
+  const starredSet = useMemo(() => new Set(bmIds), [bmIds]);
   const appliedGood = useMemo(() => new Set(data?.goodMatchRoleIds ?? []), [data]);
-  // A bookmark added or removed since the last ranking. A pin or settings change ranks with the stored bookmarks too, which clears this.
+  // A role starred or unstarred since the last ranking. A pin or settings change ranks with the stored stars too, which clears this.
   const pendingGood = fb.loaded && !!data && !sameIds(bmIds, appliedGood);
 
   // Cards exist for every role, with its real place; the window says which are listed.
@@ -225,9 +226,9 @@ export default function RecommendedTab({
       const pos = i + 1;
       const place = placeOf.get(r.roleId) ?? pos;
       const listed = pos >= range.from && pos <= range.to;
-      return { roleId: r.roleId, title: r.title, company: r.company, location: r.location, score: r.score, place, order: listed || (byRecommended && place <= NUMBERED) ? place : null, passed: passedIds.has(r.roleId), bookmarked: bookmarkedSet.has(r.roleId) };
+      return { roleId: r.roleId, title: r.title, company: r.company, location: r.location, score: r.score, place, order: listed || (byRecommended && place <= NUMBERED) ? place : null, passed: passedIds.has(r.roleId), starred: starredSet.has(r.roleId) };
     }),
-    [roles, placeOf, range, byRecommended, passedIds, bookmarkedSet],
+    [roles, placeOf, range, byRecommended, passedIds, starredSet],
   );
 
   const cands = useMemo(() => snapPlaces(roles.map(() => null), false), [roles]);
@@ -269,16 +270,15 @@ export default function RecommendedTab({
     }
   });
 
-  const cart = useCartContext();
-  const cartCol = useMediaQuery(`(min-width:${CART_COL_MIN}px)`);
+  const starCol = useMediaQuery(`(min-width:${STAR_COL_MIN}px)`);
   const dropWide = useMediaQuery(`(min-width:${DROP_MIN}px)`);
   const [dropOpen, setDropOpen] = useState(false);
-  const cartBtn = useRef<HTMLButtonElement | null>(null);
+  const starBtn = useRef<HTMLButtonElement | null>(null);
   const drop = useRef<HTMLDivElement | null>(null);
   const closeAfter = useRef(false);
   const [said, setSaid] = useState('');
-  const open = dropOpen && !cartCol;
-  const closeDrop = (focusButton = true) => { setDropOpen(false); if (focusButton) cartBtn.current?.focus(); };
+  const open = dropOpen && !starCol;
+  const closeDrop = (focusButton = true) => { setDropOpen(false); if (focusButton) starBtn.current?.focus(); };
   useEffect(() => {
     let t = 0;
     const on = (e: Event) => { setSaid(''); t = window.setTimeout(() => setSaid((e as CustomEvent<string>).detail), 30); };
@@ -290,7 +290,7 @@ export default function RecommendedTab({
     const key = (e: KeyboardEvent) => { if (e.key === 'Escape') closeDrop(); };
     const down = (e: PointerEvent) => {
       const t = e.target as Node;
-      if (!drop.current?.contains(t) && !cartBtn.current?.contains(t)) setDropOpen(false);
+      if (!drop.current?.contains(t) && !starBtn.current?.contains(t)) setDropOpen(false);
     };
     document.addEventListener('keydown', key);
     document.addEventListener('pointerdown', down);
@@ -306,19 +306,20 @@ export default function RecommendedTab({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [ranking.token]);
 
-  const bmRoles = useMemo(() => {
+  // Newest first.
+  const starredRoles = useMemo(() => {
     const byId = new Map(all.map((r) => [r.roleId, r]));
-    return bmIds.map((id) => byId.get(id)).filter((r): r is NonNullable<typeof r> => !!r);
+    return [...bmIds].reverse().map((id) => byId.get(id)).filter((r): r is NonNullable<typeof r> => !!r);
   }, [all, bmIds]);
   const panel = (inDrop: boolean) => (
-    <CartPanel
-      bookmarks={bmRoles}
-      onRemoveBookmark={async (r) => { await toggleBookmark(fb, r.roleId); announce(`Bookmark removed: ${r.title}`); }}
+    <StarredPanel
+      roles={starredRoles}
+      onRemove={async (r) => { await toggleBookmark(fb, r.roleId); announce(`Star removed: ${r.title}`); }}
+      onGoTo={(id) => { if (inDrop) closeDrop(false); if (posOf.has(id)) select(id); else onReveal?.(id); }}
       onRerank={() => { closeAfter.current = true; onUpdate(); }}
       canRerank={pendingGood && !ranking.loading}
       notice={ranking.bookmarkNotice ?? null}
       onClose={inDrop ? () => closeDrop() : undefined}
-      onGoTo={inDrop ? () => closeDrop(false) : undefined}
     />
   );
 
@@ -355,29 +356,29 @@ export default function RecommendedTab({
       {!personal && <Typography variant="body2" sx={{ color: INK2, mb: 1 }}>Nothing here is personal yet.{byRecommended && (popularityOff ? ' Popularity is off, so there is little to order the roles by.' : ' Roles are ordered by what other recruiters picked.')}</Typography>}
       <Box sx={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 1, position: 'relative' }}>
         {settings}
-        {(!cartCol || actions) && (
+        {(!starCol || actions) && (
           <Box sx={{ ml: 'auto', flex: 'none', display: 'flex', alignItems: 'center', gap: 1 }}>
-            {!cartCol && (
+            {!starCol && (
               <Button
-                ref={cartBtn} data-cart-button variant="text" size="small" aria-expanded={open} aria-controls="cart-drop"
+                ref={starBtn} variant="text" size="small" aria-expanded={open} aria-controls="starred-drop"
                 onClick={() => (open ? closeDrop() : setDropOpen(true))}
-                startIcon={<ShoppingCartOutlinedIcon />}
+                startIcon={<Star on={starredRoles.length > 0} size={20} />}
                 sx={{ color: '#4E5665', border: '1px solid #E3E6EC', px: 2, flex: 'none', '@media (pointer: coarse)': { minHeight: 40 } }}
               >
-                Cart ({cart?.items.length ?? 0})
+                Starred ({starredRoles.length})
               </Button>
             )}
             {actions}
           </Box>
         )}
         {open && dropWide && (
-          <Box ref={drop} id="cart-drop" role="region" aria-label="Cart and bookmarks" sx={{ position: 'absolute', right: 0, top: 'calc(100% + 6px)', zIndex: 10, width: 360, maxWidth: '100%', maxHeight: 'calc(100vh - 120px)', overflowY: 'auto', bgcolor: '#fff', border: `1px solid ${LINE}`, borderRadius: '16px', boxShadow: '0 8px 24px rgba(22,26,34,0.16)', p: 2 }}>
+          <Box ref={drop} id="starred-drop" role="region" aria-label="Starred roles" sx={{ position: 'absolute', right: 0, top: 'calc(100% + 6px)', zIndex: 10, width: 360, maxWidth: '100%', maxHeight: 'calc(100vh - 120px)', overflowY: 'auto', bgcolor: '#fff', border: `1px solid ${LINE}`, borderRadius: '16px', boxShadow: '0 8px 24px rgba(22,26,34,0.16)', p: 2 }}>
             {panel(true)}
           </Box>
         )}
       </Box>
       {open && !dropWide && (
-        <Box ref={drop} id="cart-drop" role="region" aria-label="Cart and bookmarks" sx={{ mt: 1.5, bgcolor: '#fff', border: `1px solid ${LINE}`, borderRadius: '16px', p: 2 }}>
+        <Box ref={drop} id="starred-drop" role="region" aria-label="Starred roles" sx={{ mt: 1.5, bgcolor: '#fff', border: `1px solid ${LINE}`, borderRadius: '16px', p: 2 }}>
           {panel(true)}
         </Box>
       )}
@@ -390,7 +391,7 @@ export default function RecommendedTab({
       {ranking.notice && <Typography variant="body2" role="status" sx={{ mt: 2, color: INK2 }}>{ranking.notice}</Typography>}
       {!wide && !emptyShow && <Box sx={{ mt: 2 }}>{line(false)}</Box>}
 
-      <Box sx={wide ? { display: 'grid', gridTemplateColumns: `${emptyShow ? '' : '232px '}minmax(0, 1fr)${cartCol ? ' 240px' : ''}`, columnGap: 3, alignItems: 'start', mt: 2 } : undefined}>
+      <Box sx={wide ? { display: 'grid', gridTemplateColumns: `${emptyShow ? '' : '232px '}minmax(0, 1fr)${starCol ? ' 240px' : ''}`, columnGap: 3, alignItems: 'start', mt: 2 } : undefined}>
         {wide && !emptyShow && (
           <Box ref={railBox} sx={{ position: 'sticky', top: 16, height: 'calc(100vh - 32px)' }}>{line(true)}</Box>
         )}
@@ -434,7 +435,7 @@ export default function RecommendedTab({
           </>
         )}
         </Box>
-        {cartCol && (
+        {starCol && (
           <Box sx={{ position: 'sticky', top: 12, maxHeight: 'calc(100vh - 24px)', overflowY: 'auto', bgcolor: '#fff', border: `1px solid ${LINE}`, borderRadius: '16px', p: 2 }}>{panel(false)}</Box>
         )}
       </Box>

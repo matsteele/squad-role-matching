@@ -17,6 +17,13 @@ export default function WeightFactors({ ctx, clear, ready }: { ctx: ChoiceCtx; c
   const addBtn = useRef<HTMLButtonElement | null>(null);
   const [menu, setMenu] = useState(false);
   const [editing, setEditing] = useState<{ key: ChoiceKey; anchor: HTMLElement | null } | null>(null);
+  // Unticking a factor's last value removes its button while the popover is open: the popover and the focus then go to the Add button.
+  const anchorOf = () => (editing?.anchor?.isConnected && (editing.anchor === addBtn.current || set?.[editing.key]) ? editing.anchor : addBtn.current);
+  const closeEditing = () => {
+    const gone = anchorOf() !== editing?.anchor;
+    setEditing(null);
+    if (gone) requestAnimationFrame(() => addBtn.current?.focus());
+  };
   return (
     <Box role="group" aria-label="Weight factors" sx={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 1, mt: 1.5, mb: 0.5, visibility: ready ? 'visible' : 'hidden', minHeight: 36 }}>
       {used.length > 0 && <Box component="span" sx={{ fontSize: 14, color: INK2 }}>Weight factors:</Box>}
@@ -53,7 +60,7 @@ export default function WeightFactors({ ctx, clear, ready }: { ctx: ChoiceCtx; c
         ))}
       </Popover>
       {editing && (
-        <ValuesPopover anchorEl={editing.anchor} open onClose={() => setEditing(null)} keys={[editing.key]} layer="prefer" ctx={ctx} label={CHOICE_LABEL[editing.key]} />
+        <ValuesPopover anchorEl={anchorOf()} open onClose={closeEditing} keys={[editing.key]} layer="prefer" ctx={ctx} label={CHOICE_LABEL[editing.key]} />
       )}
     </Box>
   );

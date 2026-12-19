@@ -4,7 +4,7 @@ import Box from '@mui/material/Box';
 import ClickAwayListener from '@mui/material/ClickAwayListener';
 import Popper from '@mui/material/Popper';
 import type { RankedRole } from '@/app/_data/types';
-import { cardValue, otherLine, sentence, type PopResult } from '@/matching/popularity';
+import { cardValue, otherLine, sentence, type PopResult, type PopRole } from '@/matching/popularity';
 
 const INK2 = '#4E5665';
 const LINE = '#E3E6EC';
@@ -16,6 +16,8 @@ export interface PopularityValue {
   res: PopResult;
   /** The recruiter is on (or has left) this card's Popularity fact: the chart shows the marker for that role only then. */
   setActive: (roleId: string, on: boolean) => void;
+  /** The chart draws the marker (the recommended sort only), so the popover says what its two ends are. */
+  marker: boolean;
 }
 export const PopularityContext = createContext<PopularityValue | null>(null);
 
@@ -27,6 +29,23 @@ export function PopGlyph({ w = 22 }: { w?: number }) {
       <circle cx="3.75" cy="4" r="3" fill="#fff" stroke={PRI_D} strokeWidth="1.5" />
       <circle cx="18.5" cy="4" r="2.5" fill={PRI_D} />
     </svg>
+  );
+}
+
+/** What the ring and the dot on the chart stand for. */
+function MarkerKey({ res, info }: { res: PopResult; info: PopRole }) {
+  const ring = <circle cx="5" cy="5" r="3.5" fill="#fff" stroke={PRI_D} strokeWidth="1.5" />;
+  const dot = <circle cx="5" cy="5" r="3" fill={PRI_D} />;
+  const row = (mark: React.ReactNode, words: string) => (
+    <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.75 }}><svg width="10" height="10" aria-hidden="true" style={{ flex: 'none' }}>{mark}</svg>{words}</Box>
+  );
+  // Closer than this share of the chart's scale, the ring and the dot sit on top of each other.
+  const all = [...res.roles.values()].flatMap((r) => [r.score, r.fit]);
+  const near = Math.abs(info.score - info.fit) < 0.02 * (Math.max(...all) - Math.min(...all));
+  return (
+    <Box sx={{ fontSize: 12, mb: 0.75 }}>
+      {res.mode === 'flat' ? row(ring, 'Same fit for every role') : near ? row(<>{ring}<circle cx="5" cy="5" r="1.5" fill={PRI_D} /></>, 'Fit alone and with popularity are nearly equal') : <>{row(ring, 'Fit alone')}{row(dot, 'With popularity')}</>}
+    </Box>
   );
 }
 
@@ -88,6 +107,7 @@ export default function PopularityFact({ role }: { role: RankedRole }) {
           <Box role="dialog" aria-label={`Popularity: ${value}`} sx={{ width: 'min(300px, calc(100vw - 16px))', bgcolor: '#fff', border: `1px solid ${LINE}`, borderRadius: '12px', boxShadow: '0 8px 24px rgba(22,26,34,0.16)', p: 1.5, mt: '2px', fontSize: 14 }}>
             <b style={{ display: 'block', fontSize: 14 }}>Popularity</b>
             <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.75, fontSize: 12, color: INK2, mt: '2px', mb: 0.75 }}><PopGlyph />{value}</Box>
+            {ctx.marker && ctx.res.mode !== 'off' && <MarkerKey res={ctx.res} info={info} />}
             <p style={{ margin: 0 }}>{sentence(info, ctx.res)}</p>
             <p style={{ margin: '6px 0 0', fontSize: 12, color: INK2 }}>{otherLine(info)}</p>
           </Box>

@@ -13,16 +13,22 @@ export default function RecruiterPicker({
   value,
   loading,
   onChange,
+  autoFocus,
+  listBelow,
 }: {
   recruiters: RecruiterSummary[];
   value: RecruiterSummary | null;
   loading: boolean;
   onChange: (r: RecruiterSummary | null) => void;
+  autoFocus?: boolean;
+  /** Always open the list below the input, above a popover that holds it. */
+  listBelow?: boolean;
 }) {
   return (
     <Autocomplete
       size="small"
       autoHighlight
+      openOnFocus={autoFocus}
       options={recruiters}
       value={value}
       loading={loading}
@@ -30,7 +36,10 @@ export default function RecruiterPicker({
       getOptionLabel={(o) => o.name}
       isOptionEqualToValue={(a, b) => a.id === b.id}
       filterOptions={filter}
-      slotProps={{ listbox: { sx: { maxHeight: 360 } } }}
+      slotProps={{
+        listbox: { sx: { maxHeight: 360 } },
+        ...(listBelow ? { popper: { placement: 'bottom-start', modifiers: [{ name: 'flip', enabled: false }, { name: 'offset', options: { offset: [0, 6] } }], sx: { zIndex: 1500 } } } : {}),
+      }}
       sx={{ width: { xs: '100%', md: 280 }, flexShrink: 0 }}
       renderOption={(props, option) => {
         const { key, ...rest } = props as typeof props & { key: string };
@@ -49,6 +58,9 @@ export default function RecruiterPicker({
         <TextField
           {...params}
           label="Recruiter"
+          autoFocus={autoFocus}
+          // Select the current name, so typing replaces it. Typed text added to the old name matches nobody.
+          onFocus={(e) => e.target.select()}
           placeholder="Search by name"
           slotProps={{
             ...params.slotProps,

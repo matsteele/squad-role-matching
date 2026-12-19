@@ -11,10 +11,11 @@ export function NumbersTable({ head, rows }: { head: string[]; rows: string[][] 
           component="table"
           sx={{
             borderCollapse: 'collapse',
+            width: '100%',
             mt: 1,
             fontSize: '0.875rem',
             fontVariantNumeric: 'tabular-nums',
-            '& th, & td': { textAlign: 'left', py: 0.5, pr: 3, borderBottom: '1px solid #DFE3E9', whiteSpace: 'nowrap', fontWeight: 400 },
+            '& th, & td': { textAlign: 'left', py: 0.5, pr: 2, verticalAlign: 'top', borderBottom: '1px solid #DFE3E9', fontWeight: 400 },
           }}
         >
           <thead>

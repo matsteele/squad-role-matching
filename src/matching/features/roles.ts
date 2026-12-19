@@ -1,8 +1,5 @@
 import { sql } from '../db';
 import {
-  LOCATION_SYNONYMS,
-  findTerm,
-  normaliseKeyword,
   functionMatches,
   isEngineeringTitle,
   lookupFunctionRule,
@@ -31,6 +28,8 @@ export interface RoleInfo {
   remote: boolean;
   engineering: boolean;
   requiredLocation: string;
+  /** Work setups the role lists (Remote, Hybrid, In-person), from Role.roleType, or RoleLocation.workArrangement when the role lists none. Empty = not listed. */
+  setups: Set<string>;
 }
 
 export interface UserPrefs {
@@ -45,6 +44,15 @@ export interface RoleData {
   prefs: Map<string, UserPrefs>;
   /** matching.excluded_role (Squad's own roles): they get no evidence. */
   squadRoleIds: Set<string>;
+}
+
+function setupsOf(roleType: string | null): Set<string> {
+  const out = new Set<string>();
+  const t = roleType ?? '';
+  if (/remote/i.test(t)) out.add('Remote');
+  if (/hybrid/i.test(t)) out.add('Hybrid');
+  if (/in[- ]?person|on[- ]?site/i.test(t)) out.add('In-person');
+  return out;
 }
 
 export function parseComp(s: string | null): number | null {
@@ -84,6 +92,7 @@ export async function loadRoleData(): Promise<RoleData> {
       remote: /remote/i.test(r.roleType ?? ''),
       engineering: isEngineeringTitle(title),
       requiredLocation: r.requiredLocation ?? '',
+      setups: setupsOf(r.roleType),
     });
   }
 
@@ -99,6 +108,8 @@ export async function loadRoleData(): Promise<RoleData> {
     if (l.continent) a.continents.add(l.continent);
     for (const c of l.eligibleCountries ?? []) a.countries.add(c);
     if (l.workArrangement === 'REMOTE' || l.remoteScope === 'WORLDWIDE') a.remote = true;
+    // The role's own listing wins: location rows call some in-person roles remote, and the card shows the listing.
+    if (l.workArrangement === 'REMOTE' && a.setups.size === 0) a.setups.add('Remote');
   }
 
   const userRows = await sql<
@@ -121,11 +132,5 @@ export async function loadRoleData(): Promise<RoleData> {
   return { roles, prefs, squadRoleIds: new Set(ex.map((e) => String(e.role_id))) };
 }
 
-export function locationMatch(rule: LocationRule, a: RoleInfo): boolean {
-  if (rule.remote) return a.remote;
-  if (rule.countries.some((c) => a.countries.has(c)) || rule.continents.some((c) => a.continents.has(c))) return true;
-  const terms = LOCATION_SYNONYMS[normaliseKeyword(rule.label)];
-  return !!(terms && a.requiredLocation && findTerm(a.requiredLocation, terms));
-}
-
+export { locationMatch } from './location';
 export { functionMatches };

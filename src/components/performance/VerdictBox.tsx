@@ -40,7 +40,7 @@ export default function VerdictBox({ report }: { report: Report }) {
   const icon = { sx: { fontSize: 16 } };
   return (
     <>
-      <Box sx={{ bgcolor: '#fff', border: '1px solid #DFE3E9', borderLeft: '3px solid #3046C5', borderRadius: 1, px: 2, py: 1.25 }}>
+      <Box sx={{ bgcolor: '#fff', border: '1px solid #DFE3E9', borderLeft: '3px solid #6B3BF5', borderRadius: 1, px: 2, py: 1.25 }}>
         <Line icon={<ArrowUpwardIcon {...icon} />} lead="Hybrid is ahead of:" items={l.ahead} />
         <Line icon={<ArrowDownwardIcon {...icon} />} lead="Hybrid is behind:" items={l.behind} />
         <Line icon={<DragHandleIcon {...icon} />} lead="Too close to call:" items={l.chance} />

@@ -1,6 +1,8 @@
 # demo-compare: one ranked list or two rankers side by side
 
-State: chosen. Decider: Mat Steele. Raised 18 Dec 2026.
+State: replaced, 18 Dec 2026. Decider: Mat Steele. Raised 18 Dec 2026.
+
+The side-by-side compare was removed. It helped check the ranker, but a recruiter has no use for a baseline. The app now opens on one list of recommendations with the facts behind each match, and the ranker comparison is in the test results under "How it performs". The record below is kept as it was.
 
 ## Context
 

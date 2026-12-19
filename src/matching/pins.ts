@@ -1,0 +1,99 @@
+// Values a recruiter can name for location, work setup and kind of work: what they mean, and whether a role has them (used by choices and verdicts).
+// Matching reuses src/matching/baselines/prefsMap.ts; the only addition is a short city alias list for cities,
+// because Squad's own regions are too broad ("USA" fits most open roles).
+// Framework-free and database-free: callers pass pins in, nothing here reads feedback.
+
+import {
+  FUNCTION_RULES,
+  FUNCTION_SYNONYMS,
+  functionMatches,
+  lookupFunctionRule,
+  lookupLocationRule,
+  type FunctionRule,
+  type LocationRule,
+} from './baselines/prefsMap';
+import { locationMatch } from './features/location';
+import type { RoleInfo } from './features/roles';
+import type { Pin, PinGroup } from './types';
+import { CITY_ALIASES } from './cities';
+
+export { CITY_ALIASES };
+
+export const PIN_GROUPS: PinGroup[] = ['location', 'setup', 'function'];
+export const SETUPS = ['Remote', 'Hybrid', 'In-person'] as const;
+
+/** Broad regions offered besides cities (labels of LOCATION_RULES entries). */
+export const REGION_WORDS = ['USA', 'Canada', 'Europe', 'Latam', 'Asia', 'MENA', 'Australia', 'Argentina'];
+
+export type Verdict = 'met' | 'missed' | 'unknown';
+
+export interface ResolvedPin {
+  group: PinGroup;
+  /** Canonical value (what is stored and shown). */
+  value: string;
+  /** Rule behind a location pin, as the preference features take it. */
+  locationRule?: LocationRule;
+  functionRule?: FunctionRule;
+  test(role: RoleInfo): Verdict;
+}
+
+const lc = (s: string) => s.trim().toLowerCase();
+
+export function canonicalLocation(word: string): { value: string; rule: LocationRule } | null {
+  const w = lc(word);
+  for (const [city, terms] of Object.entries(CITY_ALIASES)) {
+    if (lc(city) === w || terms.includes(w)) return { value: city, rule: { countries: [], continents: [], remote: false, label: city, terms } };
+  }
+  const rule = lookupLocationRule(word);
+  return rule ? { value: rule.label, rule } : null;
+}
+
+export function canonicalFunction(word: string, extra: FunctionRule[] = []): { value: string; rule: FunctionRule } | null {
+  const w = lc(word);
+  const own = extra.find((r) => lc(r.label) === w);
+  if (own) return { value: own.label, rule: own };
+  const key = Object.keys(FUNCTION_RULES).find((k) => lc(FUNCTION_RULES[k].label) === w) ?? FUNCTION_SYNONYMS[w];
+  if (key) return { value: FUNCTION_RULES[key].label, rule: FUNCTION_RULES[key] };
+  return null;
+}
+
+export function canonicalFunctionWord(word: string): { value: string; rule: FunctionRule } | null {
+  const rule = lookupFunctionRule(word);
+  return rule ? { value: rule.label, rule } : null;
+}
+
+export function canonicalSetup(word: string): string | null {
+  const w = lc(word).replace(/[^a-z]/g, '');
+  if (w === 'remote') return 'Remote';
+  if (w === 'hybrid') return 'Hybrid';
+  if (w === 'inperson' || w === 'onsite') return 'In-person';
+  return null;
+}
+
+/** Null when the value means nothing for the group. `statedFunctions`: the recruiter's own function rules (literal words are valid pins for them). */
+export function resolvePin(pin: Pin, statedFunctions: FunctionRule[] = []): ResolvedPin | null {
+  if (pin.group === 'location') {
+    const c = canonicalLocation(pin.value);
+    if (!c) return null;
+    const { rule } = c;
+    return {
+      group: 'location', value: c.value, locationRule: rule,
+      test(role) {
+        if (locationMatch(rule, role)) return 'met';
+        const listed = rule.terms ? !!role.requiredLocation : !!(role.requiredLocation || role.countries.size || role.continents.size || role.remote);
+        return listed ? 'missed' : 'unknown';
+      },
+    };
+  }
+  if (pin.group === 'setup') {
+    const v = canonicalSetup(pin.value);
+    if (!v) return null;
+    return { group: 'setup', value: v, test: (role) => (role.setups.has(v) ? 'met' : role.setups.size ? 'missed' : 'unknown') };
+  }
+  if (pin.group === 'function') {
+    const c = canonicalFunction(pin.value, statedFunctions);
+    if (!c) return null;
+    return { group: 'function', value: c.value, functionRule: c.rule, test: (role) => (functionMatches(c.rule, role.haystack) ? 'met' : 'missed') };
+  }
+  return null;
+}

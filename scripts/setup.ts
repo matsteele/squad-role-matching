@@ -207,7 +207,7 @@ async function main() {
       // An empty table would read as "no role has content". Without the table, the hybrid compares roles by word overlap.
       if (vectors === 0) await db`drop table matching.role_embedding`;
       info('skipped: OPENAI_API_KEY is empty. The hybrid compares roles by word overlap (TF-IDF) instead,');
-      info('"Semantic only" will not work, and the scores will differ from the README.');
+      info('so its scores will differ from the README, and npm run eval needs --only hybrid,popularity,random.');
       info('To add embeddings later, set the key in .env and run npm run setup again.');
     }
 

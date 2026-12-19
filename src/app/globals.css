@@ -5,6 +5,9 @@ body {
 }
 
 :focus-visible {
-  outline: 2px solid #3046C5;
+  outline: 2px solid #6B3BF5;
   outline-offset: 2px;
 }
+
+svg g[role='button'] .focus-ring { opacity: 0; }
+svg g[role='button']:focus-visible .focus-ring { opacity: 1; }

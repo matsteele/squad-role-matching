@@ -17,7 +17,7 @@ const BASE_Y = 70;
 const LEVEL = 12;
 const MAX_LEVELS = 4;
 const NEAR = 11;
-const BAND = '#EEF1FC';
+const BAND = '#F1ECFE';
 
 export default function RankPicture({ name, dots, candidates, k }: { name: string; dots: Dot[]; candidates: number; k: number }) {
   const [ref, W] = useWidth<HTMLDivElement>();

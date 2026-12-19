@@ -41,6 +41,8 @@ export interface SemanticIndex {
   recruiterVector(recruiterId: RecruiterId): Float32Array | null;
   features(recruiterId: RecruiterId, roleId: RoleId): SemanticFeatures;
   similarPastRoles(recruiterId: RecruiterId, roleId: RoleId, k?: number): SimilarRole[];
+  /** The vectors the index scores with (already centred when it was built with center). */
+  readonly vectors?: ReadonlyMap<RoleId, Float32Array>;
 }
 
 export interface SemanticOpts {
@@ -173,6 +175,7 @@ export function buildSemanticIndex(
 
   return {
     asOf,
+    vectors,
     roleVector: (id) => vectors.get(id),
     pastRoles: (rec) => profileOf(rec).all,
     recruiterVector(rec) {

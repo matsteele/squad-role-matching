@@ -399,7 +399,7 @@ export default function RecommendedTab({
     <Box component="section" aria-labelledby="rec-h">
       <Box component="h2" id="rec-h" tabIndex={-1} sx={{ position: 'absolute', width: '1px', height: '1px', overflow: 'hidden', clip: 'rect(0 0 0 0)', whiteSpace: 'nowrap', m: 0, outline: 0 }}>{byRecommended ? recommendedLabel(popular) : 'Open roles'}</Box>
       {!personal && <Typography variant="body2" sx={{ color: INK2, mb: 1 }}>Nothing here is personal yet.{byRecommended && (popularityOff ? ' Popularity is off, so there is little to order the roles by.' : ' Roles are ordered by what other recruiters picked.')}</Typography>}
-      <Box sx={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 1, position: 'relative' }}>
+      <Box sx={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 0.75, position: 'relative' }}>
         {settings}
         {(!starCol || actions) && (
           <Box sx={{ ml: 'auto', minWidth: 0, maxWidth: '100%', display: 'flex', flexWrap: 'wrap', justifyContent: 'flex-end', alignItems: 'center', gap: 1 }}>

@@ -1,4 +1,5 @@
 import type { RankedRole } from '@/app/_data/types';
+import { payOf } from '@/matching/pay';
 
 export const SORT_KEYS = ['recommended', 'newest', 'pay', 'recruiters', 'company'] as const;
 export type SortKey = (typeof SORT_KEYS)[number];
@@ -16,6 +17,9 @@ export const SORT_LABEL: Record<Exclude<SortKey, 'recommended'>, string> = {
 /** Other recruiters on the role in the popularity window; the same number the card shows. */
 export const recruitersOn = (role: RankedRole): number => Number(role.signals?.popularity?.evidence?.recent ?? 0);
 
+/** Top pay in USD, or null when not listed or not known; the same rule the pay filter uses. */
+export const payFor = (role: RankedRole): number | null => payOf(role.compText, role.maxComp);
+
 const time = (s: string) => { const t = Date.parse(s); return Number.isNaN(t) ? 0 : t; };
 
 /** The roles in the chosen order. 'recommended' returns the same array; others return a new one. Ties keep the recommended order. */
@@ -23,7 +27,10 @@ export function sortRoles(roles: RankedRole[], key: SortKey): RankedRole[] {
   if (key === 'recommended') return roles;
   const by: Record<Exclude<SortKey, 'recommended'>, (a: RankedRole, b: RankedRole) => number> = {
     newest: (a, b) => time(b.postedAt) - time(a.postedAt),
-    pay: (a, b) => (a.maxComp === null ? (b.maxComp === null ? 0 : 1) : b.maxComp === null ? -1 : b.maxComp - a.maxComp),
+    pay: (a, b) => {
+      const x = payFor(a), y = payFor(b);
+      return x === null ? (y === null ? 0 : 1) : y === null ? -1 : y - x;
+    },
     recruiters: (a, b) => recruitersOn(a) - recruitersOn(b),
     company: (a, b) => a.company.localeCompare(b.company, 'en', { sensitivity: 'base' }),
   };

@@ -96,7 +96,7 @@ function Chips({ chips }: { chips: NonNullable<Fit['chips']> }) {
 }
 
 export default function RoleRow({
-  role, order, flash, onHover, historyRoles, prefsStated, fb, pinGroups,
+  role, order, flash, onHover, historyRoles, prefsStated, fb, pinGroups, placeNote,
 }: {
   role: RankedRole;
   /** Number shown on the card: position among roles not passed. */
@@ -109,6 +109,8 @@ export default function RoleRow({
   fb: Feedback;
   /** Pinned value -> its group, to word "Not listed: location". */
   pinGroups?: Map<string, string>;
+  /** Set when the list is not in the recommended order: where the role sits in the recommendations. */
+  placeNote?: string;
 }) {
   const [asking, setAsking] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -199,6 +201,7 @@ export default function RoleRow({
             </Box>
           )}
           <Box component="p" sx={{ m: 0, color: INK2, overflowWrap: 'anywhere' }}>{role.company}{pay ? ` · ${pay}` : ''}</Box>
+          {placeNote && <Box component="p" sx={{ m: 0, fontSize: 12, fontWeight: 600, color: INK2 }}>{placeNote}</Box>}
           <Box component="p" sx={{ m: 0, mt: 0.75, fontWeight: 600, overflowWrap: 'anywhere' }}>
             {role.location ?? 'Location not listed'}
             {arrangement && <Box component="span" sx={{ ml: 1, fontWeight: 500, fontSize: 12, px: 1, py: '1px', borderRadius: '999px', bgcolor: '#FFF1DC', color: '#8A4B00', whiteSpace: 'nowrap' }}>{arrangement}</Box>}

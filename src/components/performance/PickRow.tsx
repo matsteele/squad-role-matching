@@ -38,20 +38,24 @@ export default function PickRow({ rank, title, company, note, hit, pick }: PickR
       }}
     >
       <Typography sx={{ width: 40, flexShrink: 0, fontWeight: 600, fontSize: '0.875rem', ...NUM }}>#{rank}</Typography>
-      <Box sx={{ flex: 1, minWidth: 0 }}>
-        <Typography sx={{ fontSize: '0.875rem', fontWeight: 600, overflowWrap: 'anywhere' }}>{title}</Typography>
-        {secondary && (
-          <Typography color="text.secondary" sx={{ fontSize: '0.875rem', overflowWrap: 'anywhere' }}>{secondary}</Typography>
+      {/* The tags sit beside the title when the row has room for both, and drop under it when it does not. */}
+      <Box sx={{ flex: 1, minWidth: 0, display: 'flex', flexWrap: 'wrap', alignItems: 'center', columnGap: 1, rowGap: 0.5 }}>
+        <Box sx={{ flex: '1 1 14rem', minWidth: 0 }}>
+          <Typography sx={{ fontSize: '0.875rem', fontWeight: 600, overflowWrap: 'break-word' }}>{title}</Typography>
+          {secondary && (
+            <Typography color="text.secondary" sx={{ fontSize: '0.875rem', overflowWrap: 'break-word' }}>{secondary}</Typography>
+          )}
+        </Box>
+        {pick && (
+          <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 0.5 }}>
+            {hit && <Chip size="small" icon={<CheckIcon />} label="Picked later" sx={{ ...chipSx, ...agreeSx }} />}
+            {pick.strong ? (
+              <Chip size="small" label="Strong pick" sx={{ ...chipSx, ...agreeSx }} />
+            ) : (
+              <Chip size="small" label="Weak pick" sx={{ ...chipSx, bgcolor: 'transparent', border: '1px solid #DFE3E9' }} />
+            )}
+          </Box>
         )}
-      </Box>
-      <Box sx={{ display: 'flex', gap: 0.5, flexWrap: 'wrap', justifyContent: 'flex-end', flexShrink: 0, maxWidth: { xs: 110, sm: 'none' } }}>
-        {hit && <Chip size="small" icon={<CheckIcon />} label="Picked later" sx={{ ...chipSx, ...agreeSx }} />}
-        {pick &&
-          (pick.strong ? (
-            <Chip size="small" label="Strong pick" sx={{ ...chipSx, ...agreeSx }} />
-          ) : (
-            <Chip size="small" label="Weak pick" sx={{ ...chipSx, bgcolor: 'transparent', border: '1px solid #DFE3E9' }} />
-          ))}
       </Box>
     </Paper>
   );

@@ -31,7 +31,7 @@ export interface RecommendedState {
   token: number;
   /** One line saying what the last update did. */
   notice: string | null;
-  /** What the last re-rank from "Re-rank with my starred roles" changed; shown under the starred list only. */
+  /** What the last re-rank from "Re-rank with my bookmarks" changed; shown under the bookmarks only. */
   bookmarkNotice?: string | null;
 }
 
@@ -48,7 +48,7 @@ const Row = memo(RoleRow, (a, b) =>
 const SEEN_PX = 120;
 /** From this window width the match line becomes a sticky rail beside the cards. */
 const RAIL_MIN = 1000;
-/** From this width the starred roles are a column beside the cards; below it a "Starred (n)" button opens them as a drop-down. */
+/** From this width the bookmarks are a column beside the cards; below it a "Bookmarks (n)" button opens them as a drop-down. */
 const STAR_COL_MIN = 1200;
 const DROP_MIN = 600;
 
@@ -77,7 +77,7 @@ export default function RecommendedTab({
   /** Show this role's card, growing the list to reach it. `n` changes on each request. */
   goTo: { roleId: string; n: number } | null;
   onRetry: () => void;
-  /** Re-rank with the recruiter's current starred roles. */
+  /** Re-rank with the recruiter's current bookmarks. */
   onUpdate: () => void;
   /** Shown at the right end of the controls row. */
   actions?: ReactNode;
@@ -145,7 +145,7 @@ export default function RecommendedTab({
   const bmIds = useMemo(() => bookmarkedIds(fb.events), [fb.events]);
   const starredSet = useMemo(() => new Set(bmIds), [bmIds]);
   const appliedGood = useMemo(() => new Set(data?.goodMatchRoleIds ?? []), [data]);
-  // A role starred or unstarred since the last ranking. A pin or settings change ranks with the stored stars too, which clears this.
+  // A bookmark added or removed since the last ranking. A pin or settings change ranks with the stored bookmarks too, which clears this.
   const pendingGood = fb.loaded && !!data && !sameIds(bmIds, appliedGood);
 
   // Cards exist for every role, with its real place; the window says which are listed.
@@ -305,7 +305,7 @@ export default function RecommendedTab({
   const panel = (inDrop: boolean) => (
     <StarredPanel
       roles={starredRoles}
-      onRemove={async (r) => { await toggleBookmark(fb, r.roleId); announce(`Star removed: ${r.title}`); }}
+      onRemove={async (r) => { await toggleBookmark(fb, r.roleId); announce(`Bookmark removed: ${r.title}`); }}
       onGoTo={(id) => { if (inDrop) closeDrop(false); select(id); }}
       onRerank={() => { closeAfter.current = true; onUpdate(); }}
       canRerank={pendingGood && !ranking.loading}
@@ -348,7 +348,7 @@ export default function RecommendedTab({
       <Box sx={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 1, position: 'relative' }}>
         {settings}
         {(!starCol || actions) && (
-          <Box sx={{ ml: 'auto', flex: 'none', display: 'flex', alignItems: 'center', gap: 1 }}>
+          <Box sx={{ ml: 'auto', minWidth: 0, maxWidth: '100%', display: 'flex', flexWrap: 'wrap', justifyContent: 'flex-end', alignItems: 'center', gap: 1 }}>
             {!starCol && (
               <Button
                 ref={starBtn} variant="text" size="small" aria-expanded={open} aria-controls="starred-drop"
@@ -356,20 +356,20 @@ export default function RecommendedTab({
                 startIcon={<Star on={starredRoles.length > 0} size={20} />}
                 sx={{ color: '#4E5665', border: '1px solid #E3E6EC', px: 2, flex: 'none', '@media (pointer: coarse)': { minHeight: 40 } }}
               >
-                Starred ({starredRoles.length})
+                Bookmarks ({starredRoles.length})
               </Button>
             )}
             {actions}
           </Box>
         )}
         {open && dropWide && (
-          <Box ref={drop} id="starred-drop" role="region" aria-label="Starred roles" sx={{ position: 'absolute', right: 0, top: 'calc(100% + 6px)', zIndex: 10, width: 360, maxWidth: '100%', maxHeight: 'calc(100vh - 120px)', overflowY: 'auto', bgcolor: '#fff', border: `1px solid ${LINE}`, borderRadius: '16px', boxShadow: '0 8px 24px rgba(22,26,34,0.16)', p: 2 }}>
+          <Box ref={drop} id="starred-drop" role="region" aria-label="Bookmarks" sx={{ position: 'absolute', right: 0, top: 'calc(100% + 6px)', zIndex: 10, width: 360, maxWidth: '100%', maxHeight: 'calc(100vh - 120px)', overflowY: 'auto', bgcolor: '#fff', border: `1px solid ${LINE}`, borderRadius: '16px', boxShadow: '0 8px 24px rgba(22,26,34,0.16)', p: 2 }}>
             {panel(true)}
           </Box>
         )}
       </Box>
       {open && !dropWide && (
-        <Box ref={drop} id="starred-drop" role="region" aria-label="Starred roles" sx={{ mt: 1.5, bgcolor: '#fff', border: `1px solid ${LINE}`, borderRadius: '16px', p: 2 }}>
+        <Box ref={drop} id="starred-drop" role="region" aria-label="Bookmarks" sx={{ mt: 1.5, bgcolor: '#fff', border: `1px solid ${LINE}`, borderRadius: '16px', p: 2 }}>
           {panel(true)}
         </Box>
       )}

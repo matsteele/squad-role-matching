@@ -26,7 +26,7 @@ export async function GET(req: Request) {
   if (!recruiter) return err(`Unknown recruiter: ${recruiterId}`, 404);
 
   const candidateIds = await candidateRoleIds(recruiterId, AS_OF);
-  // Opt-in: the demo page passes feedback=1 so the recruiter's own starred roles count as history. Default is off.
+  // Opt-in: the demo page passes feedback=1 so the recruiter's own bookmarks count as history. Default is off.
   const good = q.get('feedback') === '1' ? await goodMatchRoleIds(recruiterId) : [];
   const pins = q.get('feedback') === '1' ? await pinsFor(recruiterId) : [];
   const signalWeights = q.get('feedback') === '1' ? await signalWeightsFor(recruiterId) : null;

@@ -49,7 +49,7 @@ function Matcher() {
   const [nonce, setNonce] = useState({ list: 0, rec: 0, perf: 0 });
   const bump = (k: keyof typeof nonce) => setNonce((n) => ({ ...n, [k]: n[k] + 1 }));
   const defaulted = useRef(false);
-  /** Why the next ranking request is a re-rank: the starred-roles button, a settings change, or a pin change. */
+  /** Why the next ranking request is a re-rank: the bookmarks button, a settings change, or a pin change. */
   const updating = useRef<'update' | 'pin' | 'bookmarks' | null>(null);
 
   // Read the query string once on mount. Old links (compare, ranker) are ignored; tab=performance opens the settings panel at its second part.
@@ -109,7 +109,7 @@ function Matcher() {
     return () => ac.abort();
   }, [recruiterId]);
 
-  // The whole candidate list from the hybrid ranker, counting the recruiter's starred roles (feedback=1).
+  // The whole candidate list from the hybrid ranker, counting the recruiter's stored bookmarks (feedback=1).
   useEffect(() => {
     if (!recruiterId) { setRec({ recruiterId: '', data: null, loading: false, error: null, token: 0, notice: null }); return; }
     const ac = new AbortController();
@@ -131,7 +131,7 @@ function Matcher() {
             const entered = data.results.slice(0, 10).filter((x) => !before.has(x.roleId)).length;
             notice = entered > 0 ? `Updated. ${entered} ${entered === 1 ? 'role' : 'roles'} entered your top 10.` : 'Updated. Your top 10 did not change.';
             token += 1;
-            // The starred-roles button shows its own result under that list; the others show theirs near the cards.
+            // The bookmarks button shows its own result under that list; the others show theirs near the cards.
             if (isUpdate === 'bookmarks') { bookmarkNotice = notice; notice = null; }
           }
           return { recruiterId, data, loading: false, error: null, token, notice, bookmarkNotice };

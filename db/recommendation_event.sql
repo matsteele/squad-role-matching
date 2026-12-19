@@ -36,7 +36,7 @@ create table if not exists matching.recommendation_event (
   constraint recommendation_event_role_ck check (role_id is not null or kind in ('undo', 'pin', 'preferences', 'alert_level', 'alert',
     'weights', 'cart_order')),
   constraint recommendation_event_pin_ck check (kind <> 'pin' or (pin_group is not null and pin_value is not null)),
-  constraint recommendation_event_alert_ck check (kind <> 'alert' or (level is not null and alert_no >= 1
+  constraint recommendation_event_alert_ck check (kind <> 'alert' or (level is not null and alert_no is not null and alert_no >= 1
     and (choices is null or jsonb_typeof(choices) = 'object'))),
   check (kind <> 'undo' or undoes is not null)
 );
@@ -80,7 +80,7 @@ alter table matching.recommendation_event add constraint recommendation_event_pi
   check (kind <> 'pin' or (pin_group is not null and pin_value is not null)) not valid;
 alter table matching.recommendation_event drop constraint if exists recommendation_event_alert_ck;
 alter table matching.recommendation_event add constraint recommendation_event_alert_ck
-  check (kind <> 'alert' or (level is not null and alert_no >= 1 and (choices is null or jsonb_typeof(choices) = 'object'))) not valid;
+  check (kind <> 'alert' or (level is not null and alert_no is not null and alert_no >= 1 and (choices is null or jsonb_typeof(choices) = 'object'))) not valid;
 alter table matching.recommendation_event drop constraint if exists recommendation_event_sort_check;
 alter table matching.recommendation_event add constraint recommendation_event_sort_check
   check (sort in ('recommended', 'newest', 'pay', 'recruiters', 'company')) not valid;

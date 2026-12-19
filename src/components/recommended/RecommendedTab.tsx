@@ -66,10 +66,10 @@ function Skeletons() {
   );
 }
 
-/** Recruiter-facing recommendations: hybrid ranker, how good each match is, and a way to say so. */
 /** Least height of the rail: the chart's 320px and the words above it. */
 const RAIL_MIN_H = 320 + 112;
 
+/** Recruiter-facing recommendations: hybrid ranker, how good each match is, and a way to say so. */
 export default function RecommendedTab({
   recruiter, detail, ranking, fb, goTo, onRetry, onUpdate, actions, settings, popularityOff, popularityReverse, level, toLevel, show, weightRow, onReveal,
 }: {

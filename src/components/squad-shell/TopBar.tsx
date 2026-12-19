@@ -13,6 +13,7 @@ import type { RecruiterSummary } from '@/app/_data/types';
 import RecruiterPicker from '../RecruiterPicker';
 import AlertsWindow from '../alerts/AlertsWindow';
 import type { useAlerts } from '../alerts/useAlerts';
+import type { WeightGroup } from '@/matching/signalWeights';
 import Inert from './Inert';
 
 const PRI = '#6B3BF5';
@@ -43,17 +44,20 @@ export default function TopBar({
     alerts: ReturnType<typeof useAlerts>;
     passedIds: Set<string>;
     personal: boolean;
-    pinned: boolean;
     anyInWindow: boolean;
+    windowMeetsPins: boolean;
+    labelOf: (g: WeightGroup) => string;
     onGoTo: (roleId: string) => void;
-    onChangeLevel: () => void;
+    onNew: () => void;
+    onEdit: (id: number) => void;
+    onUse: (id: number) => void;
   };
 }) {
   const [alertsOpen, setAlertsOpen] = useState(false);
   // Which alerts were new when the window opened: opening marks them seen, the tags stay until it closes.
   const [newAtOpen, setNewAtOpen] = useState<Set<string>>(new Set());
   const bellRef = useRef<HTMLButtonElement | null>(null);
-  // Focus returns to the bell on close; a pick or "Change the level" moves on once that has happened.
+  // Focus returns to the bell on close; a pick, "New alert" or "Edit" moves on once that has happened.
   const after = (f: () => void) => { setAlertsOpen(false); setTimeout(f, 120); };
   const newCount = bell?.alerts.newIds.size ?? 0;
   const [anchor, setAnchor] = useState<HTMLElement | null>(null);
@@ -114,8 +118,8 @@ export default function TopBar({
       {bell && (
         <AlertsWindow
           open={alertsOpen} anchorEl={bellRef.current} onClose={() => setAlertsOpen(false)}
-          alerts={bell.alerts} newIds={newAtOpen} passedIds={bell.passedIds} personal={bell.personal} pinned={bell.pinned} anyInWindow={bell.anyInWindow}
-          onGoTo={(id) => after(() => bell.onGoTo(id))} onChangeLevel={() => after(bell.onChangeLevel)}
+          alerts={bell.alerts} newIds={newAtOpen} passedIds={bell.passedIds} personal={bell.personal} anyInWindow={bell.anyInWindow} windowMeetsPins={bell.windowMeetsPins}
+          labelOf={bell.labelOf} onGoTo={(id) => after(() => bell.onGoTo(id))} onNew={() => after(bell.onNew)} onEdit={(id) => after(() => bell.onEdit(id))} onUse={bell.onUse}
         />
       )}
       <Popover open={!!anchor} transitionDuration={0} anchorEl={anchor} onClose={() => setAnchor(null)} anchorOrigin={{ vertical: 'bottom', horizontal: 'right' }} transformOrigin={{ vertical: 'top', horizontal: 'right' }} slotProps={{ paper: { sx: { p: 1.5, mt: 1, borderRadius: '16px', width: 'min(340px, calc(100vw - 32px))' } } }}>

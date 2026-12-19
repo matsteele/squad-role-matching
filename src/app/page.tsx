@@ -9,13 +9,13 @@ import RecommendedTab, { type RecommendedState } from '@/components/recommended/
 import AllRoles, { type BrowseState } from '@/components/squad-shell/AllRoles';
 import { useFeedback } from '@/components/recommended/useFeedback';
 import { useAlerts } from '@/components/alerts/useAlerts';
-import { WINDOW_DAYS, levelForCount } from '@/matching/alerts';
-import type { LevelProps } from '@/components/recommended/LevelLine';
+import { WINDOW_DAYS, choicesToPins, fromPins, sameSettings, type AlertSettings } from '@/matching/alerts';
 import PinBar from '@/components/recommended/PinBar';
 import { CartContext, useCart } from '@/components/cart/useCart';
 import CartList from '@/components/cart/CartList';
 import ModelSettings from '@/components/settings/ModelSettings';
-import { useSignalWeights } from '@/components/settings/useSignalWeights';
+import { SIGNALS } from '@/components/settings/ModelSettings';
+import { storedWeights, useSignalWeights } from '@/components/settings/useSignalWeights';
 import TopBar from '@/components/squad-shell/TopBar';
 import type { PerformanceState } from '@/components/performance/PerformanceTab';
 
@@ -161,7 +161,6 @@ function Matcher() {
   );
   const fb = useFeedback(selected?.id ?? null, list);
   const pinned = (ranked?.pins?.length ?? 0) > 0;
-  const alerts = useAlerts({ recruiterId: selected?.id ?? null, roles: all, asOf: ranked?.asOf ?? null, fb, pinned });
   // Pins: the values come from the stored events, so a reload keeps them. A pin or unpin re-ranks as soon as the server confirms.
   const pins = useMemo(
     () => fb.events.filter((e) => e.kind === 'pin' && e.pinGroup && e.pinValue).map((e) => ({ id: e.id, group: e.pinGroup as Pin['group'], value: e.pinValue as string })),
@@ -207,32 +206,67 @@ function Matcher() {
   // Signal weights: a change shows at once, is saved in order, and re-ranks the way a pin does.
   const sw = useSignalWeights({ recruiterId: selected?.id ?? null, events: fb.events, send: fb.send, onSaved: () => { updating.current = 'update'; bump('rec'); } });
 
-  // The level line on the rail, from the same alerts the bell uses.
-  const level: LevelProps | null = useMemo(() => {
-    if (!ranked) return null;
-    const meet = pinned ? all.filter((r) => r.score > alerts.level && r.meetsPins).length : 0;
-    return {
-      score: alerts.level, above: alerts.above, total: alerts.total,
-      aboveText: `${alerts.above} of ${alerts.total} open ${alerts.total === 1 ? 'role is' : 'roles are'} above it${pinned ? `, ${meet} meet your pins` : ''}.`,
-      rateText: alerts.rate, suggested: alerts.isSuggested,
-      levelAt: (n) => levelForCount(all, n),
-      onDraft: alerts.setDraft, onCommit: alerts.commit, onReset: alerts.reset,
+  // Alerts: each keeps the settings it was set with. While pins are live they are read as Prefer choices.
+  const shownSettings = useMemo<AlertSettings | null>(() => (ranked ? { choices: ranked.pins?.length ? fromPins(ranked.pins) : null, weights: ranked.signalWeights ?? null } : null), [ranked]);
+  const liveSettings = useMemo<AlertSettings>(() => ({ choices: pins.length ? fromPins(pins) : null, weights: storedWeights(fb.events) }), [pins, fb.events]);
+  const alerts = useAlerts({ recruiterId: selected?.id ?? null, roles: all, asOf: ranked?.asOf ?? null, fb, shown: shownSettings, live: liveSettings, ranking: ranked, ready: !rec.loading });
+  const liveRef = useRef(liveSettings);
+  liveRef.current = liveSettings;
+  const applying = useRef(false);
+  // Sets the recruiter's pins and signal weights to an alert's, then one re-rank.
+  const applySettings = async (s: AlertSettings) => {
+    if (applying.current) return;
+    applying.current = true;
+    try {
+      const want = choicesToPins(s.choices), have = [...pinsRef.current];
+      const key = (p: Pin) => `${p.group}:${p.value}`;
+      let changed = false;
+      for (const p of have) if (!want.some((w) => key(w) === key(p)) && (await fb.undo(p.id))) changed = true;
+      for (const w of want) if (!have.some((p) => key(p) === key(w)) && (await fb.send({ kind: 'pin', pinGroup: w.group, pinValue: w.value }))) changed = true;
+      if (!sameSettings({ choices: null, weights: liveRef.current.weights }, { choices: null, weights: s.weights }) && (await fb.send({ kind: 'weights', weights: s.weights }))) changed = true;
+      if (changed) { updating.current = want.length || have.length ? 'pin' : 'update'; bump('rec'); }
+    } finally { applying.current = false; }
+  };
+  const focusLevel = () => {
+    const t0 = Date.now();
+    const go = () => {
+      const el = document.getElementById('alert-level');
+      if (!el) { if (Date.now() - t0 < 1500) setTimeout(go, 60); return; }
+      el.scrollIntoView({ behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'center' });
+      el.focus({ preventScroll: true });
     };
-  }, [ranked, all, pinned, alerts.level, alerts.above, alerts.total, alerts.rate, alerts.isSuggested, alerts.setDraft, alerts.commit, alerts.reset]);
+    setTimeout(go, 60);
+  };
+  // Edit on an alert with other settings applies them first; the edit starts when the ranking has them.
+  const pendingEdit = useRef<number | null>(null);
+  const edit = async (id: number) => {
+    const a = alerts.alerts.find((x) => x.id === id);
+    if (!a) return;
+    if (alerts.startEdit(id)) { focusLevel(); return; }
+    pendingEdit.current = id;
+    await applySettings(a.settings);
+  };
+  useEffect(() => {
+    const id = pendingEdit.current;
+    if (id === null) return;
+    const a = alerts.alerts.find((x) => x.id === id);
+    if (!a) { pendingEdit.current = null; return; }
+    if (shownSettings && sameSettings(a.settings, shownSettings) && sameSettings(a.settings, liveSettings) && alerts.startEdit(id)) { pendingEdit.current = null; focusLevel(); }
+  });
+  const editRef = useRef(edit);
+  editRef.current = edit;
+  const onEdit = useCallback((id: number) => { void editRef.current(id); }, []);
+  const alertLevel = alerts.level;
+  const level = useMemo(() => (alertLevel ? { ...alertLevel, onEdit } : null), [alertLevel, onEdit]);
   const passedIds = useMemo(() => new Set(fb.events.filter((e) => e.kind === 'pass' && e.roleId).map((e) => e.roleId as string)), [fb.events]);
   const [goTo, setGoTo] = useState<{ roleId: string; n: number } | null>(null);
-  const anyInWindow = useMemo(() => {
-    if (!ranked) return false;
+  const inWindow = useMemo(() => {
+    if (!ranked) return { any: false, meets: false };
     const to = new Date(Date.parse(ranked.asOf)).toISOString();
     const from = new Date(Date.parse(ranked.asOf) - WINDOW_DAYS * 86_400_000).toISOString();
-    return all.some((r) => r.postedAt >= from && r.postedAt < to && (!pinned || r.meetsPins === true));
-  }, [ranked, all, pinned]);
-  const changeLevel = () => {
-    const el = document.getElementById('alert-level') ?? document.getElementById('rec-h');
-    if (!el) return;
-    el.scrollIntoView({ behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'center' });
-    el.focus({ preventScroll: true });
-  };
+    const posted = all.filter((r) => r.postedAt >= from && r.postedAt < to);
+    return { any: posted.length > 0, meets: posted.some((r) => r.meetsPins === true) };
+  }, [ranked, all]);
   const cart = useCart({ recruiterId: selected?.id ?? null, roles: all, fb, goTo: (roleId) => setGoTo((g) => ({ roleId, n: (g?.n ?? 0) + 1 })) });
   const b = browse.data;
   const tableState: BrowseState = { rows: b?.rows ?? null, error: browse.error && !b ? browse.error : null };
@@ -248,10 +282,13 @@ function Matcher() {
         myCandidates={b?.myCandidates ?? null}
         mySaved={selected?.savedRoles ?? null}
         bell={ranked ? {
-          alerts, passedIds, pinned, anyInWindow,
+          alerts, passedIds, anyInWindow: inWindow.any, windowMeetsPins: pinned && !inWindow.meets,
+          labelOf: (g) => SIGNALS[g].label,
           personal: (selected?.historyRoles ?? 0) > 0 || (ranked.goodMatchRoleIds?.length ?? 0) > 0 || !!selected && [selected.preferences.roleTypes, selected.preferences.locations, selected.preferences.functions].some((v) => v.length > 0),
           onGoTo: (roleId) => setGoTo((g) => ({ roleId, n: (g?.n ?? 0) + 1 })),
-          onChangeLevel: changeLevel,
+          onNew: () => { alerts.startNew(); focusLevel(); },
+          onEdit: onEdit,
+          onUse: (id) => { const a = alerts.alerts.find((x) => x.id === id); if (a) void applySettings(a.settings); },
         } : undefined}
       />
       <Box component="main" sx={{ maxWidth: 1280, mx: 'auto', px: { xs: 2, md: 3 }, pt: 4, pb: 8 }}>

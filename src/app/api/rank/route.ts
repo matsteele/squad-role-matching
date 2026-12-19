@@ -1,9 +1,9 @@
 import { NextResponse } from 'next/server';
 import { AS_OF, AS_OF_ISO } from '@/app/_data/config';
 import { DEFAULT_RANKER, getRanker } from '@/app/_data/rankers';
-import { goodMatchRoleIds, pinsFor, signalWeightsFor } from '@/app/_data/feedback';
+import { rankWith } from '@/app/_data/rank';
 import { getRecruiter } from '@/app/_data/recruiters';
-import { candidateRoleIds, roleCards } from '@/app/_data/roles';
+import { roleCards } from '@/app/_data/roles';
 import type { ApiError, RankedRole, RankResponse } from '@/app/_data/types';
 
 export const runtime = 'nodejs';
@@ -25,19 +25,8 @@ export async function GET(req: Request) {
   const recruiter = await getRecruiter(recruiterId);
   if (!recruiter) return err(`Unknown recruiter: ${recruiterId}`, 404);
 
-  const candidateIds = await candidateRoleIds(recruiterId, AS_OF);
-  // Opt-in: the demo page passes feedback=1 so the recruiter's own good matches count as history. Default is off.
-  const good = q.get('feedback') === '1' ? await goodMatchRoleIds(recruiterId) : [];
-  const pins = q.get('feedback') === '1' ? await pinsFor(recruiterId) : [];
-  const signalWeights = q.get('feedback') === '1' ? await signalWeightsFor(recruiterId) : null;
-  const scored = await ranker.rank(recruiterId, {
-    asOf: AS_OF, candidateRoleIds: candidateIds,
-    ...(good.length ? { goodMatchRoleIds: good } : {}), ...(pins.length ? { pins } : {}),
-    ...(signalWeights ? { signalWeights } : {}),
-  });
-  // The Ranker contract does not promise an order, so sort here, as the eval harness does.
-  // Roles meeting every pinned group come first (meetsPins is only set when pins were applied), each part in model order.
-  const top = [...scored].sort((a, b) => Number(b.meetsPins === true) - Number(a.meetsPins === true) || b.score - a.score).slice(0, limit);
+  // Opt-in: the demo page passes feedback=1 so the recruiter's own good matches, pins and weights count. Default is off.
+  const { candidateIds, good, pins, signalWeights, top } = await rankWith(ranker, recruiterId, { feedback: q.get('feedback') === '1', limit });
   const cards = await roleCards(top.map((s) => s.roleId), recruiterId);
 
   const results: RankedRole[] = [];

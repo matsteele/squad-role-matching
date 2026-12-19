@@ -5,7 +5,7 @@ import Button from '@mui/material/Button';
 import Menu from '@mui/material/Menu';
 import MenuItem from '@mui/material/MenuItem';
 import NotificationsNoneIcon from '@mui/icons-material/NotificationsNone';
-import { spreadBells } from '@/matching/alerts';
+import { levelForScores, spreadBells } from '@/matching/alerts';
 
 export const INK = '#161A22';
 /** Width of the gutter that holds the bells: to the right of the rail, or above the line under 1000px. */
@@ -30,10 +30,6 @@ export interface DraftLevel {
   /** Set alert is allowed (the ranking is not being refreshed). */
   ready: boolean;
   saving: boolean;
-  total: number;
-  above: number;
-  /** Level that puts the top n roles above it, settled midway between scores. */
-  levelAt: (n: number) => number;
   onDraft: (score: number) => void;
   onSet: () => void;
   onCancel: () => void;
@@ -83,10 +79,7 @@ export function LevelText({ level }: { level: LevelProps }) {
   return (
     <Box sx={{ height: LEVEL_TEXT_H, flex: 'none', mb: 0.5, fontSize: 12, lineHeight: `${ROW - 2}px`, color: '#4E5665', overflow: 'hidden' }}>
       <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 1, height: ROW + 6, fontWeight: 600, color: INK }}>
-        <Box component="span" sx={{ display: 'flex', alignItems: 'center', gap: 0.75, minWidth: 0 }}>
-          <BellIcon />
-          <Box component="span" sx={{ whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{title}</Box>
-        </Box>
+        <Box component="span" sx={{ whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', minWidth: 0 }}>{title}</Box>
         {d ? (
           <Button size="small" variant="contained" disabled={!d.ready || d.saving} onClick={d.onSet} sx={darkBtn}>{d.editingNo ? 'Save' : 'Set alert'}</Button>
         ) : (
@@ -143,6 +136,9 @@ export function LevelHandle({
   cb.current = draft;
   const data = useRef({ alongs, scores });
   data.current = { alongs, scores };
+  const total = scores.length;
+  const aboveNow = scores.filter((x) => x > draft.score).length;
+  const levelAt = (n: number) => levelForScores(data.current.scores, n);
 
   const posOf = (e: React.PointerEvent<HTMLElement>) => {
     const r = (e.currentTarget.parentElement as HTMLElement).getBoundingClientRect();
@@ -162,7 +158,7 @@ export function LevelHandle({
     const pos = clamp(posOf(e) - g.off);
     const n = data.current.alongs.filter((a) => a < pos).length;
     setDrag(pos);
-    if (n !== g.n) { g.n = n; cb.current.onDraft(cb.current.levelAt(n)); }
+    if (n !== g.n) { g.n = n; cb.current.onDraft(levelAt(n)); }
   };
   const end = (keep: boolean) => {
     const g = grab.current;
@@ -185,19 +181,19 @@ export function LevelHandle({
     const aboveOf = (s: number) => all.filter((x) => x > s).length;
     const cur = aboveOf(latest.current);
     let next: number | null = null;
-    if (e.key === 'Home') next = L.levelAt(N);
-    else if (e.key === 'End') next = L.levelAt(0);
+    if (e.key === 'Home') next = levelAt(N);
+    else if (e.key === 'End') next = levelAt(0);
     else {
       const dir = up || page > 0 ? 1 : -1; // 1 raises the line: fewer roles above it
       const step = page ? 5 : 1;
       // At least one real cut: keep going past tied scores until the count of roles above really changes.
       for (let n = cur - dir * step; n >= 0 && n <= N; n -= dir) {
-        const s = L.levelAt(n);
+        const s = levelAt(n);
         const a = aboveOf(s);
         if (dir > 0 ? a < cur : a > cur) { next = s; break; }
       }
       if (next === null) {
-        const edge = L.levelAt(dir > 0 ? 0 : N);
+        const edge = levelAt(dir > 0 ? 0 : N);
         if (aboveOf(edge) !== cur) next = edge;
       }
     }
@@ -210,7 +206,7 @@ export function LevelHandle({
     <Box
       id="alert-level" role="slider" tabIndex={0}
       aria-orientation={vertical ? 'vertical' : 'horizontal'} aria-label={LEVEL_LABEL}
-      aria-valuemin={0} aria-valuemax={draft.total} aria-valuenow={draft.total - draft.above}
+      aria-valuemin={0} aria-valuemax={total} aria-valuenow={total - aboveNow}
       aria-valuetext={`${draft.aboveText} ${draft.rateText}`}
       onPointerDown={onPointerDown} onPointerMove={onPointerMove}
       onPointerUp={() => end(true)} onPointerCancel={() => end(false)}

@@ -3,9 +3,9 @@
 -- Only the demo's /api/rank (feedback=1) reads good_match, pin and weights rows and passes them to the hybrid ranker as an explicit input.
 -- The eval, training and the other rankers never read this table. Other kinds are stored and not used yet.
 -- cart: a role the recruiter chose to work on now (role_id; undo = remove). cart_order: the full order of the cart (role_ids, no role; latest wins). Stored, never read by the ranker.
--- alert: one alert the recruiter set (`level`, a score; `pins` jsonb array of {group, value} or null; `weights` as below; `alert_no` given by the server, kept by an edit). No role.
+-- alert: one alert the recruiter set (`level`, a score; `choices` jsonb (what the recruiter asked for, null = nothing; pins are read as Prefer while pins are live); `weights` as below; `alert_no` given by the server, kept by an edit). No role.
 --   An edit is a new alert row plus an undo row for the old one, written together. Remove = undo. Nothing is sent: the page replays which roles would have raised it.
--- alert_level: older rows, no longer written. The latest one that is not undone and has a level counts as alert 1, with the pins and weights that were live when it was stored.
+-- alert_level: older rows, no longer written. The latest one that is not undone and has a level counts as alert 1, with the pins (as choices) and weights that were live when it was stored.
 -- weights: the recruiter's own multipliers per signal group (`weights`, jsonb like {"skills":"more"}; null = the model's own weights). No role. Latest row wins.
 create schema if not exists matching;
 create table if not exists matching.recommendation_event (
@@ -28,13 +28,13 @@ create table if not exists matching.recommendation_event (
   pin_value text,
   role_ids text[],                  -- cart_order only: the cart's roles in the recruiter's order
   weights jsonb,                    -- weights and alert rows: step per signal group; null = the model's own weights
-  pins jsonb,                       -- alert rows only: array of {group, value}; null = no pins
+  choices jsonb,                    -- alert rows (and choices rows): what the recruiter asked for; null = nothing
   alert_no int,                     -- alert rows only: the number the recruiter sees ("Alert 2")
   constraint recommendation_event_role_ck check (role_id is not null or kind in ('undo', 'pin', 'preferences', 'alert_level', 'alert',
     'weights', 'cart_order')),
   constraint recommendation_event_pin_ck check (kind <> 'pin' or (pin_group is not null and pin_value is not null)),
   constraint recommendation_event_alert_ck check (kind <> 'alert' or (level is not null and alert_no >= 1
-    and (pins is null or jsonb_typeof(pins) = 'array'))),
+    and (choices is null or jsonb_typeof(choices) = 'object'))),
   check (kind <> 'undo' or undoes is not null)
 );
 create index if not exists recommendation_event_recruiter_idx on matching.recommendation_event (recruiter_id, at);
@@ -46,7 +46,7 @@ alter table matching.recommendation_event add column if not exists pin_group tex
 alter table matching.recommendation_event add column if not exists pin_value text;
 alter table matching.recommendation_event add column if not exists role_ids text[];
 alter table matching.recommendation_event add column if not exists weights jsonb;
-alter table matching.recommendation_event add column if not exists pins jsonb;
+alter table matching.recommendation_event add column if not exists choices jsonb;
 alter table matching.recommendation_event add column if not exists alert_no int;
 alter table matching.recommendation_event drop constraint if exists recommendation_event_kind_check;
 alter table matching.recommendation_event add constraint recommendation_event_kind_check
@@ -74,4 +74,4 @@ alter table matching.recommendation_event add constraint recommendation_event_pi
   check (kind <> 'pin' or (pin_group is not null and pin_value is not null)) not valid;
 alter table matching.recommendation_event drop constraint if exists recommendation_event_alert_ck;
 alter table matching.recommendation_event add constraint recommendation_event_alert_ck
-  check (kind <> 'alert' or (level is not null and alert_no >= 1 and (pins is null or jsonb_typeof(pins) = 'array'))) not valid;
+  check (kind <> 'alert' or (level is not null and alert_no >= 1 and (choices is null or jsonb_typeof(choices) = 'object'))) not valid;

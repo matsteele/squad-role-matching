@@ -1,6 +1,8 @@
 // Alerts: which roles would have raised an alert at a chosen level. Pure TypeScript; nothing is ever sent.
 // A role is above a level when its score is greater than it. Dates are ISO strings in UTC, never local time.
-import { CHOICE_KEYS, choiceText, noChoices, sameChoices, type Choices } from './choices';
+// Type only: choices.ts reaches the database, and this file also runs in the browser.
+import type { Choices } from './choices';
+import type { Pin, PinGroup } from './types';
 import { WEIGHT_GROUPS, type SignalWeights, type WeightGroup } from './signalWeights';
 
 export interface AlertRole {
@@ -71,11 +73,11 @@ export function suggestedLevel(roles: AlertRole[], asOfIso: string, filtered: bo
 /** Roles above the level, whatever their date. */
 export const aboveCount = (roles: AlertRole[], level: number) => roles.filter((r) => r.score > level).length;
 
-/** The level that puts the top n roles above it. With ties, the nearest cut between two different scores. */
-export function levelForCount(roles: AlertRole[], n: number): number {
-  if (roles.length === 0) return 0;
-  const { hi, lo, range } = scoreRange(roles);
-  const s = roles.map((r) => r.score).sort((a, b) => b - a);
+/** The level that puts the top n scores above it. With ties, the nearest cut between two different scores. */
+export function levelForScores(scores: number[], n: number): number {
+  if (scores.length === 0) return 0;
+  const s = [...scores].sort((a, b) => b - a);
+  const hi = s[0], lo = s[s.length - 1], range = hi - lo || 1;
   if (n <= 0) return hi + range;
   if (n >= s.length) return lo - range;
   const cuts = [0, ...s.slice(1).map((v, i) => (s[i] > v ? i + 1 : -1)).filter((c) => c > 0), s.length];
@@ -84,6 +86,9 @@ export function levelForCount(roles: AlertRole[], n: number): number {
   if (best === s.length) return lo - range;
   return (s[best - 1] + s[best]) / 2;
 }
+
+/** The level that puts the top n roles above it. */
+export const levelForCount = (roles: AlertRole[], n: number) => levelForScores(roles.map((r) => r.score), n);
 
 /** One line on how often alerts would have come. */
 export function rateText(alerts: AlertRole[]): string {
@@ -99,22 +104,44 @@ export function rateText(alerts: AlertRole[]): string {
 
 export interface AlertSettings { choices: Choices | null; weights: SignalWeights | null }
 
+const CHOICE_WORDS: Record<string, string> = { location: 'Location', setup: 'Work setup', function: 'Kind of work' };
+const choiceKeys = (c: Choices | null | undefined) => Object.keys(c ?? {}).filter((k) => (c as Record<string, unknown>)[k]).sort();
+export const noChoices = (c: Choices | null | undefined) => choiceKeys(c).length === 0;
+
+/** Choices as the pins of an earlier version: each group's values read as Prefer. */
+export function fromPins(pins: { group: PinGroup; value: string }[]): Choices {
+  const out: Choices = {};
+  for (const p of pins) (out[p.group] ??= { layer: 'prefer', values: [] }).values!.push(p.value);
+  return out;
+}
+
+/** Same effect on the list: key and value order do not matter, and a kept amount does not count under only. */
+export function sameChoices(a: Choices | null | undefined, b: Choices | null | undefined): boolean {
+  const form = (c: Choices | null | undefined) => JSON.stringify(choiceKeys(c).map((k) => {
+    const x = (c as Record<string, NonNullable<Choices[keyof Choices]>>)[k];
+    return [k, x.layer, x.layer === 'prefer' ? (x.amount ?? 'some') : '', [...(x.values ?? [])].sort(), x.min ?? 0, x.days ?? 0];
+  }));
+  return form(a) === form(b);
+}
+
 const weightKey = (w: SignalWeights | null | undefined) => WEIGHT_GROUPS.filter((g) => (w?.[g] ?? 'normal') !== 'normal').map((g) => `${g}=${w![g]}`).join('|');
 
 /** Same list and scores: choices have the same effect (order of values does not matter) and the weights agree (default weights equal none). */
 export const sameSettings = (a: AlertSettings, b: AlertSettings) => sameChoices(a.choices, b.choices) && weightKey(a.weights) === weightKey(b.weights);
 
-/** "Work setup: only In-person. Popularity off." or "All roles, the model's own weights." `labelOf` gives a signal group its name on screen. */
+/** "Work setup: prefers In-person. Popularity off." or "All roles, the model's own weights." `labelOf` gives a signal group its name on screen. */
 export function settingsWords(s: AlertSettings, labelOf: (g: WeightGroup) => string): string {
-  const parts = noChoices(s.choices) ? ['All roles'] : CHOICE_KEYS.filter((k) => s.choices![k]).map((k) => choiceText(k, s.choices![k]!, true));
+  const c = s.choices as Record<string, { layer: string; values?: string[] }> | null;
+  const parts = noChoices(s.choices) ? ['All roles'] : choiceKeys(s.choices).map((k) => `${CHOICE_WORDS[k] ?? k}: ${c![k].layer === 'only' ? 'only' : 'prefers'} ${(c![k].values ?? []).join(' or ')}`);
   const w = WEIGHT_GROUPS.filter((g) => (s.weights?.[g] ?? 'normal') !== 'normal').map((g) => `${labelOf(g)} ${s.weights![g]}`);
   const lead = parts.join('. ');
-  return w.length === 0 ? `${lead}${parts.length === 1 && lead === 'All roles' ? ',' : '.'} ${lead === 'All roles' ? "the" : "The"} model's own weights.` : `${lead}. ${w.join(', ')}.`;
+  if (w.length) return `${lead}. ${w.join(', ')}.`;
+  return lead === 'All roles' ? "All roles, the model's own weights." : `${lead}. The model's own weights.`;
 }
 
-/** "9 of 70 open roles are above it." and, with an Only show choice, ", 5 pass your filters" (`whose`: your / its). */
-export function aboveWords(above: number, total: number, passing: number | null, whose = 'your'): string {
-  return `${above} of ${total} open ${total === 1 ? 'role is' : 'roles are'} above it${passing === null ? '' : `, ${passing} pass ${whose} filters`}.`;
+/** "9 of 70 open roles are above it." and, with pins, ", 5 meet your pins" (`whose`: your / its). */
+export function aboveWords(above: number, total: number, meeting: number | null, whose = 'your'): string {
+  return `${above} of ${total} open ${total === 1 ? 'role is' : 'roles are'} above it${meeting === null ? '' : `, ${meeting} meet ${whose} pins`}.`;
 }
 
 /** "Alert 1", "Alert 1 and Alert 2", "Alert 1, Alert 2 and Alert 3". */
@@ -134,8 +161,8 @@ export interface AlertEvaluation {
   /** Open roles above the level, whatever their date. */
   above: number;
   total: number;
-  /** Of those above, how many pass the Only show choices (equals `above` with none). */
-  abovePassing: number;
+  /** Of those above, how many meet the pins (equals `above` with none). */
+  aboveMeeting: number;
   rate: string;
   fired: FiredRole[];
 }
@@ -207,5 +234,12 @@ export function spreadBells(pos: number[], gap: number, lo: number, hi: number, 
   while (below.length > capB && above.length < capA) above = [...above, below.shift()!];
   relax(above.map((i) => pos[i]), gap, lo, Math.max(lo, top)).forEach((v, k) => { out[above[k]] = v; });
   relax(below.map((i) => pos[i]), gap, Math.min(hi, bottom), hi).forEach((v, k) => { out[below[k]] = v; });
+  return out;
+}
+
+/** The pins in a recruiter's choices, for the ranker. While pins are live only Prefer on location, setup and kind of work exist. */
+export function choicesToPins(c: Choices | null | undefined): Pin[] {
+  const out: Pin[] = [];
+  for (const g of ['location', 'setup', 'function'] as PinGroup[]) for (const value of c?.[g]?.values ?? []) out.push({ group: g, value });
   return out;
 }

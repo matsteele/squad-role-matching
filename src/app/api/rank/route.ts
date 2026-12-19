@@ -25,7 +25,7 @@ export async function GET(req: Request) {
   const recruiter = await getRecruiter(recruiterId);
   if (!recruiter) return err(`Unknown recruiter: ${recruiterId}`, 404);
 
-  // Opt-in: the demo page passes feedback=1 so the recruiter's own good matches, pins and weights count. Default is off.
+  // Opt-in: the demo page passes feedback=1 so the recruiter's own bookmarks, pins and weights count. Default is off.
   const { candidateIds, good, pins, signalWeights, top } = await rankWith(ranker, recruiterId, { feedback: q.get('feedback') === '1', limit });
   const cards = await roleCards(top.map((s) => s.roleId), recruiterId);
 

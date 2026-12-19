@@ -22,7 +22,7 @@ Matching reuses `src/matching/baselines/prefsMap.ts`. Squad's own regions are to
 
 ## How it works
 
-Pins are stored as `pin` rows in `matching.recommendation_event` (`pin_group`, `pin_value`); unpinning is the existing `undo`. At rank time `/api/rank?feedback=1` reads the recruiter's current pins and passes them to the hybrid ranker as `RankContext.pins`, next to the good matches. The ranker, the features, training and the eval never read the table. The shared cached feature context is not changed: pins build a per-call overlay for that one recruiter. Pins and good matches work together. With no pins, order, scores and reasons are as before.
+Pins are stored as `pin` rows in `matching.recommendation_event` (`pin_group`, `pin_value`); unpinning is the existing `undo`. At rank time `/api/rank?feedback=1` reads the recruiter's current pins and passes them to the hybrid ranker as `RankContext.pins`, next to the bookmarks. The ranker, the features, training and the eval never read the table. The shared cached feature context is not changed: pins build a per-call overlay for that one recruiter. Pins and bookmarks work together. With no pins, order, scores and reasons are as before.
 
 ## Untested
 
